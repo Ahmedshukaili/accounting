@@ -1,15 +1,22 @@
-// Run against a rebuilt, locally served studio.html fixture with playwright-core
+// Use version-entry.py to generate studio17.html from the local studio.html fixture.
+// Run against this locally served fixture with playwright-core
 // installed. Never visit the host, fetch prices or send a real quotation.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const origin = 'http://127.0.0.1:8777';
+const entry = `${origin}/woodwork/studio17.html`;
 
 async function interactionChecks(context) {
   const page=await context.newPage();
   page.setDefaultTimeout(6000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(`${origin}/woodwork/studio.html`);
+  await page.goto(entry);
+  for(const width of [390,768,1024,1366]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.isVisible('#brand14'),`Missing version at ${width}`);
+    assert.match(await page.textContent('#brand14'),/17/);
+  }
   const inspector=page.locator('.ks-work:visible .inspector17');
   const go=async tab=>inspector.locator(`[data-id=${tab}]`).click();
   const product=async i=>page.locator('#products button').nth(i).click();
@@ -68,7 +75,9 @@ async function check(context, product, expected, viewport, lang) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(viewport);
-  await page.goto(`${origin}/woodwork/studio.html?product=${product}`);
+  await page.goto(`${entry}?product=${product}`);
+  assert.equal(await page.locator('script[src*="?v=17-"],link[href*="?v=17-"]').count(),5);
+  assert.match(await page.title(),/17/);
   const inspector = page.locator('.ks-work:visible .inspector17');
   const tab = async name => {
     await inspector.locator(`[data-id="${name}"]`).click();
@@ -78,6 +87,7 @@ async function check(context, product, expected, viewport, lang) {
   const canvas = page.locator(product === 'closet' ? '#cabinet' : '#sk4');
   if (await page.locator('html').getAttribute('lang') !== lang) await page.click('#language7');
   await page.waitForSelector('.studio17 .rail17:visible');
+  assert.ok(await page.isVisible('#brand14'));
   const fits = await page.evaluate(() =>
     ['#atelier','#top7','.ks-work:not([hidden]) .inspector17'].every(s=>{
       const el=document.querySelector(s);

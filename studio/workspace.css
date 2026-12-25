@@ -160,13 +160,22 @@ html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
 #atelier.studio17 .inspector17:not([data-tab=size]) #controls4>small:first-child {display:none!important}
 #atelier.studio17 .inspector17[data-tab=sheet] #controls4>small:last-of-type {display:block!important}
 @media(max-width:1160px){
-  #top7.studio17 :is(#brand14,a:not(:first-child)) {display:none}
+  #top7.studio17 a:not(:first-child) {display:none}
+  #top7.studio17 {position:relative}
+  #top7.studio17>a:first-child {padding-bottom:12px}
+  #top7.studio17 #brand14 {
+    display:block!important;position:absolute;left:18px;top:36px;
+    font-size:10px;letter-spacing:1.2px;pointer-events:none;
+  }
+  html[dir=rtl] #top7.studio17 #brand14 {left:auto;right:18px}
   #top7.studio17 #products button {font-size:13px;padding:7px}
   #atelier.studio17 .title17 strong {max-width:14ch}
 }
 @media(max-width:929px){
   html.proDesk:has(#atelier.studio17), html.proDesk:has(#atelier.studio17) body {height:100%;overflow:hidden}
   html.proDesk #top7.studio17 {display:flex;height:92px;flex-wrap:wrap;gap:4px;padding:4px 8px}
+  #top7.studio17 #brand14 {left:8px;top:27px;font-size:9px}
+  html[dir=rtl] #top7.studio17 #brand14 {right:8px}
   #top7.studio17>a:first-child {margin-inline-end:auto;font-size:15px}
   #top7.studio17 #products {order:5;flex-basis:100%;padding:2px;gap:1px}
   #top7.studio17 #products button {flex:1;min-width:0;padding:6px 3px;white-space:normal;line-height:1.2;font-size:12px}
