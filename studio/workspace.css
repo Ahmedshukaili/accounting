@@ -1,0 +1,205 @@
+/* Keep Studio 17 isolated from the calculator and the separate room planner. */
+.studio17 {
+  --pine:#102e2b;
+  --surface:#173c38;
+  --line:#ffffff24;
+  --sand:#edcc98;
+  --soft:#bad0c9;
+  --paper:#f7f5ef;
+  --font:Tajawal,Arial,sans-serif;
+  font-family:var(--font);
+}
+.studio17 .icon17 {
+  width:18px!important;height:18px!important;flex:0 0 18px;
+  stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+  pointer-events:none;vertical-align:middle;
+}
+#top7.studio17,#atelier.studio17 .bar17,#atelier.studio17 .rail17,
+#atelier.studio17 .foot17,.studio17 .view17,.studio17 .history17,.studio17 .canvasTools17,
+.studio17 .modes17,.studio17 .zoom17,.studio17 .title17 {display:flex;align-items:center;gap:6px}
+html.proDesk #top7.studio17 {background:#0b2825;height:60px;gap:12px;padding:8px 18px;flex-wrap:nowrap}
+#top7.studio17 #brand14 {color:var(--sand);font:600 10px/1.3 Outfit,Arial,sans-serif;letter-spacing:2px;direction:ltr}
+#top7.studio17>a {white-space:nowrap}
+#top7.studio17>a:not(:first-child) {color:var(--soft);font-size:13px;margin:0}
+#top7.studio17 #products {display:flex;gap:3px;margin:0 auto;background:#071f1d;padding:4px;border-radius:10px}
+#top7.studio17 #products button,#top7.studio17 button,#atelier.studio17 button.control17,
+#atelier.studio17 .menu17 summary {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font:500 14px/1.3 var(--font);letter-spacing:normal;
+  padding:7px 11px;min-height:34px;white-space:nowrap;
+  border-radius:7px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--soft);
+}
+#top7.studio17 button {border-color:var(--line)}
+#top7.studio17 #products button[aria-pressed=true] {background:#27554e;color:white}
+#top7.studio17 #products button[aria-pressed=true] svg {color:var(--sand)}
+#top7.studio17 #room11,#atelier.studio17 :is(.ks-head,#guide15,#tools10,#pro14,#orbitBar,#drawing4 header,.drawingboard>.tools,.readout,.panelks>.steps,#studioQuote,.proActions>#price) {display:none!important}
+html.proDesk:has(#atelier.studio17) main {height:calc(100dvh - 60px)}
+html.proDesk #atelier.studio17 {
+  max-width:none;height:100%;min-width:0;display:flex;flex-direction:column;
+  padding:0 12px 12px;overflow:hidden;background:#0b2825;
+}
+#atelier.studio17 .bar17 {gap:8px;flex:none;min-height:54px;padding-block:5px;position:relative;z-index:8}
+#atelier.studio17 .title17 {margin-inline-end:auto;gap:12px;min-width:0}
+.studio17 .title17 strong {font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:26ch}
+.studio17 .title17 bdi,.studio17 .foot17 bdi {font:500 13px Outfit,Arial,sans-serif;letter-spacing:.03em;white-space:pre}
+.studio17 .title17 bdi {color:var(--soft)}
+#atelier.studio17 .bar17 button:disabled {opacity:.35;cursor:default}
+#atelier.studio17 .view17 {background:#061e1c;border-radius:9px;padding:3px;gap:1px}
+#atelier.studio17 .history17 {border-inline-end:1px solid var(--line);padding-inline-end:8px;gap:0}
+#atelier.studio17 .bar17 .control17 {padding:6px 9px;min-height:32px}
+#atelier.studio17 .bar17 .control17[aria-pressed=true] {color:var(--pine);background:var(--sand);font-weight:700}
+#atelier.studio17 .menu17 {position:relative}
+#atelier.studio17 .menu17 summary {border:1px solid var(--line);list-style:none;display:flex}
+#atelier.studio17 .menu17 summary::-webkit-details-marker {display:none}
+#atelier.studio17 .menu17>div {
+  position:absolute;inset-inline-end:0;top:calc(100% + 5px);z-index:10;
+  background:#153d38;box-shadow:0 14px 36px #0b1e2440;
+  border:1px solid #42655d;border-radius:12px;padding:6px;max-height:65dvh;overflow:auto;
+}
+#atelier.studio17 .menu17 button {display:flex;justify-content:flex-start;width:100%;padding:10px 14px;color:#f8f6ee}
+#atelier.studio17 :is(button.control17:not(:disabled),summary):hover,#top7.studio17 button:not(:disabled):hover {background:#ffffff14}
+#atelier.studio17 :focus-visible,#top7.studio17 :focus-visible {outline:2px solid #c89043;outline-offset:1px}
+html.proDesk #atelier.studio17 .ks-work {
+  direction:ltr;display:grid;grid-template-columns:minmax(0,1fr) clamp(325px,25vw,390px)!important;
+  grid-template-rows:minmax(0,1fr);gap:12px;min-height:0;flex:1;overflow:hidden;
+}
+html.proDesk #atelier.studio17.focus17 .ks-work {grid-template-columns:minmax(0,1fr)!important}
+#atelier.studio17.focus17 .inspector17 {display:none}
+[dir=rtl] #atelier.studio17 :is(.drawingboard,#drawing4,.inspector17) {direction:rtl}
+[dir=ltr] #atelier.studio17 :is(.drawingboard,#drawing4,.inspector17) {direction:ltr}
+html.proDesk #atelier.studio17 :is(.drawingboard,#drawing4) {
+  position:relative;top:auto;padding:0;margin:0;display:flex;align-items:stretch;justify-content:flex-start;
+  flex-direction:column;min-width:0;min-height:0;height:100%;max-height:100%;border-radius:12px;
+  background-color:var(--paper);background-image:radial-gradient(#20392e1a .8px,transparent .8px);
+  background-size:18px 18px;color:#23443e;overflow:hidden;
+}
+html.proDesk #atelier.studio17.cool10 :is(.drawingboard,#drawing4) {background-color:#d2dfdf}
+#atelier.studio17 .rail17,#atelier.studio17 .foot17 {background:#fffc;justify-content:space-between;flex:none}
+#atelier.studio17 .rail17 {border-bottom:1px solid #16332b20;padding:7px 12px}
+#atelier.studio17 .rail17 .control17,#atelier.studio17 #runs8 button,#atelier.studio17 #arms button {
+  font:500 14px/1.3 var(--font);min-height:32px;padding:5px 10px;border:0;border-radius:6px;color:#35574f;
+}
+#atelier.studio17 .rail17 .control17:hover,#atelier.studio17 #runs8 button:hover,#atelier.studio17 #arms button:hover {background:#17352e10}
+#atelier.studio17 .rail17 .control17[aria-pressed=true],#atelier.studio17 #runs8 button[aria-pressed=true],#atelier.studio17 #arms button[aria-pressed=true] {background:#19483f;color:#fff}
+.studio17 .zoom17 {direction:ltr;border:1px solid #15362d22;border-radius:7px;gap:0}
+#atelier.studio17 .zoom17 .control17 {min-width:32px;font:600 13px Outfit,Arial,sans-serif;padding:5px}
+#atelier.studio17 .zoom17 .control17:nth-child(2){min-width:48px}
+#atelier.studio17 #runs8,#atelier.studio17 #arms:not(:empty) {padding:6px;flex:none;order:0}
+#atelier.studio17 #runs8 .row8,#atelier.studio17 #arms:not(:empty) {display:flex;justify-content:center;gap:5px}
+#atelier.studio17 #runs8 small {display:none}
+#atelier.studio17 #arms {order:2}
+#atelier.studio17 .foot17 {order:3;padding:7px 14px;border-top:1px solid #16332b20;gap:6px;font-size:13px;min-height:34px}
+#atelier.studio17 .foot17 span {text-align:start}
+#atelier.studio17 .foot17 bdi {font-variant-numeric:tabular-nums}
+html.proDesk #atelier.studio17 :is(#sk4,#cabinet,#orbitBox canvas) {
+  width:100%;height:0!important;min-height:0!important;max-height:none!important;flex:1 1 0!important;
+}
+#atelier.studio17 .zoomed17 {touch-action:none;cursor:grab}
+#atelier.studio17 .zoomed17:active {cursor:grabbing}
+#atelier.studio17 #orbitBox:not([hidden]) {display:flex;flex-direction:column;min-height:0;flex:1}
+#atelier.studio17 #orbitBox:fullscreen canvas {height:calc(100dvh - 55px)!important}
+#atelier.studio17 #orbitBox button {min-height:32px}
+#atelier.studio17 .inspector17 {
+  display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface);
+  border:1px solid #ffffff16;border-radius:12px;overflow:hidden;
+}
+#atelier.studio17 .tabs17 {display:flex;align-items:stretch;border-bottom:1px solid var(--line);padding:0 5px}
+#atelier.studio17 .tabs17 button {flex:1;flex-direction:column;padding:12px 0 9px;font-size:13px;border-radius:0;gap:7px}
+#atelier.studio17 .tabs17 button[aria-pressed=true] {color:var(--sand);border-bottom-color:var(--sand);background:#ffffff08}
+#atelier.studio17 .bottom17 {border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.4fr;gap:8px;padding:12px}
+#atelier.studio17 .bottom17 button {font-weight:700;border:1px solid #ffffff36;color:white;min-height:42px}
+#atelier.studio17 .bottom17 .primary17 {background:var(--sand);color:var(--pine)}
+#atelier.studio17 .bottom17 .primary17:hover {background:#ffe0b1;color:var(--pine)}
+#atelier.studio17 .cost17 {grid-column:1/-1;color:var(--sand);font-size:13px}
+html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
+  flex:1;min-width:0;min-height:0;margin:0;padding:16px;overflow:auto;border:0;border-radius:0;
+  background:transparent;scrollbar-width:thin;overscroll-behavior:contain;
+}
+#atelier.studio17 .pane {margin:0}
+#atelier.studio17 .inspector17 :is(label,small,p) {color:#c7ddd7;font:400 14px/1.55 var(--font)}
+#atelier.studio17 .inspector17 :is(select,input:not([type=color],[type=range]),textarea) {
+  width:100%;background:#0d302d;border:1px solid #ffffff30;border-radius:7px;
+  color:white;padding:8px;font:500 15px var(--font);min-height:40px;scroll-margin:16px;
+}
+#atelier.studio17 .inspector17 input:invalid {border-color:#f39575}
+#atelier.studio17 :is(#editor8,#closet8,.corner9,#tabs9,.group8,#opts16 .fold16) {background:transparent;border:none;padding:0}
+#atelier.studio17 .inspector17 .group8 {margin:0}
+#atelier.studio17 #tabs9 {position:static;grid-template-columns:1fr 1fr;margin:0 0 10px}
+#atelier.studio17 #tabs9 button:nth-child(n+3),#atelier.studio17 #tabs9:has(button:disabled) {display:none}
+#atelier.studio17 .inspector17:not([data-tab=size]) #tabs9 {display:none}
+#atelier.studio17 #opts16 {margin:0}
+#atelier.studio17 #opts16 .grid16 {padding:6px 2px 12px;gap:12px}
+#atelier.studio17 #opts16 summary {padding:4px 0 9px;font-size:16px}
+#atelier.studio17 #opts16 .grid16 strong {font-size:14px;color:#f3deb9}
+#atelier.studio17 #opts16 .fold16+.fold16 {border-top:1px solid var(--line);padding-top:10px;border-radius:0}
+#atelier.studio17 #opts16 .schemes17 {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#atelier.studio17 #opts16 .schemes17 button {display:flex;align-items:center;gap:8px;padding:7px;min-height:39px}
+#atelier.studio17 #opts16 .schemes17 button::before {
+  content:'';display:block;width:38px;height:22px;border-radius:5px;
+  background:linear-gradient(120deg,var(--one) 50%,var(--two) 50%);border:1px solid #ffffff50;
+}
+#atelier.studio17 :is(#editor8,#closet8,#tabs9) button {font-size:13px;background:#13332f;border:1px solid #ffffff26;color:white;border-radius:7px}
+#atelier.studio17 :is(#editor8,#closet8,#tabs9) button[aria-pressed=true] {background:#e3c499;color:#132b26}
+#atelier.studio17 #editor8 .actions8 {display:none}
+#atelier.studio17 #detail4 {max-height:none;background:#f7f2ea;color:#15352d}
+#atelier.studio17 #spec15 :is(p,small) {color:#4c504b}
+#atelier.studio17 #spec15 table {font-size:12px}
+#atelier.studio17 #spec15 :is(td,th) {padding:6px 2px}
+#atelier.studio17 .inspector17:not([data-tab=sheet]) :is(#spec15,#detail4,.proActions,[data-fold=project]),
+#atelier.studio17 .inspector17:not([data-tab=paint]) :is([data-fold=paint],[data-group=paint]),
+#atelier.studio17 .inspector17:not([data-tab=tune]) :is([data-fold=fittings],[data-fold=production]),
+#atelier.studio17 .inspector17:not([data-tab=size]) [data-group=size],
+#atelier.studio17 .inspector17:is([data-tab=size],[data-tab=layout]) #opts16,
+#atelier.studio17 .inspector17:is([data-tab=tune],[data-tab=sheet]) :is(#tools9,.pane),
+#atelier.studio17 #controls4>small:not(:first-child),
+#atelier.studio17 .inspector17:not([data-tab=size]) #controls4>small:first-child {display:none!important}
+#atelier.studio17 .inspector17[data-tab=sheet] #controls4>small:last-of-type {display:block!important}
+@media(max-width:1160px){
+  #top7.studio17 :is(#brand14,a:not(:first-child)) {display:none}
+  #top7.studio17 #products button {font-size:13px;padding:7px}
+  #atelier.studio17 .title17 strong {max-width:14ch}
+}
+@media(max-width:929px){
+  html.proDesk:has(#atelier.studio17), html.proDesk:has(#atelier.studio17) body {height:100%;overflow:hidden}
+  html.proDesk #top7.studio17 {display:flex;height:92px;flex-wrap:wrap;gap:4px;padding:4px 8px}
+  #top7.studio17>a:first-child {margin-inline-end:auto;font-size:15px}
+  #top7.studio17 #products {order:5;flex-basis:100%;padding:2px;gap:1px}
+  #top7.studio17 #products button {flex:1;min-width:0;padding:6px 3px;white-space:normal;line-height:1.2;font-size:12px}
+  #top7.studio17 button {padding:6px;font-size:12px}
+  html.proDesk:has(#atelier.studio17) main {height:calc(100dvh - 92px)}
+  html.proDesk #atelier.studio17 {padding:0 6px 6px}
+  html.proDesk #atelier.studio17 .ks-work {grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42% minmax(0,1fr);gap:6px}
+  html.proDesk #atelier.studio17.focus17 .ks-work {grid-template-rows:minmax(0,1fr)}
+  #atelier.studio17 .bar17 {min-height:44px;gap:3px}
+  #atelier.studio17 .title17>*,
+  #atelier.studio17 .bar17>button:has(.icon17+span) {display:none}
+  #atelier.studio17 .bar17 :is(.control17,summary) {padding:5px 7px;font-size:12px;gap:4px}
+  #atelier.studio17 .view17 button span {display:none}
+  #atelier.studio17 .view17 .control17 {min-width:36px}
+  #atelier.studio17 .rail17 {padding:3px 6px;gap:2px}
+  #atelier.studio17 .rail17 .control17,#atelier.studio17 #runs8 button,#atelier.studio17 #arms button {padding:4px 6px;min-width:28px;min-height:30px;font-size:12px}
+  #atelier.studio17 .rail17 :is(.canvasTools17,.modes17) {gap:1px}
+  #atelier.studio17 .zoom17 .control17:nth-child(2) {min-width:38px}
+  #atelier.studio17 .foot17 {display:none}
+  #atelier.studio17 #runs8,#atelier.studio17 #arms:not(:empty) {padding:2px}
+  #atelier.studio17 .tabs17 button {font-size:12px;padding-block:7px;gap:4px}
+  #atelier.studio17 .bottom17 {padding:6px;gap:4px}
+  #atelier.studio17 .bottom17 button {min-height:36px}
+  html.proDesk #atelier.studio17 :is(.panelks,#controls4) {padding:10px}
+  #atelier.studio17 .cost17 {text-align:center;font-size:12px}
+  #atelier.studio17 .inspector17 :is(input,select,textarea) {font-size:16px}
+}
+@media(max-width:620px){
+  #top7.studio17 #products svg,#top7.studio17 .control17 svg {display:none}
+  #atelier.studio17 .menu17 .control17 {display:flex}
+}
+@media(max-height:620px) and (max-width:929px) {
+  html.proDesk #atelier.studio17 .ks-work {grid-template-columns:minmax(0,1fr) 285px!important;grid-template-rows:minmax(0,1fr)}
+  html.proDesk #atelier.studio17.focus17 .ks-work {grid-template-columns:minmax(0,1fr)!important}
+  #atelier.studio17 .tabs17 svg {display:none}
+}
+@media(max-width:650px) and (max-height:620px) {
+  html.proDesk #atelier.studio17 .ks-work {grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42% minmax(0,1fr)}
+  html.proDesk #atelier.studio17 {overflow-y:auto}
+  html.proDesk #atelier.studio17 .ks-work {min-height:460px}
+}

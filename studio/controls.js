@@ -111,7 +111,7 @@ function installStudio(catalogs) {
   function set(id,value,preview=true,record=true) {
     const k=kind(), d=current();
     if(!d||k!==product) return;
-    const data=safe(k,{...selected(),[id]:value});
+    const data=safe(k,{...selected(),...(id==='scheme'?value:{[id]:value})});
     if(id==='tile' && value && !data.splash) data.splash=2;
     if((id==='ledTone'||id==='strip')&&!data.light) data.light=1;
     if(id==='glassType'&&!data.side) data.side=1;
@@ -148,8 +148,25 @@ function installStudio(catalogs) {
     const clear=button(picker,'',()=>set(part,null));
     const hint=node('small',box,t('الدهان يغيّر المظهر فقط. اختر نوع الخشب من الخامات.','Paint changes appearance only. Choose the underlying wood in finishes.'));
     hint.className='hint16';
+    const schemes=[];
+    if(keys.length>1) {
+      node('strong',box,t('تنسيقات جاهزة','Colour combinations'));
+      const collection=node('div',box);collection.className='schemes17';
+      for(const [ar,en,first,second] of [
+        ['واحة','Oasis','#21493e','#f4eddd'],['ساحل','Coast','#253852','#aec4d0'],
+        ['صحراء','Desert','#72554c','#e4d4b9'],['غيم','Mist','#35393b','#d8dcda']
+      ]) {
+        const pair={paint:first,[keys[1][0]]:second};
+        const b=button(collection,t(ar,en),()=>set('scheme',pair,false));
+        b.style.setProperty('--one',first);
+        b.style.setProperty('--two',second);
+        b.title=keys.slice(0,2).map(([id,a,b])=>t(a,b)+': '+name(pair[id])).join(' · ');
+        schemes.push([b,pair]);
+      }
+    }
     syncPaint=()=>{
       const c=selected()[part];
+      schemes.forEach(([b,pair])=>b.setAttribute('aria-pressed',Object.keys(pair).every(key=>selected()[key]===pair[key])));
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',part===keys[i][0]));
       swatches.forEach(b=>b.setAttribute('aria-pressed',c===b.dataset.color));
       input.value=c||'#cfaf90';
@@ -162,7 +179,7 @@ function installStudio(catalogs) {
     product=k;language=en();part='paint';
     panel.replaceChildren();
     paintBox(fold(t('ألوان سادة','Solid colours'),'paint',true),k);
-    const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings');
+    const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings',true);
     const production=fold(t('مواصفات التنفيذ','Production details'),'production');
     const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة. القطع المخفية لا تظهر في الواجهة.','Visible fittings appear on compatible units. Concealed hardware is not shown.'));
     info.className='hint16';

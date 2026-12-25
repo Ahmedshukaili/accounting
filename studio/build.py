@@ -67,7 +67,15 @@ const lengths=()=>""")
  if(fx&&i===run.length-1)s+=fx.mirror(u,z,bottom,o);""")
     s = replace(s, "for(let i=0;i<doors;i++){", """if(fx)s+=fx.front(m,doors,w,h-toe,c,glass);
  else for(let i=0;i<doors;i++){""")
-    return replace(s, "finish:tones[model.tone][2],mode", "finish:c,mode")
+    s = replace(s, "finish:tones[model.tone][2],mode", "finish:c,mode,arm,bay")
+    # Reuse the quote's view generator, including its restoration of the active bay.
+    s = replace(s, "field('price').onclick=()=>{", "window.closetViews17=()=>{")
+    return replace(s, " window.ksQuote('closet',", """ return views;
+};
+field('price').onclick=()=>{
+ const views=window.closetViews17();
+ if(!views)return;
+ window.ksQuote('closet',""")
 
 
 def suite(s):
@@ -114,7 +122,13 @@ def suite(s):
  s+=fx.kitchen(d,runIndex,w,leaf,(i,x,u)=>hit(runIndex,i,x,0,u,h),size);
  }else{
  r(0,0,w,h,'#e3dbcc');""")
-    return replace(s,"Object.assign(d,{shape:1","Object.assign(d,{custom16:{light:1},shape:1")
+    s = replace(s,"Object.assign(d,{shape:1","Object.assign(d,{custom16:{light:1},shape:1")
+    s = replace(s, "window.ksOther={...d,kind,lengths,leaves}", "window.ksOther={...d,kind,lengths,leaves,plan}")
+    s = replace(s, "form.onsubmit=e=>{e.preventDefault();const views=", "window.otherViews17=()=>{const views=")
+    return replace(s, " ksQuote(kind,{summary,", """ return views;
+ };
+ form.onsubmit=e=>{e.preventDefault();const views=window.otherViews17();
+ ksQuote(kind,{summary,""")
 
 
 def orbit(s):
@@ -139,21 +153,24 @@ def orbit(s):
 def controls(s):
     catalog = s[s.index('const catalogs = ')+len('const catalogs = '):s.index(';\n\n  const panel')]
     return '\n'.join((here / name).read_text() for name in ['finishes.js','wardrobe.js','controls.js']) + f"""
-if(document.querySelector('#brand14'))document.querySelector('#brand14').textContent='STUDIO  16';
 installStudio({catalog});
-"""
+""" + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js'])
 
 
 def sheet(s):
     s = section(s, '  function decorateDoor()', '  function renderGuide()', '')
     s = replace(s, '    decorateDoor();', '')
+    s = replace(s, '    d.units.forEach(', '    d.units.slice(0,d.shape+1).forEach(')
+    s = replace(s, '  function openSheet() {', '''  function openSheet() {
+    if (window.openSheets17) return window.openSheets17();''')
     return replace(s, "q('#detail4')?.textContent", "q(kind()==='closet'?'#printspec':'#detail4')?.textContent")
 
 
 assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
     'pro15.js': sheet, 'pro16.js': controls,
-    'pro16.css': lambda s: section(s, '  html.proDesk #atelier :is(#sk4,#cabinet)', '\n}', '') + '\n' + (here / 'controls.css').read_text(),
+    'pro16.css': lambda s: section(s, '  html.proDesk #atelier :is(#sk4,#cabinet)', '\n}', '') + '\n' + '\n'.join(
+        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css']),
 }
 results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
 for path, result in results.items():

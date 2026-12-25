@@ -1,0 +1,56 @@
+#sheet15.sheets17 {width:min(850px,96vw);background:#e1e5e1;border-radius:12px;overscroll-behavior:contain}
+#sheet15.sheets17::backdrop {background:#061e1ed9}
+.sheets17 .actions17 {
+  position:sticky;top:0;z-index:1;background:#123832;color:white;
+  padding:10px 16px;display:flex;align-items:center;gap:10px;
+}
+.sheets17 .actions17 strong {margin-inline-end:auto}
+.sheets17 .actions17 button {background:none;color:white;border:1px solid #ffffff66;border-radius:6px;font:600 14px Tajawal,Arial,sans-serif;padding:8px 14px;cursor:pointer}
+.sheets17 .actions17 button:first-of-type {background:#edcc98;color:#123832}
+.book17 {
+  font:400 15px/1.55 Tajawal,Arial,sans-serif;
+  color:#173e37;padding:16px;overflow-wrap:anywhere;
+}
+.book17 .paper17 {background:white;padding:28px;box-shadow:0 2px 10px #12383214}
+.book17 .paper17+.paper17 {margin-top:16px}
+.book17 .paper17 :is(header,.heading17,.meta17,.chips17) {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.book17 .paper17 header {border-bottom:2px solid #173e37;padding-bottom:10px;font-size:18px}
+.book17 .paper17 header bdi {font:600 13px Outfit,Arial,sans-serif;letter-spacing:2px}
+.book17 .heading17 {padding-top:14px}
+.book17 .heading17 h2 {color:#173e37;font-size:22px;line-height:1.4;margin:0}
+.book17 .heading17 b {color:#865c28;font-size:17px}
+.book17 .meta17 {color:#425951;padding-block:8px;border-bottom:1px solid #d4ddd9}
+.book17 .meta17 bdi {font:600 15px Outfit,Arial,sans-serif}
+#sheet15.sheets17 .book17 svg,.book17 .paper17 svg {width:100%;height:auto;display:block;border:none;direction:ltr;margin:12px auto}
+.book17 .chips17 {border-top:1px solid #d4ddd9;padding-block:14px;font-size:13px}
+.book17 .chips17 div {display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:8px}
+.book17 .chips17 i {grid-row:span 2;width:30px;height:34px;border-radius:4px;border:1px solid #18342e33}
+.book17 .chips17 span {font-weight:bold}
+.book17 .paper17 footer {border-top:1px solid #d4ddd9;background:transparent;font:400 13px/1.5 Tajawal,Arial,sans-serif;color:#52665f;padding:12px 0 0}
+.book17 .schedule17 {margin-block:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.book17 .schedule17 div {break-inside:avoid;display:flex;gap:8px;justify-content:space-between;padding-block:8px;border-bottom:1px solid #d4ddd9}
+.book17 .schedule17 dt {color:#4d655e;flex:none;max-width:52%}
+.book17 .schedule17 dd {font-weight:600;margin:0;text-align:end}
+.book17 .configuration17 {font-size:14px;line-height:1.7;margin:8px 0 16px;white-space:pre-line}
+@media screen and (max-width:620px) {
+  .book17 {padding:6px;font-size:14px}
+  .book17 .paper17 {padding:12px}
+  .book17 .schedule17 {grid-template-columns:1fr}
+  .book17 .heading17 h2 {font-size:18px}
+  .sheets17 .actions17 {padding:8px;font-size:14px}
+  .sheets17 .actions17 button {font-size:13px;padding:7px}
+}
+@media print {
+  @page {size:A4 portrait;margin:13mm}
+  html.proDesk:has(#print17),html.proDesk body:has(#print17) {overflow:visible!important;height:auto!important;background:white!important}
+  body:has(#print17)>:not(#print17),body:has(#print17) #sheet15::backdrop {display:none!important}
+  #print17,#print17 * {visibility:visible!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #print17 {display:block!important;position:static;padding:0;margin:0;font-size:10.5pt}
+  #print17 .paper17 {margin:0;padding:0;box-shadow:none;break-after:page}
+  #print17 .paper17:last-child {break-after:auto}
+  #print17 .paper17 svg {height:160mm;max-width:100%;margin-block:4mm}
+  #print17 .schedule17 div {padding-block:4px}
+  #print17 .paper17 footer {break-inside:avoid}
+}
