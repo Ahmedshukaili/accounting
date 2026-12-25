@@ -63,8 +63,8 @@
     const finishKeys=k==='kitchen'
       ? [['paint',t('السفليات','Base')],['upperPaint',t('العلويات','Upper')],['wall',t('الجدار','Wall')]]
       : closet?[['paint',product]]:[['paint',t('الضلفة','Leaf')],['trim',t('الحلق','Frame')]];
-    const tones=closet?null:k==='kitchen'?Mat6.woods:Doors.woods;
-    const wood=closet?design.finish:tones[design.tone][2];
+    const tones=k.endsWith('door')?Doors.woods:Mat6.woods;
+    const wood=closet?tones.find(row=>row[2]===design.finish):tones[design.tone];
     for(const [i,[label,svg]] of views.entries()) {
       const paper=page(label,i);
       svg.setAttribute('aria-label',`${product} · ${label}`);
@@ -77,9 +77,10 @@
         n('bdi',item,null,value);
       };
       for(const [key,label] of finishKeys) {
-        const fallback=key==='upperPaint'?Mat6.woods[design.upper][2]:key==='trim'?settings.paint||wood:wood;
-        const color=settings[key]||(key==='wall'?null:fallback);
-        if(color)chip(label,color,(key==='trim'&&!settings.trim?settings.paint:settings[key])?.toUpperCase()||t('خامة مختارة','Selected finish'));
+        const tone=key==='upperPaint'?Mat6.woods[design.upper]:wood;
+        const paint=settings[key]||(key==='trim'?settings.paint:null);
+        if(paint)chip(label,paint,paint.toUpperCase());
+        else if(key!=='wall'&&tone)chip(label,tone[2],tone[Mat6.lang()]);
       }
       if(k==='kitchen') {
         const stone=Mat6.stones[design.stone];

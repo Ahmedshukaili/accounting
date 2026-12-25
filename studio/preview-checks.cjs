@@ -4,6 +4,57 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const origin = 'http://127.0.0.1:8777';
 
+async function interactionChecks(context) {
+  const page=await context.newPage();
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(`${origin}/woodwork/studio.html`);
+  const inspector=page.locator('.ks-work:visible .inspector17');
+  const go=async tab=>inspector.locator(`[data-id=${tab}]`).click();
+  const product=async i=>page.locator('#products button').nth(i).click();
+  await page.locator('#cabinet [data-bay]').nth(1).click();
+  assert.equal(await inspector.getAttribute('data-tab'),'layout');
+  assert.equal(await page.inputValue('#bay'),'1');
+  await go('size');
+  await page.fill('#w','40');
+  assert.ok(await inspector.locator('.primary17').isDisabled());
+  await page.fill('#w','320');
+  await page.locator('#w').blur();
+  assert.ok(await inspector.locator('.primary17').isEnabled());
+  await product(1);
+  await page.locator('#sk4 [data-unit]').nth(1).click();
+  assert.equal(await inspector.getAttribute('data-tab'),'layout');
+  assert.equal(await page.evaluate(()=>Editor8.pos),1);
+  await go('paint');
+  await page.locator('.schemes17 button').first().click();
+  await page.locator('.history17 button').first().click();
+  assert.equal(await page.evaluate(()=>ksOther.custom16.paint),undefined);
+  await page.locator('.history17 button').last().click();
+  assert.equal(await page.evaluate(()=>ksOther.custom16.paint),'#21493e');
+  await page.locator('#top7 .control17').click();
+  await page.fill('#projects8 input','Oasis');
+  await page.click('#projects8 form button');
+  await page.click('#projects8 .projHead button');
+  await page.locator('.schemes17 button').last().click();
+  await page.locator('#top7 .control17').click();
+  page.once('dialog',dlg=>dlg.accept());
+  await Promise.all([page.waitForEvent('load'),page.locator('#slots8 button').first().click()]);
+  assert.equal(await page.evaluate(()=>ksOther.custom16.paint),'#21493e');
+  await product(2);
+  await go('paint');
+  await product(3);
+  await go('tune');
+  await product(2);
+  assert.equal(await inspector.getAttribute('data-tab'),'paint');
+  assert.ok(await page.locator('.carveCards').isVisible());
+  await product(0);
+  assert.equal(await page.inputValue('#w'),'320');
+  assert.deepEqual(errors,[]);
+  console.log('Passed: native selection, size validation, undo/redo, saved design restore and product switching');
+  await page.close();
+}
+
 async function check(context, product, expected, viewport, lang) {
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
@@ -12,7 +63,11 @@ async function check(context, product, expected, viewport, lang) {
   await page.setViewportSize(viewport);
   await page.goto(`${origin}/woodwork/studio.html?product=${product}`);
   const inspector = page.locator('.ks-work:visible .inspector17');
-  const tab = name => inspector.locator(`[data-id="${name}"]`).click();
+  const tab = async name => {
+    await inspector.locator(`[data-id="${name}"]`).click();
+    assert.deepEqual(errors,[]);
+    assert.equal(await inspector.getAttribute('data-tab'),name);
+  };
   const canvas = page.locator(product === 'closet' ? '#cabinet' : '#sk4');
   if (await page.locator('html').getAttribute('lang') !== lang) await page.click('#language7');
   await page.waitForSelector('.studio17 .rail17:visible');
@@ -23,6 +78,7 @@ async function check(context, product, expected, viewport, lang) {
     }));
   assert.ok(fits, `Workspace overflow on ${product} (${viewport.width})`);
   await tab('paint');
+  assert.ok(await inspector.locator('[data-fold="paint"]').isVisible(),'Paint section hidden');
   if (product === 'closet') await inspector.locator('[data-color="#21493e"]').click();
   else await inspector.locator('.schemes17 button').first().click();
   await page.waitForFunction(id=>document.querySelector(id).innerHTML.includes('rgb(33,73,62)'),
@@ -72,6 +128,7 @@ async function check(context, product, expected, viewport, lang) {
       if(url.pathname.endsWith('studio_prices.php'))return route.fulfill({json:{success:false}});
       return route.continue();
     });
+    await interactionChecks(context);
     for(const [k,count] of Object.entries({closet:2,kitchen:3,'interior-door':1,'exterior-door':1})) {
       await check(context,k,count,{width:1366,height:768},'ar');
       await check(context,k,count,{width:390,height:844},'en');

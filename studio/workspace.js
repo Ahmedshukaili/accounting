@@ -64,7 +64,7 @@
   const press=(button,on)=>button.setAttribute('aria-pressed',String(!!on));
   const click=selector=>()=>q(selector)?.click();
   const quote=()=>q(kind()==='closet'?'#price':'#studioQuote');
-  const workspaces=all('.ks-work');
+  const workspaces=[q('.panelks').closest('.ks-work'),q('#custom4')];
   const panes=workspaces.map(el=>{
     const side=node('aside',el,'inspector17');
     const fields=el.querySelector('.panelks,#controls4');
@@ -72,6 +72,7 @@
     side.append(fields);
     const bottom=node('div',side,'bottom17');
     const cost=node('div',bottom,'cost17');
+    cost.setAttribute('role','status');
     const sheets=button(bottom,'sheet','اللوحات','Sheets',()=>window.openSheets17());
     const calc=button(bottom,'calculator','إلى الحاسبة','Calculator',()=>quote().click());
     calc.classList.add('primary17');
@@ -126,7 +127,7 @@
   stage.prepend(toolbar);
   const views=node('div',toolbar,'view17');
   const viewBtns=[
-    button(views,'flat','رسم ثنائي','Sketch',click('#flat5')),
+    button(views,'flat','رسم ثنائي','Sketch',()=>q(q('#live15')?.hidden?'#flat5':'#live15 button').click()),
     button(views,'cube','مجسّم','3D',click('#solid5')),
     button(views,'room','غرفة','Room',click('#room11'))
   ];
@@ -225,9 +226,10 @@
     const k=kind(),d=model(),closet=k==='closet',kitchen=k==='kitchen';
     if(!k)return;
     const {side,fields,cost,calc,sheets}=pane();
-    if(side.dataset.kind!==k || fields.firstElementChild!==side.firstField) {
+    const marker=isDoor()?fields.elements.w:fields.firstElementChild;
+    if(side.dataset.kind!==k || marker!==side.firstField) {
       side.dataset.kind=k;
-      side.firstField=fields.firstElementChild;
+      side.firstField=marker;
       if(rail.parentElement!==board()) {
         board().prepend(rail);board().append(foot);
       }
@@ -247,7 +249,7 @@
     const category=q('#products [aria-pressed=true]')?.textContent;
     project.textContent=d?.custom16?.project||category;
     dimensions.textContent=d?[d.w,d.h,...(isDoor()?[]:[d.depth])].join(' × ')+' cm':'—';
-    const count=closet?d?.runs[d.arm].length:kitchen?d?.units[Editor8.arm].length:0;
+    const count=kitchen?d?.units[Editor8.arm].length:0;
     readout.textContent=closet?q('.readout').textContent:kitchen&&count?`${Editor8.pos+1} / ${count}   ·   ${d.units[Editor8.arm][Editor8.pos].w} cm`:dimensions.textContent;
     undo.disabled=!!travel(0)?.disabled;redo.disabled=!!travel(1)?.disabled;
     history.hidden=isDoor();
@@ -258,7 +260,9 @@
     compareMenu.disabled=disabled||!!q('#compare14')?.disabled;
     compare.hidden=compareMenu.disabled;
     const price=q('#spec15 p b')?.textContent||'';
-    cost.hidden=!price;cost.textContent=price;
+    const msg=disabled?(closet?q('#warning').textContent:q('#detail4').textContent):price;
+    cost.hidden=!msg;
+    if(cost.textContent!==msg)cost.textContent=msg;
     updateView();
   }
   function productIcons(){
@@ -266,20 +270,17 @@
       if(!b.querySelector('svg'))b.prepend(icon(['closet','kitchen','interior-door','exterior-door'][i]));
     });
   }
-  // Direct canvas selection always opens the corresponding layout editor.
+  // Native editors redraw synchronously. Capture the hit before they replace
+  // it, but let a pan cancel the click before changing the active editor.
   stage.addEventListener('click',e=>{
-    if(e.target.closest('[data-bay],[data-unit],[data-zone],#runs8 button')&&valid()) {
-      applyTab('layout',false);
-      if(stage.classList.contains('focus17'))toggleFocus();
-    }
-    if(e.target.closest('#reset'))applyTab('size',false);
-    if(e.target.closest('.actions8 button:nth-child(3)')) {
-      e.preventDefault();e.stopPropagation();window.openSheets17();
-    }
-  },true);
+    if(!e.composedPath().some(el=>el.matches?.('[data-bay],[data-unit],[data-zone],#runs8 button'))||!valid())return;
+    applyTab('layout',false);
+    if(stage.classList.contains('focus17'))toggleFocus();
+  });
   window.addEventListener('layout9',()=>applyTab('size',false));
   const changes=new MutationObserver(sync);
   for(const id of ['#cabinet','#sk4','#spec15','#pro14','#orbitBar small'])changes.observe(q(id),{childList:true});
+  stage.addEventListener('input',e=>{if(e.target.type==='number')sync()});
   new MutationObserver(()=>{productIcons();sync()}).observe(products,{childList:true});
   new MutationObserver(()=>{labels();sync()}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   new MutationObserver(updateView).observe(stage,{attributes:true,attributeFilter:['class']});
@@ -303,7 +304,7 @@
       v.y=Math.max(0,Math.min(434-v.height,origin.top-dy/scale));
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(type,()=>{origin=null});
-    svg.addEventListener('click',e=>{if(dragged){e.stopPropagation();dragged=false}},true);
+    svg.addEventListener('click',e=>{if(dragged){e.stopImmediatePropagation();dragged=false}},true);
     new MutationObserver(()=>svg.classList.toggle('zoomed17',svg.viewBox.baseVal.width<640))
       .observe(svg,{attributes:true,attributeFilter:['viewBox']});
   }
