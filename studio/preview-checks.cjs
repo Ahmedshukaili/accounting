@@ -22,7 +22,14 @@ async function interactionChecks(context) {
   await page.fill('#w','320');
   await page.locator('#w').blur();
   assert.ok(await inspector.locator('.primary17').isEnabled());
+  await page.locator('.history17 button').first().click();
+  assert.equal(await page.inputValue('#w'),'240');
+  await page.locator('.history17 button').last().click();
   await product(1);
+  const width=page.locator('#controls4 [name=w]');
+  await width.fill('300');await width.blur();
+  await page.locator('.history17 button').first().click();
+  assert.equal(await width.inputValue(),'360');
   await page.locator('#sk4 [data-unit]').nth(1).click();
   assert.equal(await inspector.getAttribute('data-tab'),'layout');
   assert.equal(await page.evaluate(()=>Editor8.pos),1);
@@ -77,6 +84,12 @@ async function check(context, product, expected, viewport, lang) {
       return el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1;
     }));
   assert.ok(fits, `Workspace overflow on ${product} (${viewport.width})`);
+  const bounds=await inspector.locator('.primary17').boundingBox();
+  assert.ok(bounds.y+bounds.height<=viewport.height,`Calculator off-screen: ${product}`);
+  if(product.endsWith('door'))assert.ok(await inspector.locator('[data-id=layout]').isHidden());
+  await page.locator('.bar17 > button[aria-label]:not(:has(span))').click();
+  assert.ok((await canvas.boundingBox()).width>viewport.width*.9,`Focus not full width: ${product}`);
+  await page.keyboard.press('Escape');
   await tab('paint');
   assert.ok(await inspector.locator('[data-fold="paint"]').isVisible(),'Paint section hidden');
   if (product === 'closet') await inspector.locator('[data-color="#21493e"]').click();
@@ -96,7 +109,11 @@ async function check(context, product, expected, viewport, lang) {
   await page.waitForSelector('#sheet15[open]');
   assert.equal(await page.locator('#sheet15 .paper17').count(),expected+1);
   assert.equal(await page.locator('#sheet15 h2').first().textContent(),title);
-  assert.equal(await page.locator('#sheet15 svg').first().getAttribute('viewBox'),'0 0 640 434');
+  const fitsViewBox=await page.locator('#sheet15 .paper17>svg').evaluateAll(svgs=>svgs.every(svg=>{
+    const v=svg.viewBox.baseVal,b=svg.getBBox();
+    return b.x>=v.x-1&&b.y>=v.y-1&&b.x+b.width<=v.x+v.width+1&&b.y+b.height<=v.y+v.height+1;
+  }));
+  assert.ok(fitsViewBox,`Drawing cropped: ${product}`);
   assert.equal(await page.locator('#sheet15 [data-unit], #sheet15 [data-bay]').count(),0);
   const pdf = await page.pdf({preferCSSPageSize:true,printBackground:true});
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;

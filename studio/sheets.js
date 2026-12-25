@@ -26,6 +26,17 @@
       const id=el.getAttribute('fill').slice(5,-1);
       if(ids.has(id))el.setAttribute('fill',`url(#${ids.get(id)})`);
     }
+    // Measure only the detached output copy. Preserve breathing room around
+    // dimension labels without carrying the editor's wide pan margins to A4.
+    svg.style.cssText='position:fixed;visibility:hidden;width:640px;height:434px';
+    document.body.append(svg);
+    try {
+      const {x,y,width,height}=svg.getBBox();
+      if(width>0&&height>0&&width<=640&&height<=434)
+        svg.setAttribute('viewBox',[x-12,y-12,width+24,height+24].join(' '));
+    } finally {
+      svg.remove();svg.removeAttribute('style');
+    }
     return svg;
   }
   function build() {
@@ -79,12 +90,25 @@
       for(const [key,label] of finishKeys) {
         const tone=key==='upperPaint'?Mat6.woods[design.upper]:wood;
         const paint=settings[key]||(key==='trim'?settings.paint:null);
-        if(paint)chip(label,paint,paint.toUpperCase());
+        if(paint) {
+          const entry=StudioFinish.palette.find(([hex])=>hex===paint);
+          chip(label,paint,[entry?.[1+Mat6.lang()],paint.toUpperCase()].filter(Boolean).join(' · '));
+        }
         else if(key!=='wall'&&tone)chip(label,tone[2],tone[Mat6.lang()]);
       }
       if(k==='kitchen') {
         const stone=Mat6.stones[design.stone];
         chip(t('سطح العمل','Worktop'),stone[2],stone[Mat6.lang()]);
+        if(i<=design.shape) {
+          const units=n('div',paper,'unitStrip17');
+          for(const [j,unit] of design.units[i].entries()) {
+            const item=n('div',units);
+            n('bdi',item,null,`${j+1}`).dir='ltr';
+            n('span',item,null,t(['أدراج','ضلفة','حوض','موقد','غسالة','رفوف'],
+              ['Drawers','Cabinet','Sink','Hob','Dishwasher','Shelves'])[unit.b]);
+            n('bdi',item,null,`${unit.w} cm`).dir='ltr';
+          }
+        }
       }
       footer(paper);
     }
@@ -98,7 +122,14 @@
       n('dd',pair,null,line.slice(pos+2));
     }
     n('h3',spec,null,t('التكوين والمقاسات','Configuration and dimensions'));
-    n('p',spec,'configuration17',details);
+    const config=n('div',spec,'configuration17');
+    for(const line of details.split('\n').filter(Boolean)) {
+      const row=n('div',config);
+      for(const part of line.split(/\s+·\s+|\s+\|\s+/)) {
+        const item=n('span',row,null,part);
+        item.dir='auto';
+      }
+    }
     footer(spec);
     return book;
   }

@@ -23,7 +23,7 @@
 .book17 .heading17 b {color:#865c28;font-size:17px}
 .book17 .meta17 {color:#425951;padding-block:8px;border-bottom:1px solid #d4ddd9}
 .book17 .meta17 bdi {font:600 15px Outfit,Arial,sans-serif}
-#sheet15.sheets17 .book17 svg,.book17 .paper17 svg {width:100%;height:auto;display:block;border:none;direction:ltr;margin:12px auto}
+#sheet15.sheets17 .book17 svg,.book17 .paper17 svg {width:100%;height:auto;max-height:70vh;display:block;border:none;direction:ltr;margin:12px auto}
 .book17 .chips17 {border-top:1px solid #d4ddd9;padding-block:14px;font-size:13px}
 .book17 .chips17 div {display:grid;grid-template-columns:30px 1fr;align-items:center;column-gap:8px}
 .book17 .chips17 i {grid-row:span 2;width:30px;height:34px;border-radius:4px;border:1px solid #18342e33}
@@ -34,6 +34,11 @@
 .book17 .schedule17 dt {color:#4d655e;flex:none;max-width:52%}
 .book17 .schedule17 dd {font-weight:600;margin:0;text-align:end}
 .book17 .configuration17 {font-size:14px;line-height:1.7;margin:8px 0 16px;white-space:pre-line}
+.book17 .configuration17 div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr));gap:4px;padding:4px 0;border-bottom:1px solid #d4ddd9}
+.book17 .configuration17 span {padding:2px 7px;background:#f2f5f3}
+.book17 .unitStrip17 {display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));direction:ltr;gap:4px;margin:0 0 14px}
+.book17 .unitStrip17 div {text-align:center;background:#eff3f1;padding:4px 2px;font-size:12px}
+.book17 .unitStrip17 bdi {display:block;font:600 12px/1.6 Outfit,Arial,sans-serif}
 @media screen and (max-width:620px) {
   .book17 {padding:6px;font-size:14px}
   .book17 .paper17 {padding:12px}
@@ -50,7 +55,11 @@
   #print17 {display:block!important;position:static;padding:0;margin:0;font-size:10.5pt}
   #print17 .paper17 {margin:0;padding:0;box-shadow:none;break-after:page}
   #print17 .paper17:last-child {break-after:auto}
-  #print17 .paper17 svg {height:160mm;max-width:100%;margin-block:4mm}
+  #print17 .paper17 svg {height:153mm;max-width:100%;max-height:none;margin-block:4mm}
+  #print17 .paper17:has(.unitStrip17) svg {height:150mm}
+  #print17 .paper17:has(.unitStrip17 div:nth-child(10)) svg {height:130mm}
+  #print17 .unitStrip17 {grid-template-columns:repeat(auto-fit,minmax(18mm,1fr))}
+  #print17 .configuration17 {font-size:9pt;line-height:1.4}
   #print17 .schedule17 div {padding-block:4px}
   #print17 .paper17 footer {break-inside:avoid}
 }

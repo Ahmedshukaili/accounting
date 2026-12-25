@@ -169,7 +169,7 @@ def sheet(s):
 assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
     'pro15.js': sheet, 'pro16.js': controls,
-    'pro16.css': lambda s: section(s, '  html.proDesk #atelier :is(#sk4,#cabinet)', '\n}', '') + '\n' + '\n'.join(
+    'pro16.css': lambda s: s[:s.index('@media(min-width:930px)')] + '\n' + '\n'.join(
         (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css']),
 }
 results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
