@@ -1,7 +1,7 @@
 (() => {
-  const {paint,rect,path,circle,pane} = StudioFinish;
+  const {rect,path,circle,pane} = StudioFinish;
   const ink='#332d28';
-  function storage(m, piece, i, u, z, bottom) {
+  function storage(m, i, u, z, bottom) {
     const o=m.custom16||{}, x=u+z/2;
     let s='';
     // Reserve actual shelf space before laying out clothes and shelves.
@@ -40,7 +40,7 @@
   function mirror(u,z,h,o) {
     if(o.mirror!==1) return '';
     const w=Math.min(z*.65,45);
-    return pane(u+(z-w)/2,9,w,h-16,o.tint);
+    return pane(u+(z-w)/2,9,w,h-16,o.tint===2?3:o.tint);
   }
   function front(m, count, w, h, c, glass) {
     const o=m.custom16||{},z=w/count;

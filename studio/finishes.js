@@ -73,11 +73,17 @@ window.StudioFinish = (() => {
       s+=panel(u+1,1,b-2,h-2,wood,look);
       if(o.glass) {
         const gw=o.glass===1?b*.21:b*.65;
-        s+=pane(u+(b-gw)/2,h*.1,gw,h*(o.glass===1?.8:.41),o.tint);
+        s+=pane(u+(b-gw)/2,h*.1,gw,h*(o.glass===1?.8:.41),o.tint===2?3:o.tint);
       }
       if(!type && o.hinge!==1) {
         const hinge=leaves===1?(side?0:w):u? w:0;
-        for (const p of [.1,.5,.9]) s+=rect(hinge-1.4,h*p,2.8,8,hardware,ink,.55,1);
+        if(outside && o.hinge===2) {
+          const pivot=hinge===0?12:w-12;
+          for(const y of [0,h-3]) s+=rect(pivot-4,y,8,3,hardware,ink,.6);
+        } else for (const p of [.1,.5,.9]) {
+          s+=rect(hinge-1.4,h*p,2.8,8,hardware,ink,.55,1);
+          if(o.hinge===2) s+=rect(hinge-2,h*p+2,4,4,ink);
+        }
       }
     }
     if(type) s+=rect(-f,-f-3,w+2*f,4,ink);
@@ -88,10 +94,14 @@ window.StudioFinish = (() => {
     if(o.viewer) s+=o.viewer===1?circle(mid,h-155,2.7,hardware):rect(mid-6,h-161,12,10,ink,'#aaa',1,2)+circle(mid,h-156,3,'#709398');
     if(o.mail) s+=rect(mid-15,h-65,30,8,hardware,ink,1,1)+rect(mid-13,h-63,26,3,ink);
     const handle=outside?[2,0,3][o.handleType||0]:o.handleType??(type?2:0);
+    const lockX=handle>=2?x+(side?6:-6):x;
     if(outside && o.lock===2) {
-      s+=rect(x-4,y-24,8,38,'#171b20','#98948e',1,2);
-      for (let j=0;j<9;j++) s+=circle(x-2+j%3*2,y-21+Math.floor(j/3)*3,.55,'#eee','none');
-    } else if (outside || o.lock!==2) s+=circle(x,y+10,3,hardware)+rect(x-.8,y+9,1.6,3,ink);
+      s+=rect(lockX-3,y-24,6,38,'#171b20','#98948e',1,2);
+      for (let j=0;j<9;j++) s+=circle(lockX-1.6+j%3*1.6,y-21+Math.floor(j/3)*3,.55,'#eee','none');
+    } else if (outside || o.lock!==2) {
+      if(o.lock===1) s+=rect(lockX-2.7,y-6,5.4,outside?27:19,hardware,ink,.8,1);
+      s+=circle(lockX,y+10,2.6,hardware)+rect(lockX-.8,y+9,1.6,3,ink);
+    }
     if(handle<2) s+=circle(x,y,handle?4:3,hardware)
       +(handle?'':rect(x-(side?14:0),y-1.6,14,3.2,hardware,ink,.6,1));
     else {
@@ -178,8 +188,8 @@ window.StudioFinish = (() => {
       }
       if(m.b===2 && o.sink!==2) {
         const tap=metal[o.tap||0];
-        s+=rect(x+3,top-3,u-6,3,'#9aa7a9',ink);
-        if(o.sink===1) s+=rect(cx-2,top-4,4,4,ink);
+        const bowls=o.sink===1?2:1;
+        for(let j=0;j<bowls;j++) s+=rect(x+3+j*(u-6)/bowls,top-4,(u-6)/bowls-1,4,'#9aa7a9',ink,.85,1);
         const pipe=`M${cx} ${top-2}v-17q0 -7 6 -7t6 7`;
         s+=path(pipe,ink,4.4)+path(pipe,tap,3.3);
       }

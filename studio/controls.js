@@ -64,6 +64,11 @@ function installStudio(catalogs) {
   }
   let part='paint', product, language, syncPaint;
   const selected=()=>current()?.custom16||{};
+  function needsGlass(k) {
+    if(k==='closet') return current()?.door!=='glass' && selected().mirror!==1;
+    if(k==='kitchen') return !current()?.units?.[Editor8.arm]?.some(unit=>unit.u===1);
+    return false;
+  }
   const name=c=>{
     const item=palette.find(([hex])=>hex===c);
     return item?t(item[1],item[2]):t('لون مخصص','Custom');
@@ -75,7 +80,10 @@ function installStudio(catalogs) {
       list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
-    for(const [id,a,b,ar,english] of options(k)) list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
+    for(const [id,a,b,ar,english] of options(k)) {
+      if(id==='tint'&&(k==='closet'?needsGlass(k):k==='kitchen'?!current()?.units?.flat().some(m=>m.u===1):!d.glass))continue;
+      list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
+    }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
     return list;
   }
@@ -143,13 +151,18 @@ function installStudio(catalogs) {
     paintBox(fold(t('ألوان سادة','Solid colours'),'paint',true),k);
     const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings');
     const production=fold(t('مواصفات التنفيذ','Production details'),'production');
-    const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة.','Details appear on the sketch for compatible units.'));
+    const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة. القطع المخفية لا تظهر في الواجهة.','Visible fittings appear on compatible units. Concealed hardware is not shown.'));
     info.className='hint16';
     for(const [id,a,b,ar,english] of options(k)) {
       const field=node('label',specs.has(id)?production:visual,t(a,b));
       const select=node('select',field);
       select.dataset.opt=id;
       t(ar,english).forEach((text,i)=>select.add(new Option(text,i)));
+      if(id==='tint' && k!=='interior-door') {
+        node('small',field,k==='closet'
+          ? t('اختر ضلفًا زجاجية أولًا من الواجهات.','Choose glass doors under Fronts first.')
+          : t('اختر وحدة علوية زجاجية أولًا في هذا الضلع.','Add a glass upper on this run first.')).className='hint16';
+      }
       select.oninput=()=>set(id,+select.value,!specs.has(id));
       select.onchange=()=>{if(+select.value!==(selected()[id]||0))select.oninput();};
     }
@@ -168,6 +181,10 @@ function installStudio(catalogs) {
     if(k!==product || language!==en())render(k);
     const d=selected();
     for(const field of panel.querySelectorAll('[data-opt]')) {
+      if(field.dataset.opt==='tint' && field.nextElementSibling) {
+        field.disabled=needsGlass(k);
+        field.nextElementSibling.hidden=!field.disabled;
+      }
       const value=String(d[field.dataset.opt]??(field.tagName==='SELECT'?0:''));
       if(field.value!==value) field.value=value;
     }

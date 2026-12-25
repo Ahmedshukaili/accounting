@@ -26,15 +26,15 @@ def section(text, start, end, new):
 
 
 def wardrobe(s):
-    s = replace(s, "glass:4,handles", "custom16:{},glass:4,handles")
-    s = replace(s, "const lengths=()=>", """if(!sessionStorage.getItem(key))delete model.custom16;
-window.styleCloset16=(data,id,record)=>{
+    s = replace(s, "model=initial();step", "model={...initial(),custom16:{}};step")
+    s = replace(s, "model={...initial(),shape", "model={...initial(),custom16:{},shape")
+    s = replace(s, "const lengths=()=>", """window.styleCloset16=(data,id,record)=>{
  if(!data){StudioFinish.initial('closet',model);render();return}
  if(!valid())return;
  const apply=()=>{
    model.custom16=data;
    model.led=+!!data.light;
-   if(['front','pullShape','tint','paint'].includes(id)||id==='mirror'&&data.mirror===2)mode=1;
+   if(['front','pullShape','paint'].includes(id)||id==='tint'&&model.door==='glass'||id==='mirror'&&data.mirror===2)mode=1;
    else if(!['runner','note','project','room'].includes(id))mode=0;
    if(id==='pullShape'&&model.handles===2)model.handles=0;
  };
@@ -52,7 +52,7 @@ const lengths=()=>""")
     s = replace(s, "s+=rect(0,0,w,h,c)+rect(2,h-6,w-4,6,'#251911');", """const toe=[8,10,12][o.plinthH||0];
  s+=rect(0,0,w,h,c)+rect(2,h-toe,w-4,toe,'#251911');""")
     s = replace(s, ",bottom=h-8-drawers*15;", """,floor=h-toe-drawers*15;
- const storage=fx?.storage(m,piece,i,u,z,floor);
+ const storage=fx?.storage(m,i,u,z,floor);
  const bottom=storage?.bottom??floor;""")
     s = replace(s, "s+=rect(u,3,z,h-11,'url(#shadow)')+rect(u,3,z,h-11,'url(#vein)');", """const back=['#e6dece',c,'#986443'][o.interior??1];
  s+=rect(u,3,z,h-toe-3,back)+rect(u,3,z,h-toe-3,'url(#shadow)');
@@ -82,7 +82,7 @@ def suite(s):
      if(K){
        d.led=+!!data.light;form.elements.led.value=d.led;
        if(id==='handle'&&d.pull===3&&data.handle!==3)d.pull=form.elements.pull.selectedIndex=0;
-       if(!['soft','fridge','bin','cutlery','project','room','note'].includes(id))plan=id==='hob'||id==='sink'&&data.sink===1;
+       if(!['soft','fridge','bin','cutlery','project','room','note'].includes(id))plan=false;
      }
    }
    StudioFinish.initial(kind,d);update();
@@ -99,21 +99,18 @@ def suite(s):
  }
  if(e.target.name""")
     s = replace(s, "const w=K&&!top?", "const fx=window.StudioFinish,o=d.custom16||{};\n const w=K&&!top?")
-    s = replace(s, "const panel=(x,y,a,b,col,style)=>{", """const panel=(x,y,a,b,col,style)=>{
- const start=s.length;""")
-    s = replace(s, "if(!K){\n r(-5", """if(fx&&!K){
- const leaf=(...args)=>{const saved=s;s='';panel(...args);const part=s;s=saved;return part};
+    s = replace(s, "if(!K){\n r(-5", """const capture=draw=>(...args)=>{const saved=s;s='';draw(...args);const part=s;s=saved;return part};
+ const leaf=capture(panel);
+ if(fx&&!K){
  return Mat6.decorate(fx.door({...d,kind:E?'exterior-door':'interior-door'},N,leaf),'sketch')
  }
  if(!K){
  r(-5""")
-    s = replace(s, " const start=s.length;", "")
     s = replace(s, "if(m.b===2){r(x+4,6", """if(fx)s+=fx.planUnit(x,u,t,m,o);
  else if(m.b===2){r(x+4,6""")
     s = replace(s, "if(m.b===3){r(x+3,4", "if(!fx&&m.b===3){r(x+3,4")
     s = replace(s, " }else{\n r(0,0,w,h,'#e3dbcc');", """ }else if(fx){
- const leaf=(...args)=>{const saved=s;s='';panel(...args);const part=s;s=saved;return part};
- const size=(cx,u)=>{if(u*z<=31)return '';const saved=s;s='';label(cx,h+17/z,u);const part=s;s=saved;return part};
+ const size=capture((cx,u)=>{if(u*z>31)label(cx,h+17/z,u)});
  s+=fx.kitchen(d,runIndex,w,leaf,(i,x,u)=>hit(runIndex,i,x,0,u,h),size);
  }else{
  r(0,0,w,h,'#e3dbcc');""")
@@ -156,7 +153,7 @@ def sheet(s):
 assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
     'pro15.js': sheet, 'pro16.js': controls,
-    'pro16.css': lambda s: s + '\n' + (here / 'controls.css').read_text(),
+    'pro16.css': lambda s: section(s, '  html.proDesk #atelier :is(#sk4,#cabinet)', '\n}', '') + '\n' + (here / 'controls.css').read_text(),
 }
 results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
 for path, result in results.items():
