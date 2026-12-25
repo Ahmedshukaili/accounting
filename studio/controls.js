@@ -69,19 +69,32 @@ function installStudio(catalogs) {
     if(k==='kitchen') return !current()?.units?.[Editor8.arm]?.some(unit=>unit.u===1);
     return false;
   }
+  // Keep inactive choices in the draft for switching back, not on the quote.
+  function activeOptions(k) {
+    const data={...selected()};
+    const model=current();
+    const glass=k==='kitchen'
+      ? model?.units?.slice(0,model.shape+1).some(run=>run.some(m=>m.u===1))
+      : k==='closet'?!needsGlass(k):data.glass;
+    if(!glass)delete data.tint;
+    if(!data.side && !data.top)delete data.glassType;
+    if(!data.splash)delete data.tile;
+    if(!data.light){delete data.ledTone;delete data.strip;}
+    return data;
+  }
   const name=c=>{
     const item=palette.find(([hex])=>hex===c);
     return item?t(item[1],item[2]):t('لون مخصص','Custom');
   };
   function lines() {
-    const k=kind(), d=selected(), list=[];
+    const k=kind(), d=activeOptions(k), list=[];
     if(!catalogs[k]) return list;
     for(const [id,a,b] of paintKeys(k)) if(valid(d[id]))
       list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
     for(const [id,a,b,ar,english] of options(k)) {
-      if(id==='tint'&&(k==='closet'?needsGlass(k):k==='kitchen'?!current()?.units?.flat().some(m=>m.u===1):!d.glass))continue;
+      if(['tint','glassType','tile','ledTone','strip'].includes(id) && !(id in d))continue;
       list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
     }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
@@ -201,7 +214,7 @@ function installStudio(catalogs) {
       if(length>5900)break;
       summary+=ch;
     }
-    return quote(product,{...data,summary,options16:{...selected()}},views);
+    return quote(product,{...data,summary,options16:activeOptions(product)},views);
   };
   const spec=q('#spec15');
   if(spec)new MutationObserver(summary).observe(spec,{childList:true});

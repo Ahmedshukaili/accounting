@@ -141,9 +141,10 @@ window.StudioFinish = (() => {
       s+=rect(0,top-splash,w,splash,stone);
       if(o.tile) {
         const pitch=o.tile===1?10:6;
+        const grout=[1,5].includes(d.stone)?'#efe8d4ac':'#716760a8';
         for(let y=top-splash,i=0;y<top;y+=pitch,i++) {
-          s+=path(`M0 ${y}h${w}`,'#847a716e',.75);
-          for(let j=i%2?pitch:2*pitch;j<w;j+=pitch*2) s+=path(`M${j} ${y}v${Math.min(pitch,top-y)}`,'#847a716e',.75);
+          s+=path(`M0 ${y}h${w}`,grout,1);
+          for(let j=i%2?pitch:2*pitch;j<w;j+=pitch*2) s+=path(`M${j} ${y}v${Math.min(pitch,top-y)}`,grout,1);
         }
       }
     }
