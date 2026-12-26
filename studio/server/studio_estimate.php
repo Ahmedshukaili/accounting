@@ -40,15 +40,7 @@ define('SINDIAN_STUDIO_ADMIN', true);
 require_once __DIR__ . '/includes/studio_estimate18.php';
 try {
     if (!isset($pdo) || !($pdo instanceof PDO)) throw new RuntimeException('No database');
-    // getPricingSettings() substitutes built-in defaults and may write a
-    // migration. Read the saved settings only, so a missing rate stays missing.
-    $rows = $pdo->query("SELECT setting_key,setting_value FROM woodwork_settings WHERE setting_key IN ('pricing_all','woodwork_pricing')");
-    $saved = $rows ? $rows->fetchAll(PDO::FETCH_KEY_PAIR) : [];
-    $pricing = json_decode((string) ($saved['pricing_all'] ?? ''), true)
-        ?: json_decode((string) ($saved['woodwork_pricing'] ?? ''), true);
-    if (!is_array($pricing)) throw new StudioEstimateUnavailable('missing_settings');
-    $calculator = @file_get_contents(dirname(__DIR__, 2) . '/woodwork/calculators/interior-door.php');
-    $pricing['sliding_surcharge'] = studioEstimate18SlidingRates((string) $calculator);
+    $pricing = studioEstimate18Rates($pdo, dirname(__DIR__, 2) . '/woodwork/calculators/interior-door.php');
     $result = studioEstimate18($input['kind'], $input['design'], $pricing);
 } catch (StudioEstimateUnavailable $error) {
     studioReply(422, ['success' => false, 'code' => $error->getMessage()]);

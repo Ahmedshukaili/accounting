@@ -262,6 +262,10 @@ if private:
         'woodwork/handlers/studio_prices.php': (here / 'server/studio_prices.php').read_text(),
         'acounting/woodwork/includes/studio_requests18.php': (here / 'server/requests18.php').read_text(),
         'acounting/woodwork/studio_requests.php': (here / 'server/studio_requests.php').read_text(),
+        'acounting/woodwork/includes/studio_quotes18.php': (here / 'server/quotes18.php').read_text(),
+        'acounting/woodwork/includes/quote_access18.php': (here / 'server/quote_access18.php').read_text(),
+        'acounting/woodwork/studio_quote.php': (here / 'server/studio_quote.php').read_text(),
+        'acounting/uploads/quotes/.htaccess': (here / 'server/quotes.htaccess').read_text(),
         'woodwork/handlers/studio_request.php': (here / 'server/studio_request.php').read_text(),
     }
     for path, result in files.items():

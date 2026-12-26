@@ -245,6 +245,23 @@ function studioEstimate18SlidingRates(string $calculator): array
     return $rates;
 }
 
+/**
+ * getPricingSettings() substitutes built-in defaults and may write a migration.
+ * Read the saved settings only, so a missing rate stays missing.
+ */
+function studioEstimate18Rates(PDO $pdo, string $calculator): array
+{
+    $rows = $pdo->query("SELECT setting_key,setting_value FROM woodwork_settings WHERE setting_key IN ('pricing_all','woodwork_pricing')");
+    $saved = $rows ? $rows->fetchAll(PDO::FETCH_KEY_PAIR) : [];
+    $pricing = json_decode((string) ($saved['pricing_all'] ?? ''), true)
+        ?: json_decode((string) ($saved['woodwork_pricing'] ?? ''), true);
+    if (!is_array($pricing)) {
+        throw new StudioEstimateUnavailable('missing_settings');
+    }
+    $pricing['sliding_surcharge'] = studioEstimate18SlidingRates((string) @file_get_contents($calculator));
+    return $pricing;
+}
+
 function studioEstimate18SlidingSurcharge(array $pricing, float $width): float
 {
     $band = $width < 2 ? 'UNDER_2' : '2_TO_4';

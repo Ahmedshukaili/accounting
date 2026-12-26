@@ -9,10 +9,8 @@
     kitchen:['shape','w','b','c','h','depth','lengths','tone','stone','island','il','iw','corner','gap','returnSide'],
     door:['w','h','type','look','tone','leaves','side']
   };
-  const payload=d=>{
-    const k=d.kind||'closet';
-    return JSON.stringify({kind:k,design:Object.fromEntries((fields[k]||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]]))});
-  };
+  const inputs=d=>Object.fromEntries((fields[d.kind||'closet']||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]]));
+  const payload=d=>JSON.stringify({kind:d.kind||'closet',design:inputs(d)});
   const money=v=>v.toFixed(3)+t(' ر.ع.',' OMR');
   const unpriced=row=>row.key.endsWith('_not_priced');
   const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · دون الزجاج',' · glass excluded'):'');
@@ -69,12 +67,46 @@
   const workshopButton=button('factory','التصنيع','Workshop',()=>window.openWorkshop18());
   icon('inbox','M3 13 6 4h12l3 9v7H3ZM3 13h5l2 3h4l2-3h5');
   const inbox=button('inbox','الطلبات','Requests',()=>location.assign('/acounting/woodwork/studio_requests.php'));
+  // Set by the request list; this tab then prepares that customer's quote.
+  let request=null;
+  try {request=JSON.parse(sessionStorage.getItem('ks-request18'))} catch {}
+  const quoteButtons=request?.name?panels.map(({box})=>{
+    const own=box.parentElement.querySelector('.primary17'),b=n('button',box.parentElement,'primary17 quote18');
+    b.type='button';b.onclick=prepareQuote;own.before(b);
+    return {b,own};
+  }):[];
+  let preparing=false;
+  async function prepareQuote() {
+    if(!valid()||preparing)return;
+    preparing=true;syncQuote();
+    const failed=code=>alert(code==='forbidden'?problem(code):code==='request'
+      ?t('هذا التصميم لا يطابق طلب العميل. افتح الطلب من جديد.','This design does not match the request. Open the request again.')
+      :t('تعذّر تجهيز عرض السعر. تصميمك باقٍ هنا، حاول مرة أخرى.','The quote could not be prepared. Your design is still here. Try again.'));
+    try {
+      const d=JSON.parse(JSON.stringify(design()));
+      const reply=await fetch('/acounting/woodwork/studio_quote.php',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+        headers:{'Content-Type':'application/json','X-Sindian-Studio':'1'},
+        body:JSON.stringify({...await window.studioPayload18(),request:request.id,design:inputs(d)})});
+      const data=await reply.json();
+      if(data.success)return location.assign('/acounting/woodwork/studio_quote.php?id='+data.id);
+      failed(data.code);
+    } catch {failed()}
+    preparing=false;syncQuote();
+  }
+  function syncQuote() {
+    const match=request?.kind===kind();
+    for(const {b,own} of quoteButtons) {
+      b.hidden=!match;own.hidden=match;b.disabled=preparing||!valid();
+      b.textContent=preparing?t('نجهّز العرض…','Preparing…'):t('جهّز عرض السعر: ','Prepare quote: ')+request.name;
+    }
+  }
   for(const b of [compareButton,workshopButton,inbox])b.classList.add('admin18');
   fetch('/acounting/woodwork/studio_requests.php?count=1',{credentials:'same-origin',cache:'no-store',redirect:'error'})
     .then(reply=>reply.json()).then(data=>{if(data.new>0)n('b',inbox,'count18',String(data.new))}).catch(()=>{});
   onSync(()=>{
     const d=design(),ok=valid();
     compareButton.disabled=workshopButton.disabled=!ok;
+    syncQuote();
     panels.forEach(({box})=>box.hidden=!ok);
     if(!ok){asked='';return}
     const key=payload(d)+document.documentElement.lang;

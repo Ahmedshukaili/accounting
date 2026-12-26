@@ -13,7 +13,8 @@ const STUDIO_REQUEST_KINDS = [
     'interior-door' => ['باب داخلي', 'door7-interior-door'],
     'exterior-door' => ['باب خارجي', 'door7-exterior-door'],
 ];
-const STUDIO_REQUEST_STATUSES = ['new' => 'جديد', 'contacted' => 'تم التواصل', 'closed' => 'مغلق'];
+// Only an approved quote sets 'quoted'; the list offers the other three.
+const STUDIO_REQUEST_STATUSES = ['new' => 'جديد', 'contacted' => 'تم التواصل', 'quoted' => 'أُرسل عرض السعر', 'closed' => 'مغلق'];
 const STUDIO_REQUESTS_PER_DAY = 30;
 
 final class StudioRequestInvalid extends RuntimeException
@@ -215,28 +216,44 @@ function studioRequestNotify(PDO $pdo, int $id): bool
     if (!$emails || !$row) {
         return false;
     }
-    $e = static function ($text): string {
-        return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
-    };
     $link = 'https://khashabsindian.com/acounting/woodwork/studio_requests.php#r' . $id;
-    $rows = '';
+    $rows = [];
     foreach (['العميل' => $row['customer_name'] ?: 'عميل', 'الجوال' => $row['customer_phone'],
         'العمل' => STUDIO_REQUEST_KINDS[$row['kind']][0], 'التصميم' => $row['title'], 'المقاس' => $row['size_text'],
         'المرجع' => $row['reference']] as $name => $value) {
-        if ($value !== '') {
-            $rows .= '<tr><td style="padding:8px 12px;color:#52665f;white-space:nowrap">' . $name
-                . '</td><td style="padding:8px 12px;font-weight:700"><bdi>' . $e($value) . '</bdi></td></tr>';
-        }
+        $rows[$name] = (string) $value;
+    }
+    $sent = studioRequestMail($pdo, $emails, 'طلب لوحات جديد ' . $row['reference'],
+        'طلب عميل لوحات تصميمه من الاستوديو وينتظر التواصل معه.', $rows, $link, 'افتح الطلب واللوحات',
+        'يتطلب الرابط تسجيل الدخول بحساب الإدارة.');
+    if ($sent) {
+        $pdo->prepare('UPDATE studio_requests SET emailed = 1 WHERE id = ?')->execute([$id]);
+    } else {
+        error_log('studio_request: notification email was not accepted');
+    }
+    return $sent;
+}
+
+/** @param array<string, string> $rows */
+function studioRequestMail(PDO $pdo, array $emails, string $subject, string $lead, array $rows, string $link, string $action, string $foot): bool
+{
+    $e = static function (string $text): string {
+        return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    };
+    $table = '';
+    foreach (array_filter($rows, 'strlen') as $name => $value) {
+        $table .= '<tr><td style="padding:8px 12px;color:#52665f;white-space:nowrap">' . $e($name)
+            . '</td><td style="padding:8px 12px;font-weight:700"><bdi>' . $e($value) . '</bdi></td></tr>';
     }
     $body = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"></head>'
         . '<body style="margin:0;padding:24px;background:#f2efe7;font-family:Tahoma,Arial,sans-serif;color:#173e37">'
         . '<div style="max-width:560px;margin:auto;background:#fff;border-radius:10px;overflow:hidden">'
         . '<div style="background:#173e37;color:#edcc98;padding:20px 24px;font-size:20px;font-weight:700">خشب سنديان</div>'
-        . '<div style="padding:24px"><p style="margin:0 0 16px;font-size:17px">طلب عميل لوحات تصميمه من الاستوديو وينتظر التواصل معه.</p>'
-        . '<table style="width:100%;border-collapse:collapse;background:#f7f5ef">' . $rows . '</table>'
+        . '<div style="padding:24px"><p style="margin:0 0 16px;font-size:17px">' . $e($lead) . '</p>'
+        . '<table style="width:100%;border-collapse:collapse;background:#f7f5ef">' . $table . '</table>'
         . '<p style="margin:20px 0 0"><a href="' . $e($link) . '" style="display:inline-block;background:#865c28;color:#fff;'
-        . 'text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:700">افتح الطلب واللوحات</a></p>'
-        . '<p style="color:#52665f;font-size:13px">يتطلب الرابط تسجيل الدخول بحساب الإدارة.</p></div></div></body></html>';
+        . 'text-decoration:none;padding:12px 22px;border-radius:6px;font-weight:700">' . $e($action) . '</a></p>'
+        . '<p style="color:#52665f;font-size:13px">' . $e($foot) . '</p></div></div></body></html>';
     $from = studioRequestSetting($pdo, 'company_email');
     if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
         $from = 'no-reply@khashabsindian.com';
@@ -248,12 +265,7 @@ function studioRequestNotify(PDO $pdo, int $id): bool
         'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64']);
     $sent = false;
     foreach ($emails as $email) {
-        $sent = @mail($email, $encode('طلب لوحات جديد ' . $row['reference']), chunk_split(base64_encode($body)), $headers) || $sent;
-    }
-    if ($sent) {
-        $pdo->prepare('UPDATE studio_requests SET emailed = 1 WHERE id = ?')->execute([$id]);
-    } else {
-        error_log('studio_request: notification email was not accepted');
+        $sent = @mail($email, $encode($subject), chunk_split(base64_encode($body)), $headers) || $sent;
     }
     return $sent;
 }

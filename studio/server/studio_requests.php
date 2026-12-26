@@ -27,7 +27,9 @@ session_write_close();
 
 define('SINDIAN_STUDIO_REQUESTS', true);
 require_once __DIR__ . '/includes/studio_requests18.php';
-studioRequestTables($pdo);
+define('SINDIAN_STUDIO_ADMIN', true);
+require_once __DIR__ . '/includes/studio_quotes18.php';
+studioQuoteTables($pdo);
 
 if (isset($_GET['count'])) {
     header('Content-Type: application/json; charset=UTF-8');
@@ -53,7 +55,7 @@ if ($filter !== 'all' && !isset(STUDIO_REQUEST_STATUSES[$filter])) {
 }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $status = (string) ($_POST['status'] ?? '');
-    if (!hash_equals($token, (string) ($_POST['token'] ?? '')) || !isset(STUDIO_REQUEST_STATUSES[$status])) {
+    if (!hash_equals($token, (string) ($_POST['token'] ?? '')) || !isset(STUDIO_REQUEST_STATUSES[$status]) || $status === 'quoted') {
         http_response_code(403);
         exit;
     }
@@ -66,11 +68,14 @@ $counts = $pdo->query('SELECT status, COUNT(*) FROM studio_requests GROUP BY sta
 $stmt = $pdo->prepare('SELECT * FROM studio_requests' . ($filter === 'all' ? '' : ' WHERE status = ?') . ' ORDER BY id DESC LIMIT 100');
 $stmt->execute($filter === 'all' ? [] : [$filter]);
 $requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
-$views = [];
+$views = $quotes = [];
 if ($requests) {
-    foreach ($pdo->query('SELECT request_id, position, label FROM studio_request_views WHERE request_id IN ('
-        . implode(',', array_map('intval', array_column($requests, 'id'))) . ') ORDER BY request_id, position') as $view) {
+    $ids = implode(',', array_map('intval', array_column($requests, 'id')));
+    foreach ($pdo->query("SELECT request_id, position, label FROM studio_request_views WHERE request_id IN ($ids) ORDER BY request_id, position") as $view) {
         $views[$view['request_id']][] = $view;
+    }
+    foreach ($pdo->query("SELECT id, request_id, status FROM studio_quotes WHERE request_id IN ($ids) AND status <> 'replaced' ORDER BY id") as $quote) {
+        $quotes[$quote['request_id']][$quote['status']] = (int) $quote['id'];
     }
 }
 $e = static function ($text): string {
@@ -81,7 +86,8 @@ $when = static function (string $utc): string {
 };
 $designs = [];
 foreach ($requests as $row) {
-    $designs[$row['id']] = [$row['kind'], STUDIO_REQUEST_KINDS[$row['kind']][1], $row['state']];
+    $designs[$row['id']] = [$row['kind'], STUDIO_REQUEST_KINDS[$row['kind']][1], $row['state'],
+        json_encode(['id' => (int) $row['id'], 'kind' => $row['kind'], 'name' => $row['customer_name'] ?: 'عميل'], JSON_UNESCAPED_UNICODE)];
 }
 ?><!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -142,7 +148,12 @@ foreach ($requests as $row) {
         echo '<a href="' . $src . '" target="_blank" rel="noopener"><img loading="lazy" src="' . $src . '" alt="' . $e($view['label']) . '">' . $e($view['label']) . '</a>';
     } ?></div>
 <div class="act">
-<button class="main" type="button" data-open="<?= (int) $row['id'] ?>">افتح في الاستوديو مع التكلفة</button>
+<button class="main" type="button" data-open="<?= (int) $row['id'] ?>">افتح في الاستوديو لتجهيز العرض</button>
+<?php foreach (['draft' => 'مسودة عرض السعر', 'approved' => 'عرض السعر المرسل'] as $key => $name) {
+        if (isset($quotes[$row['id']][$key])) {
+            echo '<a href="studio_quote.php?id=' . $quotes[$row['id']][$key] . '">' . $name . '</a>';
+        }
+    } ?>
 <?php if ($phone !== '') { ?><a href="tel:<?= $wa === $phone ? $phone : '+' . $wa ?>">اتصال</a><a href="https://wa.me/<?= $wa ?>?text=<?= rawurlencode($hello) ?>" target="_blank" rel="noopener">واتساب</a><?php } ?>
 <form method="post" action="?status=<?= $filter ?>"><input type="hidden" name="token" value="<?= $token ?>"><input type="hidden" name="id" value="<?= (int) $row['id'] ?>"><?php
     foreach (['new' => 'أعده إلى الجديد', 'contacted' => 'تم التواصل', 'closed' => 'أغلق الطلب'] as $key => $name) {
@@ -159,8 +170,8 @@ const designs = JSON.parse(document.getElementById('designs').textContent);
 document.addEventListener('click', event => {
   const id = event.target.closest('[data-open]')?.dataset.open;
   if (!id) return;
-  const [kind, key, state] = designs[id];
-  try { sessionStorage.setItem(key, state); } catch { alert('تعذّر فتح التصميم. تحقّق من تخزين المتصفح.'); return; }
+  const [kind, key, state, request] = designs[id];
+  try { sessionStorage.setItem(key, state); sessionStorage.setItem('ks-request18', request); } catch { alert('تعذّر فتح التصميم. تحقّق من تخزين المتصفح.'); return; }
   location.assign('studio.php?product=' + encodeURIComponent(kind));
 });
 </script></body></html>

@@ -4,12 +4,6 @@
   const {t,kind,design}=window.Studio18;
   const {context,prepare,node}=window.Sheets18;
   const keys={closet:'ks-wardrobe-v3',kitchen:'ks8-kitchen','interior-door':'door7-interior-door','exterior-door':'door7-exterior-door'};
-  if(document.querySelector('#room11').dataset.mode==='admin')return;
-  const dialog=document.querySelector('#sheet15');
-  const sent=new Map();
-  const box=document.createElement('div');
-  box.className='request18';box.setAttribute('role','status');
-
   async function payload() {
     const data=context(),state=JSON.parse(sessionStorage.getItem(keys[data.k])||'null');
     if(!state)throw Error('storage');
@@ -19,6 +13,11 @@
     return {kind:data.k,title:data.settings.project||'',size:data.size,state,views,
       summary:[...window.studio16Summary().split('\n').slice(1),Parts18.legend(data.design)].filter(Boolean).join('\n')};
   }
+  if(document.querySelector('#room11').dataset.mode==='admin'){window.studioPayload18=payload;return}
+  const dialog=document.querySelector('#sheet15');
+  const sent=new Map();
+  const box=document.createElement('div');
+  box.className='request18';box.setAttribute('role','status');
   async function send(body) {
     const reply=await fetch('/woodwork/handlers/studio_request.php',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json','X-Sindian-Studio':'1'},body:JSON.stringify(body)});

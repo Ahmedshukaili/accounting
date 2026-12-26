@@ -38,3 +38,6 @@
 .workshop18 fieldset input {display:block;width:100%;box-sizing:border-box;min-height:36px;border:1px solid #b7c6c1;border-radius:6px;padding:4px 8px;font:500 15px Outfit,Arial,sans-serif}
 .book17 .checks18 {margin:8px 0 12px;padding-inline-start:20px;font-size:13.5px;line-height:1.65}
 #atelier.studio17 .bar17 .count18 {background:#edcc98;color:#123832;border-radius:99px;min-width:20px;padding:0 6px;font:700 12px/20px Outfit,Arial,sans-serif;text-align:center}
+#atelier.studio17 .bottom17 .quote18 {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;border-radius:8px;font:700 15px Tajawal,Arial,sans-serif;cursor:pointer}
+#atelier.studio17 .bottom17 .primary17[hidden] {display:none}
+#atelier.studio17 .bottom17 .quote18:disabled {opacity:.6;cursor:default}
