@@ -51,4 +51,10 @@ $same(quoteAccessOwns($customer, $quote(['_customer_phone' => '+97191234567'])),
 $same(quoteAccessOwns($customer, ['user_id' => 7, 'details' => '{}']), false);
 $same(quoteAccessOwns(['id' => 7, 'phone' => ''], $quote(['_customer_phone' => ''])), false);
 $same(quoteAccessOwns(null, $quote(['_customer_phone' => '91234567'])), false);
+$secret = str_repeat('a', 64);
+$sign = quoteAccessSign($secret, 'WW-1', 1900000000);
+$same(strlen($sign), 64);
+$same($sign === quoteAccessSign($secret, 'WW-2', 1900000000), false);
+$same($sign === quoteAccessSign($secret, 'WW-1', 1900000001), false);
+$same($sign === quoteAccessSign(str_repeat('b', 64), 'WW-1', 1900000000), false);
 echo "Passed: $checks quote checks\n";

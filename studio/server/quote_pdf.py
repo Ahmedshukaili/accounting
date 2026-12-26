@@ -1,6 +1,7 @@
-"""Patch the host's quote PDF page; never copy that page into git.
+"""Patch the host's quote pages; never copy those pages into git.
 
-Usage: python3 studio/server/quote_pdf.py original/generate_pdf.php release/generate_pdf.php
+Usage: python3 studio/server/quote_pdf.py original/NAME.php release/NAME.php
+NAME is generate_pdf, save_quotation or send_quote_email.
 """
 from pathlib import Path
 import sys
@@ -12,12 +13,13 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
-def patch(s):
+def pdf(s):
     s = replace(s, "require_once __DIR__ . '/../vendor/autoload.php';\nsession_start();\n",
                 "require_once __DIR__ . '/../vendor/autoload.php';\n"
                 "require_once __DIR__ . '/includes/quote_access18.php';\n$quoteCustomer = quoteAccessStart();\n")
     s = replace(s, "$isRtl = $lang === 'ar';\n", """$isRtl = $lang === 'ar';
-if (!quoteAccessAdmin() && !$quoteCustomer) {
+$quoteOpen = quoteAccessAdmin() || quoteAccessLinked($pdo, $quoteRef, $_GET['key'] ?? null);
+if (!$quoteOpen && !$quoteCustomer) {
     quoteAccessDeny(401, true, $lang);
 }
 """)
@@ -26,7 +28,7 @@ if (!quoteAccessAdmin() && !$quoteCustomer) {
     echo 'Quote not found';
     exit;
 }
-""", """if (!$quote || (!quoteAccessAdmin() && !quoteAccessOwns($quoteCustomer, $quote))) {
+""", """if (!$quote || (!$quoteOpen && !quoteAccessOwns($quoteCustomer, $quote))) {
     quoteAccessDeny(404, false, $lang);
 }
 """)
@@ -54,10 +56,27 @@ header('Content-Length: ' . strlen($pdfBytes));
 echo $pdfBytes;""")
 
 
+ACCESS = "require_once __DIR__ . '/../../acounting/woodwork/includes/quote_access18.php';\n"
+
+
+def saved(s):
+    # The JSON reply and the WhatsApp text keep the plain link; only the email is signed.
+    call = 'sendQuoteSavedNotification($pdo, $reference, $workType, $totalCost, $createdAt, '
+    return replace(s, call + '$pdfUrl, $lang);', ACCESS + '        ' + call + 'quoteAccessEmailLink($pdo, $reference, $lang), $lang);')
+
+
+def emailed(s):
+    # $plainBody goes back to the browser in mailto_link, so it keeps the plain link.
+    s = replace(s, "    $htmlBody = '<html>", '    ' + ACCESS + "    $emailUrl = quoteAccessEmailLink($pdo, (string)$quote['reference'], $lang);\n    $htmlBody = '<html>")
+    return replace(s, "<p><a href=\"' . htmlspecialchars($pdfUrl,", "<p><a href=\"' . htmlspecialchars($emailUrl,")
+
+
+PATCHES = {'generate_pdf.php': pdf, 'save_quotation.php': saved, 'send_quote_email.php': emailed}
+
 if __name__ == '__main__':
     source, output = map(Path, sys.argv[1:])
     if source.resolve() == output.resolve():
         raise ValueError('Provide a separate destination to preserve the backup')
-    result = patch(source.read_bytes().decode())
+    result = PATCHES[output.name](source.read_bytes().decode())
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(result.encode())

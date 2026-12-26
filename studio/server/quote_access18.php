@@ -1,6 +1,7 @@
 <?php
 // Deploys to /acounting/woodwork/includes/quote_access18.php. A quote PDF shows a
-// name, a phone and a price: only an administrator or that customer may open it.
+// name, a phone and a price: only an administrator, that customer, or the holder of
+// a link from a management email may open it.
 declare(strict_types=1);
 
 /** The customer session has its own cookie; read it, then hand back the accounting session. */
@@ -81,6 +82,58 @@ function quoteAccessStart(): ?array
         session_start();
     }
     return $customer;
+}
+
+const QUOTE_LINK_DAYS = 90;
+
+/** The signing key never leaves the server. Deleting its row cancels every link sent so far. */
+function quoteAccessKey(PDO $pdo, bool $create): string
+{
+    if ($create) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS quote_link_keys (id TINYINT PRIMARY KEY, secret CHAR(64) NOT NULL)');
+        $pdo->prepare('INSERT IGNORE INTO quote_link_keys (id, secret) VALUES (1, ?)')->execute([bin2hex(random_bytes(32))]);
+    }
+    $row = $pdo->query('SELECT secret FROM quote_link_keys WHERE id = 1');
+    $secret = $row ? (string) $row->fetchColumn() : '';
+    if (strlen($secret) !== 64) {
+        throw new RuntimeException('No quote link key');
+    }
+    return $secret;
+}
+
+function quoteAccessSign(string $secret, string $reference, int $expires): string
+{
+    return hash_hmac('sha256', 'quote-pdf|' . $reference . '|' . $expires, $secret);
+}
+
+/**
+ * A link for emails to management only. Never return it to a browser: the pages
+ * that send those emails also run for customers. The host is fixed because a
+ * forged Host header would otherwise send the signature elsewhere.
+ */
+function quoteAccessEmailLink(PDO $pdo, string $reference, string $lang): string
+{
+    $link = 'https://khashabsindian.com/acounting/woodwork/generate_pdf.php?quote_ref=' . rawurlencode($reference) . '&lang=' . rawurlencode($lang);
+    try {
+        $expires = time() + QUOTE_LINK_DAYS * 86400;
+        return $link . '&key=' . $expires . '-' . quoteAccessSign(quoteAccessKey($pdo, true), $reference, $expires);
+    } catch (Throwable $error) {
+        // The plain link still works after sign-in.
+        error_log('quote link: ' . get_class($error));
+        return $link;
+    }
+}
+
+function quoteAccessLinked(PDO $pdo, string $reference, $key): bool
+{
+    if (!is_string($key) || !preg_match('/^(\d{10})-([0-9a-f]{64})$/D', $key, $match) || (int) $match[1] < time()) {
+        return false;
+    }
+    try {
+        return hash_equals(quoteAccessSign(quoteAccessKey($pdo, false), $reference, (int) $match[1]), $match[2]);
+    } catch (Throwable $error) {
+        return false;
+    }
 }
 
 function quoteAccessAdmin(): bool
