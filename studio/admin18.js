@@ -67,7 +67,11 @@
   const pinned=new Map();
   const compareButton=button('split','مقارنة','Compare',()=>openCompare());
   const workshopButton=button('factory','التصنيع','Workshop',()=>window.openWorkshop18());
-  compareButton.classList.add('admin18');workshopButton.classList.add('admin18');
+  icon('inbox','M3 13 6 4h12l3 9v7H3ZM3 13h5l2 3h4l2-3h5');
+  const inbox=button('inbox','الطلبات','Requests',()=>location.assign('/acounting/woodwork/studio_requests.php'));
+  for(const b of [compareButton,workshopButton,inbox])b.classList.add('admin18');
+  fetch('/acounting/woodwork/studio_requests.php?count=1',{credentials:'same-origin',cache:'no-store',redirect:'error'})
+    .then(reply=>reply.json()).then(data=>{if(data.new>0)n('b',inbox,'count18',String(data.new))}).catch(()=>{});
   onSync(()=>{
     const d=design(),ok=valid();
     compareButton.disabled=workshopButton.disabled=!ok;

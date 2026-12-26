@@ -73,7 +73,9 @@
     const bottom=node('div',side,'bottom17');
     const notice=node('div',bottom,'notice17');
     notice.setAttribute('role','status');
-    const sheets=button(bottom,'sheet','اللوحات','Sheets',()=>window.openSheets17());
+    // For a customer this also sends the drawings to management (request18.js), so say so.
+    const own=q('#room11').dataset.mode!=='admin';
+    const sheets=button(bottom,'sheet',own?'اطلب اللوحات':'اللوحات',own?'Request drawings':'Sheets',()=>window.openSheets17());
     const calc=button(bottom,'calculator','اطلب عرض سعر','Request a quote',()=>quote().click());
     calc.classList.add('primary17');
     return {side,tabs,fields,notice,sheets,calc};

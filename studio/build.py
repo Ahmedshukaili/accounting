@@ -98,6 +98,7 @@ field('price').onclick=()=>{
 
 
 def suite(s):
+    s = replace(s, "const snapshot=document.createElement('button');", "window.ksImage=renderImage;\nconst snapshot=document.createElement('button');")
     s = replace(s, "states[kind]=d}", """try{d.custom16=JSON.parse(sessionStorage.getItem(key))?.custom16}catch{}
  states[kind]=d}
  window.StudioFinish?.initial(kind,d);""")
@@ -182,7 +183,7 @@ def controls(s):
     parts = [(here / name).read_text() for name in ['wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'parts18.js']]
     return '\n'.join([finishes, *parts]) + f"""
 installStudio({catalog});
-""" + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js'])
+""" + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js','request18.js'])
 
 
 def sheet(s):
@@ -259,6 +260,9 @@ if private:
         'acounting/woodwork/studio.php': (here / 'server/studio.php').read_text(),
         'acounting/woodwork/studio_estimate.php': (here / 'server/studio_estimate.php').read_text(),
         'woodwork/handlers/studio_prices.php': (here / 'server/studio_prices.php').read_text(),
+        'acounting/woodwork/includes/studio_requests18.php': (here / 'server/requests18.php').read_text(),
+        'acounting/woodwork/studio_requests.php': (here / 'server/studio_requests.php').read_text(),
+        'woodwork/handlers/studio_request.php': (here / 'server/studio_request.php').read_text(),
     }
     for path, result in files.items():
         (private / path).parent.mkdir(parents=True, exist_ok=True)
