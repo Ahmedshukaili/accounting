@@ -46,6 +46,8 @@ try {
     $pricing = json_decode((string) ($saved['pricing_all'] ?? ''), true)
         ?: json_decode((string) ($saved['woodwork_pricing'] ?? ''), true);
     if (!is_array($pricing)) throw new StudioEstimateUnavailable('missing_settings');
+    $calculator = @file_get_contents(dirname(__DIR__, 2) . '/woodwork/calculators/interior-door.php');
+    $pricing['sliding_surcharge'] = studioEstimate18SlidingRates((string) $calculator);
     $result = studioEstimate18($input['kind'], $input['design'], $pricing);
 } catch (StudioEstimateUnavailable $error) {
     studioReply(422, ['success' => false, 'code' => $error->getMessage()]);

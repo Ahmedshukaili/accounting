@@ -14,6 +14,8 @@
     return JSON.stringify({kind:k,design:Object.fromEntries((fields[k]||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]]))});
   };
   const money=v=>v.toFixed(3)+t(' ر.ع.',' OMR');
+  const unpriced=row=>row.key.endsWith('_not_priced');
+  const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · دون الزجاج',' · glass excluded'):'');
   const problem=code=>{
     if(code==='forbidden')return t('انتهت جلسة الإدارة. سجّل الدخول من جديد.','Admin session ended. Sign in again.');
     if(code==='invalid_design')return t('مقاسات أو خيارات خارج حدود الحاسبة.','Sizes or options are outside the calculator limits.');
@@ -55,10 +57,10 @@
       label.textContent=t('التكلفة · للإدارة','Cost · admin only');
       list.replaceChildren();
       if(!result){total.textContent=t('يُحسب…','Calculating…');continue}
-      total.textContent=result.success?money(result.total):problem(result.code);
+      total.textContent=result.success?amount(result):problem(result.code);
       for(const row of result.lines||[]) {
         const line=n('div',list);
-        n('dt',line,null,t(row.ar,row.en));n('dd',line,null,money(row.amount)).dir='auto';
+        n('dt',line,null,t(row.ar,row.en));n('dd',line,null,unpriced(row)?'—':money(row.amount)).dir='auto';
       }
     }
   }
@@ -133,7 +135,7 @@
       const token=dialog.token={};
       Promise.all(sides.map(side=>side.cost)).then(costs=>{
         if(dialog.token!==token)return;
-        costs.forEach((c,i)=>totals[i].textContent=c.success?money(c.total):problem(c.code));
+        costs.forEach((c,i)=>totals[i].textContent=c.success?amount(c):problem(c.code));
         if(costs.every(c=>c.success)) {
           const diff=costs[1].total-costs[0].total;
           gap.textContent=t('الفرق (ب − أ): ','Difference (B − A): ')+(diff>0?'+':'')+money(diff);
