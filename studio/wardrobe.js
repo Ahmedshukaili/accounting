@@ -42,14 +42,14 @@
     const w=Math.min(z*.65,45);
     return pane(u+(z-w)/2,9,w,h-16,o.tint===2?3:o.tint);
   }
-  function front(m, count, w, h, c, glass) {
-    const o=m.custom16||{},z=w/count;
+  function front(m, count, w, h, c, glass, run=0) {
+    const o=m.custom16||{},z=w/count,kinds=window.Fronts18?.list(m,run);
     const pull=['#eac47a','#201f1e'][m.handles];
     let s='';
     for(let i=0;i<count;i++) {
-      const u=i*z, mirrored=o.mirror===2 && i===Math.floor((count-1)/2);
-      s+=rect(u+1,1,z-2,h-1,glass?['#92b4be88','#e4ecebd9','#625449b8'][o.tint||0]:c,ink,1.3);
-      if(mirrored) s+=pane(u+4,5,z-8,h-10,0);
+      const u=i*z, kind=kinds?.[i]??(o.mirror===2 && i===Math.floor((count-1)/2)?1:glass?2:0);
+      s+=rect(u+1,1,z-2,h-1,kind===2||kind===1&&glass?['#92b4be88','#e4ecebd9','#625449b8'][o.tint||0]:c,ink,1.3);
+      if(kind===1) s+=pane(u+4,5,z-8,h-10,0);
       else if(o.front===1) {
         for(const y of [6,h/2+3]) s+=rect(u+5,y,z-10,h/2-9,'none','#35271f94',1.5)+rect(u+6,y+1,z-12,h/2-11,'none','#ffffff70',.8);
       } else if(o.front===2) {

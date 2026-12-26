@@ -65,7 +65,7 @@ function installStudio(catalogs) {
   let part='paint', product, language, syncPaint;
   const selected=()=>current()?.custom16||{};
   function needsGlass(k) {
-    if(k==='closet') return current()?.door!=='glass' && selected().mirror!==1;
+    if(k==='closet') return !window.Fronts18.has(current(),2) && selected().mirror!==1;
     if(k==='kitchen') return !current()?.units?.[Editor8.arm]?.some(unit=>unit.u===1);
     return false;
   }
@@ -91,10 +91,13 @@ function installStudio(catalogs) {
     if(!catalogs[k]) return list;
     for(const [id,a,b] of paintKeys(k)) if(valid(d[id]))
       list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
+    if(k==='closet') list.push(...window.Fronts18.summary(current()));
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
     for(const [id,a,b,ar,english] of options(k)) {
       if(['tint','glassType','tile','ledTone','strip'].includes(id) && !(id in d))continue;
+      // Mirror doors are listed by number above, so "none" would contradict them.
+      if(id==='mirror'&&k==='closet'&&!d.mirror&&window.Fronts18.has(current(),1))continue;
       list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
     }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
@@ -191,7 +194,7 @@ function installStudio(catalogs) {
       t(ar,english).forEach((text,i)=>select.add(new Option(text,i)));
       if(id==='tint' && k!=='interior-door') {
         node('small',field,k==='closet'
-          ? t('اختر ضلفًا زجاجية أولًا من الواجهات.','Choose glass doors under Fronts first.')
+          ? t('اجعل بابًا واحدًا على الأقل زجاجيًا من الخامات أولًا.','Make at least one door glass under Finish first.')
           : t('اختر وحدة علوية زجاجية أولًا في هذا الضلع.','Add a glass upper on this run first.')).className='hint16';
       }
       select.oninput=()=>set(id,+select.value,!specs.has(id));
@@ -230,7 +233,7 @@ function installStudio(catalogs) {
     const text=[...options,data.summary||'',Parts18.legend(design),...planning].filter(Boolean).join('\n');
     for(const [i,[,svg]] of views.entries()) {
       if(product==='closet')svg.dataset.run=Math.floor(i/2);
-      svg.querySelectorAll('[data-handle]').forEach(el=>el.remove());
+      svg.querySelectorAll('[data-handle],[data-door]').forEach(el=>el.remove());
       Parts18.measured(svg,el=>Parts18.annotate(el,design));
     }
     const encoder=new TextEncoder();

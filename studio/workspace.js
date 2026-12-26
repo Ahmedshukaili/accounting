@@ -241,6 +241,7 @@
       drawing().viewBox.baseVal.width<640?t('اسحب لتحريك الرسم','Drag to pan'):
       k==='kitchen'?t('اختر وحدة من الرسم لتعديلها','Select a cabinet to edit'):
       closet&&d.mode===0?t('اختر قسمًا من الرسم لتعديله','Select a bay to edit'):
+      closet&&d.mode===1?t('اضغط بابًا لتختار واجهته','Tap a door to choose its front'):
       t('المقاسات بالسنتيمتر','Dimensions in centimetres');
     if(!orbit&&q('#orbitBar small').textContent.includes('WebGL'))note.textContent=q('#orbitBar small').textContent;
   }
@@ -295,6 +296,11 @@
   // Native editors redraw synchronously. Capture the hit before they replace
   // it, but let a pan cancel the click before changing the active editor.
   stage.addEventListener('click',e=>{
+    if(valid()&&e.composedPath().some(el=>el.matches?.('[data-door]'))) {
+      applyTab('paint',false);
+      if(stage.classList.contains('focus17'))toggleFocus();
+      return;
+    }
     if(!e.composedPath().some(el=>el.matches?.('[data-bay],[data-unit],[data-zone],#runs8 button'))||!valid())return;
     applyTab('layout',false);
     if(stage.classList.contains('focus17'))toggleFocus();

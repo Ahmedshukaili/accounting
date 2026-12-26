@@ -18,7 +18,7 @@
     svg.removeAttribute('class');
     svg.setAttribute('viewBox','0 0 640 434');
     svg.setAttribute('preserveAspectRatio','xMidYMid meet');
-    svg.querySelectorAll('[data-handle]').forEach(el=>el.remove());
+    svg.querySelectorAll('[data-handle],[data-door]').forEach(el=>el.remove());
     Parts18.measured(svg,el=>Parts18.annotate(el,design));
     svg.querySelectorAll('[data-unit],[data-bay],[data-zone][fill="transparent"]').forEach(el=>el.remove());
     const ids=new Map();
@@ -142,6 +142,18 @@
           chip(label,paint,[entry?.[1+Mat6.lang()],paint.toUpperCase()].filter(Boolean).join(' · '));
         }
         else if(key!=='wall'&&tone)chip(label,tone[2],tone[Mat6.lang()]);
+      }
+      if(closet&&i%2&&i<2*design.lengths.length) {
+        const run=(i-1)/2,kinds=window.Fronts18.list(design,run);
+        if(kinds.some(Boolean)) {
+          const doors=n('div',paper,'unitStrip17');
+          for(const [j,kind] of kinds.entries()) {
+            const item=n('div',doors);
+            n('bdi',item,null,window.Fronts18.code(run,j)).dir='ltr';
+            n('span',item,null,window.Fronts18.name(design,kind));
+            n('bdi',item,null,`${Parts18.round(Parts18.net(design)[run]/kinds.length)} cm`).dir='ltr';
+          }
+        }
       }
       if(k==='kitchen') {
         const stone=Mat6.stones[design.stone];

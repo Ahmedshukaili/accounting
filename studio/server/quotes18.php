@@ -72,7 +72,7 @@ function studioQuoteLines(array $estimate): array
     $lines = [];
     foreach ($estimate as $line) {
         $priced = substr($line['key'], -11) !== '_not_priced';
-        $lines[] = ['item' => $line['ar'], 'details' => '', 'amount' => $priced ? round((float) $line['amount'], 2) : null];
+        $lines[] = ['item' => $line['ar'], 'details' => (string) ($line['details'] ?? ''), 'amount' => $priced ? round((float) $line['amount'], 2) : null];
     }
     return $lines;
 }

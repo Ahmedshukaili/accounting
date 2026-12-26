@@ -36,7 +36,7 @@ function prices(string $label, string $kind, array $design, array $pricing, arra
     check(array_keys($result) === ['total', 'lines'], "$label result keys");
     check(array_column($result['lines'], 'key') === array_keys($expected), "$label line keys");
     foreach ($result['lines'] as $line) {
-        check(array_keys($line) === ['key', 'ar', 'en', 'amount'] && $line['ar'] !== '' && $line['en'] !== '', "$label line shape");
+        check(array_slice(array_keys($line), 0, 4) === ['key', 'ar', 'en', 'amount'] && array_diff(array_keys($line), ['key', 'ar', 'en', 'amount', 'details']) === [] && $line['ar'] !== '' && $line['en'] !== '', "$label line shape");
         check(is_float($line['amount']) && abs($line['amount'] - ($expected[$line['key']] ?? NAN)) < 1e-9, "$label {$line['key']}");
     }
     check(is_float($result['total']) && abs($result['total'] - array_sum($expected)) < 1e-9, "$label total");
@@ -121,7 +121,34 @@ prices('closet straight', 'closet', $closet, $pricing, ['material' => 50.0, 'fin
 $closetL = ['shape' => 'L', 'lengths' => [200, 100]] + $closet;
 prices('closet L', 'closet', $closetL, $pricing, ['material' => 75.0, 'finish' => 24.6]);
 prices('closet U', 'closet', ['shape' => 'U', 'lengths' => [200, 100, 100]] + $closet, $pricing, ['material' => 100.0, 'finish' => 30.8]);
-prices('closet glass', 'closet', ['door' => 'glass'] + $closet, $pricing, ['material' => 50.0, 'finish' => 18.4, 'glass_doors_not_priced' => 0.0]);
+
+// Each door is wood (0), mirror (1) or glass (2), and adds its own saved rate.
+$pricing['cabinet']['mirror_door_price'] = '40';
+$base = ['material' => 50.0, 'finish' => 18.4];
+$glass = ['door' => 'glass', 'fronts' => [[2, 2, 2, 2]]] + $closet;
+$mixed = ['fronts' => [[0, 1, 2, 1]]] + $closet;
+prices('closet all wood', 'closet', ['fronts' => [[0, 0, 0, 0]]] + $closet, $pricing, $base);
+prices('closet glass', 'closet', $glass, $pricing, $base + ['glass_doors' => 4000.0]);
+prices('closet mixed', 'closet', $mixed, $pricing, $base + ['mirror_doors' => 80.0, 'glass_doors' => 1000.0]);
+prices('closet mixed L', 'closet', ['fronts' => [[0, 1], [2]]] + $closetL, $pricing, ['material' => 75.0, 'finish' => 24.6, 'mirror_doors' => 40.0, 'glass_doors' => 1000.0]);
+prices('closet frosted, no rate', 'closet', ['tint' => 1] + $mixed, $pricing, $base + ['mirror_doors' => 80.0, 'glass_doors_not_priced' => 0.0]);
+foreach ([null, '', 0, '0', 'abc', -5, true, [], INF] as $i => $value) {
+    $rates = $pricing;
+    $rates['cabinet']['mirror_door_price'] = $value;
+    // Another rate must never stand in for a missing one.
+    $rates['cabinet']['glass_door_price'] = 99;
+    prices("closet no mirror rate #$i", 'closet', $mixed, $rates, $base + ['mirror_doors_not_priced' => 0.0, 'glass_doors' => 1000.0]);
+}
+$lines = studioEstimate18('closet', $mixed, $pricing);
+check(array_column($lines['lines'] ?? $lines, 'details') === ['AF2 AF4', 'AF3'], 'door numbers in cost lines');
+foreach ([[], [[]], [[0], [0]], [1 => [0]], [[0, 3]], [['1']], [[true]], [[0, 0, 0, 0, 0]], [[1 => 0]], 'x'] as $i => $value) {
+    rejects("closet bad fronts #$i", 'closet', ['fronts' => $value] + $closet, $pricing, 'invalid_design');
+}
+rejects('glass closet needs door data', 'closet', ['door' => 'glass'] + $closet, $pricing, 'invalid_design');
+rejects('glass count differs from doors', 'closet', ['glass' => 5] + $glass, $pricing, 'invalid_design');
+foreach ([3, -1, '0', 1.0] as $i => $value) {
+    rejects("closet bad tint #$i", 'closet', ['tint' => $value] + $mixed, $pricing, 'invalid_design');
+}
 
 // Kitchen: run x height x 2 x wood, run x depth x stone, island area x 2 x wood.
 prices('kitchen straight', 'kitchen', $kitchen, $pricing, ['cabinets' => 220.0, 'countertop' => 31.2]);

@@ -23,8 +23,8 @@ def feature(name):
     return module
 
 
-kitchen18, closet18, doors18 = map(feature, ['kitchen18', 'closet18', 'doors18'])
-FEATURES = ['kitchen18', 'closet18', 'doors18']
+FEATURES = ['kitchen18', 'closet18', 'doors18', 'fronts18']
+kitchen18, closet18, doors18, fronts18 = map(feature, FEATURES)
 source, out = map(Path, sys.argv[1:3])
 private = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if source.resolve() == out.resolve():
@@ -94,7 +94,7 @@ field('price').onclick=()=>{
  const views=window.closetViews17();
  if(!views)return;
  window.ksQuote('closet',""")
-    return closet18.patch(s, replace, section)
+    return fronts18.patch(closet18.patch(s, replace, section), replace, section)
 
 
 def suite(s):
@@ -169,7 +169,7 @@ def orbit(s):
  if(options16.splash)w(0,91,0,ct,options16.splash===1?10:57,1.5,v);
  if(options16.wall)w(0,0,-1,ct,Q,1,window.StudioFinish?.paint(options16.wall,"#e3dbcc")||"#e3dbcc");''')
     s = replace(s,'g?"#809ca6":z,!g),g&&Tt', 'options16.mirror===2&&$===Math.floor((k-1)/2)?"#c7dee4":g?"#809ca6":z,!g),g&&Tt')
-    for module in [kitchen18, closet18, doors18]:
+    for module in [kitchen18, closet18, doors18, fronts18]:
         if hasattr(module, 'orbit'):
             s = module.orbit(s, replace, section)
     return s

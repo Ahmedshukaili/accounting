@@ -66,6 +66,7 @@ function studioEstimate18Closet(array $design, array $pricing): array
     if ($door === 'glass') {
         studioEstimate18Int($design, 'glass', $runs[$shape], 10);
     }
+    $doors = studioEstimate18Fronts($design, $runs[$shape]);
 
     $wood = studioEstimate18Rate($pricing, 'cabinet', 'materials', 'plywood');
     $finish = studioEstimate18Rate($pricing, 'cabinet', 'finishes', 'finish_67faaa9a9c4b2');
@@ -76,15 +77,74 @@ function studioEstimate18Closet(array $design, array $pricing): array
         studioEstimate18Line('material', 'تكلفة الخشب', 'Material', $front * ($wood + $base)),
         studioEstimate18Line('finish', 'تكلفة الطلاء', 'Finish', ($front + $depth * $height * 2 + $run * $depth) * $finish),
     ];
-    if ($door === 'glass') {
-        // The calculator charges doors x glass type, and the handoff selects no
-        // glass type, so its door cost is 0 until the customer picks one.
+    return array_merge($lines, studioEstimate18DoorLines($doors, $design['tint'] ?? 0, $pricing));
+}
+
+/**
+ * Door fronts per run, from the left: 0 wood, 1 mirror, 2 glass. The part codes
+ * match the drawings.
+ *
+ * @return array{1: list<string>, 2: list<string>}
+ */
+function studioEstimate18Fronts(array $design, int $runs): array
+{
+    $fronts = $design['fronts'] ?? null;
+    if ($fronts === null && $design['door'] === 'regular') {
+        return [1 => [], 2 => []];
+    }
+    if (!is_array($fronts) || array_keys($fronts) !== range(0, $runs - 1)) {
+        throw new StudioEstimateUnavailable('invalid_design');
+    }
+    $codes = [1 => [], 2 => []];
+    $total = 0;
+    foreach ($fronts as $i => $run) {
+        // Doors are at most 55 cm wide, unless the customer sets their total number.
+        $most = $design['door'] === 'glass' ? 10 : (int) ceil($design['lengths'][$i] / 55);
+        if (!is_array($run) || !$run || count($run) > $most || array_keys($run) !== range(0, count($run) - 1)) {
+            throw new StudioEstimateUnavailable('invalid_design');
+        }
+        foreach ($run as $j => $front) {
+            if (!in_array($front, [0, 1, 2], true)) {
+                throw new StudioEstimateUnavailable('invalid_design');
+            }
+            if ($front) {
+                $codes[$front][] = 'ABC'[$i] . 'F' . ($j + 1);
+            }
+            $total++;
+        }
+    }
+    if ($design['door'] === 'glass' && $total !== $design['glass']) {
+        throw new StudioEstimateUnavailable('invalid_design');
+    }
+    return $codes;
+}
+
+/**
+ * Mirror and glass doors add their saved rate per door, as the calculator does
+ * for glass. A door without a saved rate stays unpriced instead of costing zero.
+ */
+function studioEstimate18DoorLines(array $doors, $tint, array $pricing): array
+{
+    $cabinet = $pricing['cabinet'] ?? [];
+    $glass = [['clear', 'زجاج شفاف', 'Clear glass'], ['frosted', 'زجاج مصنفر', 'Frosted glass'], ['tinted', 'زجاج ملون (برونزي)', 'Tinted glass (bronze)']];
+    if (!is_int($tint) || !isset($glass[$tint])) {
+        throw new StudioEstimateUnavailable('invalid_design');
+    }
+    list($type, $ar, $en) = $glass[$tint];
+    $lines = [];
+    foreach ([['mirror', $doors[1], 'مرآة', 'Mirror', $cabinet['mirror_door_price'] ?? null],
+        ['glass', $doors[2], $ar, $en, $cabinet['glass_types'][$type]['price'] ?? null]] as list($key, $codes, $nameAr, $nameEn, $rate)) {
+        if (!$codes) {
+            continue;
+        }
+        $known = is_numeric($rate) && is_finite((float) $rate) && (float) $rate > 0;
+        $count = count($codes);
         $lines[] = studioEstimate18Line(
-            'glass_doors_not_priced',
-            'الأبواب الزجاجية (غير مسعّرة حتى اختيار نوع الزجاج في الحاسبة)',
-            'Glass doors (not priced until a glass type is chosen in the calculator)',
-            0.0
-        );
+            $key . ($known ? '_doors' : '_doors_not_priced'),
+            "أبواب $nameAr ($count)",
+            "$nameEn doors ($count)",
+            $known ? $count * (float) $rate : 0.0
+        ) + ['details' => implode(' ', $codes)];
     }
     return $lines;
 }

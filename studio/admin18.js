@@ -9,11 +9,12 @@
     kitchen:['shape','w','b','c','h','depth','lengths','tone','stone','island','il','iw','corner','gap','returnSide'],
     door:['w','h','type','look','tone','leaves','side']
   };
-  const inputs=d=>Object.fromEntries((fields[d.kind||'closet']||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]]));
+  const inputs=d=>({...Object.fromEntries((fields[d.kind||'closet']||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]])),
+    ...(d.kind?{}:{fronts:window.Fronts18.all(d),tint:d.custom16?.tint||0})});
   const payload=d=>JSON.stringify({kind:d.kind||'closet',design:inputs(d)});
   const money=v=>v.toFixed(3)+t(' ر.ع.',' OMR');
   const unpriced=row=>row.key.endsWith('_not_priced');
-  const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · دون الزجاج',' · glass excluded'):'');
+  const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · توجد أبواب بلا سعر',' · some doors have no rate'):'');
   const problem=code=>{
     if(code==='forbidden')return t('انتهت جلسة الإدارة. سجّل الدخول من جديد.','Admin session ended. Sign in again.');
     if(code==='invalid_design')return t('مقاسات أو خيارات خارج حدود الحاسبة.','Sizes or options are outside the calculator limits.');
@@ -58,7 +59,7 @@
       total.textContent=result.success?amount(result):problem(result.code);
       for(const row of result.lines||[]) {
         const line=n('div',list);
-        n('dt',line,null,t(row.ar,row.en));n('dd',line,null,unpriced(row)?'—':money(row.amount)).dir='auto';
+        n('dt',line,null,[t(row.ar,row.en),row.details].filter(Boolean).join(' · '));n('dd',line,null,unpriced(row)?t('السعر غير متوفر','No saved rate'):money(row.amount)).dir='auto';
       }
     }
   }

@@ -7,7 +7,8 @@
     ['board',18,12,25,'سماكة اللوح','Board thickness'],['back',6,3,18,'سماكة الظهر','Back thickness'],
     ['front',18,16,30,'سماكة الواجهات','Front thickness'],['gap',3,1,6,'فراغ الواجهات','Front gap'],
     ['wallDepth',350,250,450,'عمق العلويات','Wall cabinet depth'],['overhang',20,0,60,'بروز السطح','Worktop overhang'],
-    ['wall',120,70,400,'سماكة جدار الباب','Door wall thickness'],['leaf',45,35,70,'سماكة الضلفة','Door leaf thickness']
+    ['wall',120,70,400,'سماكة جدار الباب','Door wall thickness'],['leaf',45,35,70,'سماكة الضلفة','Door leaf thickness'],
+    ['edge',40,0,120,'الحافة حول الزجاج أو المرآة','Edge around glass or mirror']
   ];
   function options(d) {
     let saved={};
@@ -84,19 +85,22 @@
           if(d.led)fit(code,t('شريط إضاءة','LED strip'),1,`${c.strip?inner+2*(h-100):inner} mm`);
         }
         cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,Parts18.finish(d),one);
-        const count=Parts18.fronts(d,i),leaf=lengths[i]/count;
+        const count=Parts18.fronts(d,i),leaf=lengths[i]/count,kinds=window.Fronts18.list(d,i);
         for(let j=0;j<count;j++) {
           const code=`${run(i)}F${j+1}`,height=h-o.gap;
-          cut(code,d.door==='glass'?t('ضلفة بإطار زجاجي','Glass-framed door'):t('ضلفة','Door'),1,height,mm(leaf)-o.gap,o.front,Parts18.finish(d),all);
+          cut(code,[t('ضلفة','Door'),t('ضلفة لتركيب مرآة','Door for a mirror'),t('ضلفة بإطار زجاجي','Glass-framed door')][kinds[j]],1,height,mm(leaf)-o.gap,o.front,Parts18.finish(d),all);
+          if(kinds[j])cut(code,kinds[j]===1?t('لوح مرآة','Mirror panel'):t('لوح زجاج','Glass panel'),1,height-2*o.edge,mm(leaf)-o.gap-2*o.edge,'—',
+            kinds[j]===1?t('مرآة','Mirror'):`${t('زجاج أمان','Safety glass')} · ${window.Fronts18.name(d,2)}`);
           fit(code,t('مفصلة مخفية','Concealed hinge'),hinges(height));
-          if(d.handles<2)fit(code,t('مقبض','Handle'),1,Parts18.list(d).find(p=>p.type==='front').detail);
+          if(d.handles<2)fit(code,t('مقبض','Handle'),1,Parts18.pulls(d));
           if(j&&!edges.some(edge=>Math.abs(edge-j*leaf)<.6))checks.push(`${code}: ${t('فاصل الضلفة لا يقع على جانب الصندوق. اضبط الأقسام أو عدد الضلف قبل القص.','The door joint does not meet a cabinet side. Adjust the bays or door count before cutting.')}`);
         }
         if(leaf>60)checks.push(`${run(i)}: ${t('عرض الضلفة أكبر من ٦٠ سم. راجع حمل المفصلات.','Door is wider than 60 cm. Check hinge load.')}`);
       }
       const clashes=window.Closet18?.collisions?.(d)?.filter(x=>x.level!=='note').length;
       if(clashes)checks.push(`${t('تعارضات فتح الضلف والأدراج','Door and drawer opening conflicts')}: ${clashes}. ${t('راجعها مرقّمة في المسقط.','See the numbered plan.')}`);
-      if(c.mirror)checks.push(t('المرآة: خذ مقاسها من الضلفة بعد التجميع.','Mirror: take its size from the assembled door.'));
+      if(window.Fronts18.has(d,1)||window.Fronts18.has(d,2))checks.push(t('ألواح المرآة والزجاج: خذ المقاس النهائي من الضلفة بعد تجميعها.','Mirror and glass panels: take the final size from the assembled door.'));
+      if(c.mirror===1)checks.push(t('المرآة الداخلية: خذ مقاسها من الصندوق بعد التجميع.','Internal mirror: take its size from the assembled cabinet.'));
       if(c.shoes||c.trouser||c.accessory)checks.push(t('ملحقات الأحذية والبناطيل والإكسسوارات: القطع الجاهزة تُطلب حسب العرض الداخلي.','Shoe, trouser and accessory inserts: order to the inner width.'));
     } else if(k==='kitchen') {
       const toe=mm(Parts18.toe(d)),h=870-toe,depth=mm(d.depth)-o.overhang-o.front,wallH=mm(d.h)-1480;
@@ -216,7 +220,7 @@
     }
     return {book,result};
   }
-  const used=d=>(d.kind||'').endsWith('door')?['leaf','wall','gap']:(d.kind==='kitchen')?['board','back','front','gap','wallDepth','overhang']:['board','back','front','gap'];
+  const used=d=>(d.kind||'').endsWith('door')?['leaf','wall','gap']:(d.kind==='kitchen')?['board','back','front','gap','wallDepth','overhang']:['board','back','front','gap',...(window.Fronts18.has(d,1)||window.Fronts18.has(d,2)?['edge']:[])];
   // Spreadsheet programs run cells that start with these characters.
   const cell=v=>{const s=String(v);return `"${(/^[=+\-@\t\r]/.test(s)?"'":'')+s.replace(/"/g,'""')}"`};
   const csv=result=>'\ufeff'+[cutHead(),...result.cuts,[],fitHead(),...result.hardware].map(row=>row.map(cell).join(',')).join('\r\n');

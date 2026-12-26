@@ -503,9 +503,9 @@ window.Closet18=(()=>{
     return s;
   }
   function openLeaves(d,i,h,color) {
-    const glass=d.door==='glass',o=d.custom16||{};
-    return `<g pointer-events="none">`+leaves(d,i).map(({w,left,hinge})=>{
-      const s=left?1:-1,x=hinge+s*.8,far=hinge+s*w*.24,y=5;
+    const kinds=window.Fronts18?.list(d,i),o=d.custom16||{};
+    return `<g pointer-events="none">`+leaves(d,i).map(({w,left,hinge},k)=>{
+      const glass=kinds?kinds[k]===2:d.door==='glass',s=left?1:-1,x=hinge+s*.8,far=hinge+s*w*.24,y=5;
       const shape=`M${x} 1L${far} ${1-y}V${h+y}L${x} ${h}Z`;
       const fill=glass?['#92b4be88','#e4ecebd9','#625449b8'][o.tint||0]:color;
       const pull=d.handles<2?rect(far-s*2.2-.9,h*.46,1.8,h*.2,['#eac47a','#201f1e'][d.handles]):'';
