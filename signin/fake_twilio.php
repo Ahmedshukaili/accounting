@@ -18,7 +18,13 @@ if ($mode === 'badauth' || ($_SERVER['PHP_AUTH_USER'] ?? '') !== $match[1]) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sid = 'SM' . bin2hex(random_bytes(16));
     file_put_contents("$dir/sent.json", json_encode(['sid' => $sid, 'account' => $match[1]] + $_POST));
-    file_put_contents("$dir/count.txt", (int) @file_get_contents("$dir/count.txt") + 1);
+    $counter = fopen("$dir/count.txt", 'c+');
+    flock($counter, LOCK_EX);
+    $total = (int) stream_get_contents($counter) + 1;
+    ftruncate($counter, 0);
+    rewind($counter);
+    fwrite($counter, (string) $total);
+    fclose($counter);
     if ($mode === 'nosender') {
         http_response_code(400);
         exit(json_encode(['code' => 63007, 'message' => 'No such channel', 'status' => 400]));

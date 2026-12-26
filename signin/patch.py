@@ -1,7 +1,7 @@
 """Patch the host's sign-in pages; never copy those pages into git.
 
 Usage: python3 signin/patch.py original/NAME.php release/NAME.php
-NAME is send_otp, login or admin_settings.
+NAME is send_otp, send_email_otp, login or admin_settings.
 """
 from pathlib import Path
 import sys
@@ -15,7 +15,23 @@ def replace(text, old, new):
 
 def send_otp(s):
     s = replace(s, "require_once $acountingDb;\n",
-                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\n")
+                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\nrequire_once __DIR__ . '/../includes/otp_limit.php';\n")
+    s = replace(s, "    $phoneSaved = false;\n", """    $blocked = otpLimitTake($pdo, 'phone', $phone);
+    if ($blocked) {
+        // A refused request still counts as a try, so email stays within reach.
+        $sendCount = $allowForAuth ? woodworkRecordOtpSend($phone) : 0;
+        echo json_encode([
+            'success' => false,
+            'message' => otpLimitText($blocked, $isArabic, $sendCount >= 2),
+            'retry_after' => $blocked['wait'],
+            'phone_saved' => false,
+            'send_count' => $sendCount,
+            'offer_email' => $sendCount >= 2,
+        ]);
+        exit;
+    }
+    $phoneSaved = false;
+""")
     return replace(s, "    $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));\n", """    // Once management turns this on, sign-in codes never fall back to a channel that cannot confirm delivery.
     $whatsappOtp = $allowForAuth ? whatsappOtpConfig($pdo) : null;
     if ($whatsappOtp) {
@@ -39,6 +55,24 @@ def send_otp(s):
     }
 
     $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));
+""")
+
+
+def send_email_otp(s):
+    s = replace(s, "require_once $acountingDb;\n",
+                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/otp_limit.php';\n")
+    return replace(s, "    $otp = (string) random_int(100000, 999999);\n", """    $blocked = otpLimitTake($pdo, 'email', $phone);
+    if ($blocked) {
+        echo json_encode([
+            'success' => false,
+            'phone_saved' => true,
+            'message' => otpLimitText($blocked, $isArabic, false),
+            'retry_after' => $blocked['wait'],
+        ]);
+        exit;
+    }
+
+    $otp = (string) random_int(100000, 999999);
 """)
 
 
@@ -88,6 +122,6 @@ def admin_settings(s):
 
 source, target = Path(sys.argv[1]), Path(sys.argv[2])
 target.parent.mkdir(parents=True, exist_ok=True)
-patch = {"send_otp": send_otp, "login": login, "admin_settings": admin_settings}[source.stem]
+patch = {"send_otp": send_otp, "send_email_otp": send_email_otp, "login": login, "admin_settings": admin_settings}[source.stem]
 # Bytes, not text mode: the live pages mix line endings that must survive.
 target.write_bytes(patch(source.read_bytes().decode("utf-8")).encode("utf-8"))

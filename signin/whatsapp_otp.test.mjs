@@ -47,6 +47,9 @@ async function callback(status, extra = {}, token = TOKEN) {
   const response = await fetch(message.StatusCallback, { method: 'POST', body: new URLSearchParams(params), headers: { 'X-Twilio-Signature': signed(message.StatusCallback, params, token) } });
   return response.status;
 }
+const seed = (n, channel, phone, address, age) => sql('INSERT INTO woodwork_otp_requests (channel, phone, address, created_at) VALUES ' + Array(n).fill(`('${channel}', '${phone}', '${address}', UNIX_TIMESTAMP() - ${age})`));
+const requests = where => Number(sql(`SELECT COUNT(*) FROM woodwork_otp_requests WHERE ${where}`));
+const HERE = '7f000001'; // 127.0.0.1
 const enable = (on = 1) => sql(`REPLACE INTO woodwork_whatsapp_otp VALUES (1, ${on}, '${ACCOUNT}', '${TOKEN}', '${SENDER}', '${TEMPLATE}')`);
 
 const tests = {
@@ -169,9 +172,97 @@ const tests = {
     assert.ok(!('delivery' in await client().send('calculator')));
     assert.equal(count(), before);
   },
+  async 'limit, one phone: six quick tries pass, the seventh waits, email stays open'() {
+    enable(); mode('delivered');
+    const user = client();
+    for (let i = 0; i < 6; i++) assert.equal((await user.send()).success, true);
+    const before = count(), reply = await user.send();
+    assert.equal(reply.success, false);
+    assert.equal(count(), before, 'nothing sent');
+    assert.ok(reply.retry_after > 1700 && reply.retry_after <= 1800);
+    assert.match(reply.message, /30 minutes.*email/);
+    const arabic = (await user.post('/woodwork/handlers/send_otp.php', { name: 'أحمد', phone: user.phone, lang: 'ar', purpose: 'customer_auth' })).json;
+    assert.equal(arabic.message, 'طلبت رمز التحقق عدة مرات. حاول مرة أخرى بعد 30 دقيقة. ويمكنك الآن استلام الرمز على بريدك الإلكتروني.');
+    assert.equal((await user.verify(code())).success, true, 'the last code still works');
+    assert.equal((await client().send()).success, true, 'other customers are unaffected');
+    const fresh = client(); fresh.phone = user.phone;
+    assert.equal((await fresh.send()).offer_email, false);
+    assert.equal((await fresh.send()).offer_email, true);
+    assert.equal((await fresh.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang: 'en' })).json.success, true);
+    sql('UPDATE woodwork_otp_requests SET created_at = created_at - 1800');
+    assert.equal((await user.send()).success, true, 'works again after the wait');
+  },
+  async 'limit, one phone: ten a day'() {
+    enable(); mode('delivered');
+    const user = client(); await client().send();
+    seed(10, 'phone', user.phone, 'other', 80000);
+    const reply = await user.send();
+    assert.equal(reply.success, false);
+    assert.match(reply.message, /2 hours/);
+  },
+  async 'limit, one address: thirty an hour, whatever headers claim'() {
+    enable(); mode('delivered');
+    await client().send(); sql('DELETE FROM woodwork_otp_requests'); seed(30, 'phone', 'x', HERE, 90);
+    const user = client();
+    const reply = (await user.post('/woodwork/handlers/send_otp.php', { name: 'Test User', phone: user.phone, lang: 'ar', purpose: 'customer_auth' }, { 'X-Forwarded-For': '9.9.9.9', 'CF-Connecting-IP': '9.9.9.9' })).json;
+    assert.equal(reply.success, false);
+    assert.equal(reply.message, 'وصلتنا طلبات كثيرة من شبكة الإنترنت التي تستخدمها. حاول مرة أخرى بعد 59 دقيقة.');
+  },
+  async 'limit, whole site: 200 a day, counted apart for phone and email'() {
+    enable(); mode('delivered');
+    await client().send(); seed(199, 'phone', 'x', 'other', 100);
+    const user = client(), before = count();
+    assert.match((await user.send()).message, /daily limit.*24 hours/);
+    assert.equal(count(), before);
+    await user.send();
+    const email = () => user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang: 'ar' });
+    assert.equal((await email()).json.success, true);
+    seed(199, 'email', 'x', 'other', 100);
+    const other = client(); await other.send(); await other.send();
+    const refused = (await other.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: other.phone, email: 'a@example.com', lang: 'ar' })).json;
+    assert.equal(refused.success, false);
+    assert.match(refused.message, /حدها اليومي.*24 ساعة/);
+  },
+  async 'limit, email: six per phone in half an hour'() {
+    enable(); mode('delivered');
+    const user = client(); await user.send(); await user.send();
+    seed(6, 'email', user.phone, 'other', 60);
+    const reply = (await user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang: 'en' })).json;
+    assert.equal(reply.success, false);
+    assert.match(reply.message, /29 minutes/);
+  },
+  async 'limit holds when requests arrive together'() {
+    enable(); mode('delivered');
+    const before = count(), phone = client().phone;
+    await Promise.all(Array.from({ length: 12 }, () => { const user = client(); user.phone = phone; return user.send(); }));
+    assert.equal(count() - before, 6);
+    assert.equal(requests(`phone='${phone}'`), 6);
+  },
+  async 'today\'s SMS path: sign-in and calculators send, sign-in completes, both limited'() {
+    enable(0); mode('queued');
+    const old = { calculator_otp_twilio_sid: ACCOUNT, calculator_otp_twilio_token: TOKEN, calculator_otp_twilio_from: '+15550000000', calculator_require_otp_verification: '1' };
+    for (const [key, value] of Object.entries(old)) sql(`REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('${key}', '${value}')`);
+    try {
+      const user = client(), reply = await user.send();
+      assert.equal(reply.success, true);
+      assert.ok(!('ContentSid' in sent()));
+      assert.equal((await user.verify(sent().Body.match(/\d{6}/)[0])).success, true);
+      const visitor = client();
+      for (let i = 0; i < 6; i++) assert.equal((await visitor.send('')).success, true);
+      const before = count(), refused = await visitor.send('');
+      assert.equal(refused.success, false);
+      assert.match(refused.message, /30 minutes\.$/, 'calculators have no email option to offer');
+      assert.equal(count(), before);
+      // An old token stops this path at once; email still works.
+      mode('badauth');
+      const stopped = client();
+      assert.equal((await stopped.send()).success, false); await stopped.send();
+      assert.equal((await stopped.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: stopped.phone, email: 'a@example.com', lang: 'en' })).json.success, true);
+    } finally { sql(`DELETE FROM woodwork_settings WHERE setting_key IN ('${Object.keys(old).join("','")}')`); }
+  },
 };
 let failed = 0;
 for (const [name, run] of Object.entries(tests)) {
-  try { await run(); console.log('ok  ', name); } catch (error) { failed++; console.log('FAIL', name, '\n', error.message); }
+  try { sql('DROP TABLE IF EXISTS woodwork_otp_requests'); await run(); console.log('ok  ', name); } catch (error) { failed++; console.log('FAIL', name, '\n', error.message); }
 }
 process.exit(failed ? 1 : 0);

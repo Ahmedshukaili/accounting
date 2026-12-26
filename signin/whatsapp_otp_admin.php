@@ -22,6 +22,7 @@ $csrf = (string) $_SESSION['whatsapp_otp_token'];
 session_write_close();
 
 require_once __DIR__ . '/../../woodwork/includes/whatsapp_otp.php';
+require_once __DIR__ . '/../../woodwork/includes/otp_limit.php';
 whatsappOtpTables($pdo);
 $row = whatsappOtpRow($pdo);
 $labels = [
@@ -61,6 +62,8 @@ $live = whatsappOtpConfig($pdo) !== null;
 $minutes = $pdo->query("SELECT setting_value FROM woodwork_settings WHERE setting_key = 'calculator_otp_expiry_minutes'")->fetchColumn();
 $minutes = max(3, min(15, (int) ($minutes === false ? 5 : $minutes)));
 $deliveries = $pdo->query('SELECT phone, status, error_code, created_at FROM woodwork_otp_deliveries ORDER BY id DESC LIMIT 20')->fetchAll(PDO::FETCH_ASSOC);
+$used = otpLimitUsage($pdo);
+$cap = OTP_LIMITS['total'][0][0];
 $h = function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
@@ -134,6 +137,7 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
 </section>
 <section>
 <h2>آخر الرسائل</h2>
+<p>طلبات الرموز خلال 24 ساعة: <?= $used['phone'] ?> من <?= $cap ?> عبر الهاتف، و<?= $used['email'] ?> من <?= $cap ?> بالبريد. يتوقف الإرسال مؤقتًا عند بلوغ الحد.</p>
 <?php if (!$deliveries): ?><p>لا توجد رسائل بعد.</p><?php else: ?>
 <div class="scroll"><table>
 <thead><tr><th>الوقت</th><th>الرقم</th><th>الحالة</th><th>السبب</th></tr></thead>
