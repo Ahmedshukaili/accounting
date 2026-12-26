@@ -25,13 +25,22 @@ function studioEstimate18(string $kind, array $design, array $pricing): array
     if (array_key_exists('kind', $design) && $design['kind'] !== $kind) {
         throw new StudioEstimateUnavailable('invalid_design');
     }
-    $lines = match ($kind) {
-        'closet' => studioEstimate18Closet($design, $pricing),
-        'kitchen' => studioEstimate18Kitchen($design, $pricing),
-        'interior-door' => studioEstimate18InteriorDoor($design, $pricing),
-        'exterior-door' => studioEstimate18ExteriorDoor($design, $pricing),
-        default => throw new StudioEstimateUnavailable('invalid_design'),
-    };
+    switch ($kind) {
+        case 'closet':
+            $lines = studioEstimate18Closet($design, $pricing);
+            break;
+        case 'kitchen':
+            $lines = studioEstimate18Kitchen($design, $pricing);
+            break;
+        case 'interior-door':
+            $lines = studioEstimate18InteriorDoor($design, $pricing);
+            break;
+        case 'exterior-door':
+            $lines = studioEstimate18ExteriorDoor($design, $pricing);
+            break;
+        default:
+            throw new StudioEstimateUnavailable('invalid_design');
+    }
     $total = (float) array_sum(array_column($lines, 'amount'));
     if (!is_finite($total)) {
         throw new StudioEstimateUnavailable('invalid_total');
@@ -182,7 +191,9 @@ function studioEstimate18ExteriorWood(array $pricing, string $key): float
     if (!is_array($prices) || $prices === []) {
         throw new StudioEstimateUnavailable('missing_rate:' . $path);
     }
-    return min(array_map(static fn (mixed $price): float => studioEstimate18Number($price, $path), $prices));
+    return min(array_map(static function ($price) use ($path): float {
+        return studioEstimate18Number($price, $path);
+    }, $prices));
 }
 
 /**
@@ -245,7 +256,7 @@ function studioEstimate18Rate(array $pricing, string $section, string $group, st
     return studioEstimate18Number($pricing[$section][$group][$key]['price'] ?? null, $section . '.' . $group);
 }
 
-function studioEstimate18Number(mixed $value, string $path): float
+function studioEstimate18Number($value, string $path): float
 {
     if ((is_int($value) || is_float($value) || is_string($value)) && is_numeric($value)) {
         $number = (float) $value;

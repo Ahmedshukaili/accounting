@@ -1,8 +1,9 @@
 <?php
 // Deploys to /acounting/woodwork/studio_estimate.php. Admin only, read only.
+// Keep the syntax at PHP 7.1, the oldest version the live handlers support.
 declare(strict_types=1);
 
-function studioReply(int $status, array $body): never
+function studioReply(int $status, array $body): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=UTF-8');
