@@ -249,7 +249,7 @@ for path, result in results.items():
     target.write_text(result)
 
 if private:
-    script = '\n'.join((here / name).read_text() for name in ['workshop18.js', 'admin18.js'])
+    script = '\n'.join((here / name).read_text() for name in ['nest18.js', 'workshop18.js', 'admin18.js'])
     style = (here / 'admin18.css').read_text()
     if '<?' in script + style or '</script' in script or '</style' in style:
         raise ValueError('Admin assets cannot be embedded safely')

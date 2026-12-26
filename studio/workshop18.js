@@ -8,7 +8,9 @@
     ['front',18,16,30,'سماكة الواجهات','Front thickness'],['gap',3,1,6,'فراغ الواجهات','Front gap'],
     ['wallDepth',350,250,450,'عمق العلويات','Wall cabinet depth'],['overhang',20,0,60,'بروز السطح','Worktop overhang'],
     ['wall',120,70,400,'سماكة جدار الباب','Door wall thickness'],['leaf',45,35,70,'سماكة الضلفة','Door leaf thickness'],
-    ['edge',40,0,120,'الحافة حول الزجاج أو المرآة','Edge around glass or mirror']
+    ['edge',40,0,120,'الحافة حول الزجاج أو المرآة','Edge around glass or mirror'],
+    ['sheetL',2440,1800,3700,'طول اللوح الخام','Full board length'],['sheetW',1220,900,2200,'عرض اللوح الخام','Full board width'],
+    ['kerf',4,0,10,'سماكة قطع المنشار','Saw cut width'],['trim',10,0,30,'تنظيف حواف اللوح','Board edge trim']
   ];
   function options(d) {
     let saved={};
@@ -28,13 +30,20 @@
 
   function produce(d) {
     const o=options(d),c=d.custom16||{},k=d.kind||'closet';
-    const cuts=[],hardware=[],checks=[];
+    const cuts=[],pieces=[],hardware=[],checks=[];
     const board=t('لوح','Board'),back=t('ظهر','Back panel');
     const counters={};
-    const cut=(code,name,qty,l,w,thick,material,edge='—')=>{
+    // Boards with a visible wood grain keep it along the length; paint has none.
+    const paint=t('دهان','Paint')+' ',veined=k==='closet'&&c.interior>0;
+    const inside18=k==='closet'?['ميلامين فاتح','ميلامين خشبي','قشرة خشب'].map((ar,i)=>t(ar,['Light melamine','Wood melamine','Wood veneer'][i]))[c.interior||0]:'';
+    const cut=(code,name,qty,l,w,thick,material,edge='—',extra={})=>{
       if(!(l>0&&w>0)){checks.push(`${code}: ${name} — ${t('المقاس لا يسمح بهذه القطعة. راجع التقسيم.','No room for this part. Review the layout.')}`);return}
       counters[code]=(counters[code]||0)+1;
-      cuts.push([`${code}-${String(counters[code]).padStart(2,'0')}`,name,qty,Math.round(l),Math.round(w),thick,material,edge]);
+      const row=[`${code}-${String(counters[code]).padStart(2,'0')}`,name,qty,Math.round(l),Math.round(w),thick,material,edge];
+      cuts.push(row);
+      const grain=material===back?null:material===board?(veined?'l':null):material.startsWith(paint)?null:extra.grain||'l';
+      pieces.push({code:row[0],name,qty,l:row[3],w:row[4],thick,edge,grain,split:!!extra.split,sheet:!k.endsWith('door')&&thick!=='—'&&extra.sheet!==false,
+        material:material===board&&inside18?`${board} · ${inside18}`:material});
     };
     const fit=(code,name,qty,note='')=>{if(qty>0)hardware.push([code,name,qty,note||'—'])};
     const one=t('الحافة الأمامية','Front edge'),all=t('الحواف الأربع','All four edges');
@@ -44,7 +53,7 @@
       const length=slide(depth-10);
       if(!length){checks.push(`${code}: ${t('العمق لا يتسع لمجرى درج قياسي.','Depth does not fit a standard drawer slide.')}`);return}
       const boxW=w-2*o.board-26,boxH=Math.max(70,Math.min(faceH-40,200));
-      cut(code,t('وجه درج','Drawer front'),count,(outer?w:w-2*o.board)-o.gap,faceH-o.gap,o.front,Parts18.finish(d),all);
+      cut(code,t('وجه درج','Drawer front'),count,(outer?w:w-2*o.board)-o.gap,faceH-o.gap,o.front,Parts18.finish(d),all,{grain:'w'});
       cut(code,t('جانب درج','Drawer side'),2*count,length,boxH,o.board,board,t('الحافة العلوية','Top edge'));
       cut(code,t('مقدمة وظهر درج','Drawer box front and back'),2*count,boxW-2*o.board,boxH,o.board,board,t('الحافة العلوية','Top edge'));
       cut(code,t('قاع درج','Drawer bottom'),count,boxW,length,o.back,back);
@@ -84,7 +93,7 @@
           fit(code,t('قدم قابلة للضبط','Adjustable leg'),w>900?6:4,`${toe} mm`);
           if(d.led)fit(code,t('شريط إضاءة','LED strip'),1,`${c.strip?inner+2*(h-100):inner} mm`);
         }
-        cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,Parts18.finish(d),one);
+        cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,Parts18.finish(d),one,{split:true});
         const count=Parts18.fronts(d,i),leaf=lengths[i]/count,kinds=window.Fronts18.list(d,i);
         for(let j=0;j<count;j++) {
           const code=`${run(i)}F${j+1}`,height=h-o.gap;
@@ -142,9 +151,9 @@
             if(d.led)fit(top,t('شريط إضاءة','LED strip'),1,`${w} mm`);
           }
         }
-        cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,d.plinth===2?t('ألمنيوم','Aluminium'):d.plinth===1?Parts18.finish(d):t('داكن','Dark'),one);
+        cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,d.plinth===2?t('ألمنيوم','Aluminium'):d.plinth===1?Parts18.finish(d):t('داكن','Dark'),one,{split:true,sheet:d.plinth!==2});
         const length=mm(i?d.lengths[i]-d.depth:d.lengths[i]);
-        cut('T'+run(i),t('سطح عمل','Worktop'),1,length,mm(d.depth),thick,stone,t('الحافة الظاهرة','Exposed edge'));
+        cut('T'+run(i),t('سطح عمل','Worktop'),1,length,mm(d.depth),thick,stone,t('الحافة الظاهرة','Exposed edge'),{sheet:false});
         if(c.splash)cut(run(i),t('كسوة خلفية','Splashback'),1,length,c.splash===1?100:570,'—',stone);
       }
       const corner=Corner9.geom(d);
@@ -154,7 +163,7 @@
       } else if(d.shape===2)checks.push(t('ركنا المطبخ: حدّد نوع التجهيز ولوحات الإغلاق قبل القص.','Kitchen corners: choose hardware and fillers before cutting.'));
       if(d.room18?.on)for(const issue of window.Kitchen18?.conflicts?.(d)||[])checks.push(issue.text);
       if(d.island) {
-        cut('TI',t('سطح الجزيرة','Island worktop'),1,mm(d.il),mm(d.iw),thick,stone,all);
+        cut('TI',t('سطح الجزيرة','Island worktop'),1,mm(d.il),mm(d.iw),thick,stone,all,{sheet:false});
         checks.push(t('TI: خزائن الجزيرة غير مقسمة في التصميم. أضف تقسيمها قبل القص.','TI: island cabinets are not divided in the design. Detail them before cutting.'));
       }
     } else {
@@ -188,13 +197,118 @@
       }
       if(window.Doors18?.collisions?.(d)?.length)checks.push(t('حركة الباب تصطدم بعائق في المسقط. راجعها قبل التركيب.','The door hits an obstacle in the plan. Review before fitting.'));
     }
-    return {cuts,hardware,checks:[...new Set(checks)],options:o};
+    const nest=window.Nest18.plan(pieces,o);
+    for(const p of nest.pieces)if(p.split&&p.no===1)checks.push(`${p.code}: ${t('أطول من اللوح الخام، فتُقطع على أجزاء. العدد:','Longer than a full board, so it is cut in sections. Count:')} ${p.of}.`);
+    for(const p of nest.groups.flatMap(g=>g.left))checks.push(`${p.code}: ${t('أكبر من اللوح الخام، ولم تُحسب في عدد الألواح. اختر لوحًا أكبر أو قسّم القطعة.','Larger than a full board and left out of the board count. Choose a larger board or divide the part.')}`);
+    return {cuts,hardware,nest,checks:[...new Set(checks)],options:o};
   }
   const cutHead=()=>[t('الرمز','Code'),t('القطعة','Part'),t('العدد','Qty'),t('الطول','Length'),t('العرض','Width'),t('السماكة','Thick'),t('الخامة','Material'),t('الشريط','Edging')];
   const fitHead=()=>[t('الرمز','Code'),t('الصنف','Item'),t('العدد','Qty'),t('المواصفة','Specification')];
+  // A board drawn to scale. Thin parts get one line, very small ones the code only.
+  function board18(sheet,o) {
+    const L=o.sheetL,W=o.sheetW,e=o.trim,esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    const parts=sheet.parts.map(p=>{
+      const [x,y]=p.at,[a,b]=p.size,name=p.of>1?`${p.code} ${p.no}/${p.of}`:p.code,size=`${a}×${b}`,tall=b>a*1.4&&b>260;
+      const [run,room]=tall?[b,a]:[a,b],unit=L/2440,wide=(text,font)=>text.length*font*.58;
+      let font=Math.min(46*unit,room*.62);
+      const lines=room>=font*2.7?[name,size]:[`${name} · ${size}`];
+      const longest=Math.max(...lines.map(text=>wide(text,font)));
+      if(longest>run*.94)font*=run*.94/longest;
+      if(font<20*unit){lines.splice(0,2,name);font=Math.min(30*unit,room*.7,run*.94/(name.length*.58))}
+      const cx=e+x+a/2,cy=e+y+b/2,step=font*1.18;
+      return `<rect x="${e+x}" y="${e+y}" width="${a}" height="${b}" fill="${p.turn?'#f4ead6':'#e3ece8'}" stroke="#173e37" stroke-width="${4*unit}"/>`
+        +`<g ${tall?`transform="rotate(-90 ${cx} ${cy})"`:''} text-anchor="middle" font-family="Arial" fill="#102e2b">${lines.map((text,i)=>`<text x="${cx}" y="${cy+font*.36+(i-(lines.length-1)/2)*step}" font-size="${font}" font-weight="${i?400:700}">${esc(text)}</text>`).join('')}</g>`;
+    }).join('');
+    const holder=document.createElement('div');
+    holder.innerHTML=`<svg viewBox="0 0 ${L} ${W}" role="img" aria-label="${t('لوح','Board')} ${sheet.no}"><defs><pattern id="waste18-${sheet.no}" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#fff"/><path d="M0 0V40" stroke="#c3ccc8" stroke-width="7"/></pattern></defs>`
+      +`<rect x="3" y="3" width="${L-6}" height="${W-6}" fill="url(#waste18-${sheet.no})" stroke="#52665f" stroke-width="6"/>${parts}</svg>`;
+    return holder.firstChild;
+  }
+  // Keep sizes left to right inside Arabic text.
+  const ltr=text=>`\u2066${text}\u2069`;
+  function boardPages(page,footer,result) {
+    const {nest,options:o}=result,percent=v=>Math.round(v*100)+'%';
+    const paper=page(t('عدد الألواح المطلوبة','Boards needed'));
+    n('p',paper,'total18',`${t('إجمالي الألواح','Total boards')}: ${nest.total}`);
+    table(paper,[t('الخامة','Material'),t('السماكة','Thick'),t('القطع','Parts'),t('الألواح','Boards'),t('أرقام الألواح','Board numbers'),t('المستغل','Used')],
+      nest.groups.map(g=>[g.material,g.thick,g.count-g.left.length,g.sheets.length,g.sheets.length?[...new Set([g.sheets[0].no,g.sheets.at(-1).no])].join(' - '):'—',
+        g.sheets.length?percent(g.sheets.reduce((sum,s)=>sum+s.used,0)/g.sheets.length):'—']));
+    const list=n('ul',paper,'checks18');
+    for(const text of [
+      `${t('مقاس اللوح الخام','Full board size')}: ${ltr(`${o.sheetL} × ${o.sheetW} mm`)}. ${t('سماكة قطع المنشار','Saw cut')}: ${ltr(o.kerf+' mm')}. ${t('تنظيف كل حافة','Trim per edge')}: ${ltr(o.trim+' mm')}.`,
+      t('كل توزيع يُقطع بقطعات مستقيمة على منشار الألواح.','Every layout can be cut with straight cuts on a panel saw.'),
+      t('القطع ذات العروق الخشبية لا تُدار. العروق بطول اللوح.','Parts with wood grain are not turned. The grain runs along the board.'),
+      t('على الرسم: القطع الخضراء ثابتة الاتجاه، والقطع البيج يمكن تدويرها.','On the layouts, green parts keep their direction and beige parts can be turned.'),
+      t('العدد لا يشمل لوحًا احتياطيًا للأخطاء، ولا الزجاج والمرايا وسطح العمل والألمنيوم.','The count has no spare board for mistakes, and leaves out glass, mirrors, worktops and aluminium.'),
+      t('الضلفة ذات الإطار الزجاجي محسوبة كلوح كامل.','A glass-framed door is counted as a full panel.')
+    ])n('li',list,null,text);
+    footer(paper);
+    const sheets=nest.groups.flatMap(g=>g.sheets.map(s=>[g,s]));
+    for(const rows of chunks(sheets,perPage(o))) {
+      const paper=page(t('توزيع القطع على الألواح','Board layout'));
+      for(const [g,s] of rows) {
+        const figure=n('figure',paper,'board18'),caption=n('figcaption',figure);
+        n('b',caption,null,`${t('لوح','Board')} ${s.no}`);
+        n('span',caption,null,`${g.material} · ${ltr(g.thick+' mm')}`);
+        n('span',caption,null,`${t('المستغل','Used')} ${percent(s.used)}`);
+        figure.append(board18(s,o));
+        if(s.spare.length)n('small',figure,null,`${t('بواقٍ تصلح للاستخدام','Offcuts worth keeping')}: ${s.spare.slice(0,4).map(([a,b])=>ltr(`${a} × ${b} mm`)).join(t('، ',', '))}`);
+      }
+      footer(paper);
+    }
+  }
+  const perPage=o=>o.sheetW/o.sheetL<=.52?2:1;
+  const boardCount=result=>result.nest.total?1+Math.ceil(result.nest.total/perPage(result.options)):0;
+
+  // Printed on A4 label paper: labels, columns, then sizes and margins in mm.
+  const papers={24:{cols:3,rows:8,w:70,h:37.125,x:0,y:0,gap:0},21:{cols:3,rows:7,w:63.5,h:38.1,x:7.25,y:15.15,gap:2.5}};
+  const paperKey='sindian-labels18';
+  function customer(data) {
+    try {
+      const request=JSON.parse(sessionStorage.getItem('ks-request18'));
+      if(request?.name&&request.kind===data.k)return request.name;
+    } catch {}
+    return '';
+  }
+  function openLabels() {
+    const data=context();
+    if(!data)return;
+    let kind=24;
+    try{if(localStorage.getItem(paperKey)==='21')kind=21}catch{}
+    const result=produce(data.design),paper=papers[kind];
+    const where=new Map(result.nest.groups.flatMap(g=>g.sheets.flatMap(s=>s.parts.map(p=>[p.code+'/'+p.no,s.no]))));
+    // Board order first, so each label is at hand when its part comes off the saw.
+    const rows=result.nest.pieces.map(p=>({...p,board:where.get(p.code+'/'+p.no)})).sort((a,b)=>(a.board||1e6)-(b.board||1e6));
+    const owner=[customer(data),data.settings.project||(customer(data)?'':data.product)].filter(Boolean).join(' · ');
+    const book=document.createElement('div');
+    book.className='book17 labels18';
+    for(const list of chunks(rows,paper.cols*paper.rows)) {
+      const sheet=n('article',book,'labelPage18');
+      sheet.style.cssText=`--cols:${paper.cols};--w:${paper.w}mm;--h:${paper.h}mm;--x:${paper.x}mm;--y:${paper.y}mm;--gap:${paper.gap}mm`;
+      for(const p of list) {
+        const label=n('div',sheet,'label18'),top=n('div',label,'top18');
+        n('bdi',top,'code18',p.code).dir='ltr';
+        if(p.of>1)n('bdi',top,null,`${p.no} / ${p.of}`).dir='ltr';
+        if(p.board)n('span',top,null,`${t('لوح','Board')} ${p.board}`);
+        n('b',label,null,p.name);
+        n('bdi',label,'size18',[p.l,p.w,p.thick].filter(v=>v!=='—').join(' × ')+' mm').dir='ltr';
+        n('span',label,null,[p.material,p.edge!=='—'?`${t('شريط','Edging')}: ${p.edge}`:''].filter(Boolean).join(' · '));
+        n('small',label,null,owner);
+      }
+    }
+    show(book,`${t('ملصقات القطع','Part labels')} (${rows.length})`,[[t('ملف التصنيع','Workshop file'),open]]);
+    const form=document.createElement('div');form.className='workshop18';
+    const box=n('fieldset',form),select=n('select',n('label',box,null,t('ورق الملصقات A4','A4 label paper')));
+    select.add(new Option(t('24 ملصقًا · 70 × 37 مم','24 labels · 70 × 37 mm'),24));
+    select.add(new Option(t('21 ملصقًا · 63.5 × 38.1 مم','21 labels · 63.5 × 38.1 mm'),21));
+    select.value=kind;
+    select.onchange=()=>{try{localStorage.setItem(paperKey,select.value)}catch{}openLabels()};
+    n('p',box,null,t('عند الطباعة اختر المقياس 100% وبلا هوامش، وجرّب ورقة عادية أولًا. الملصقات مرتبة حسب رقم اللوح.','Print at 100% scale without margins, and try plain paper first. Labels follow the board order.'));
+    book.before(form);
+  }
   function build(data) {
     const {design,views}=data,result=produce(design),spec=window.studio16Summary().split('\n').slice(1),parts=chunks(Parts18.list(design),22),cuts=chunks(result.cuts,26),fits=chunks(result.hardware,30);
-    const {book,page}=newBook(data,views.length+parts.length+cuts.length+fits.length+1+(spec.length?1:0),t('ملف التصنيع','Workshop file'));
+    const {book,page}=newBook(data,views.length+parts.length+cuts.length+boardCount(result)+fits.length+1+(spec.length?1:0),t('ملف التصنيع','Workshop file'));
     const footer=paper=>n('footer',paper,null,t('للاستخدام الداخلي. مقاسات القص بالمليمتر وتُراجع بعد الرفع من الموقع.','Internal use. Cutting sizes in mm. Recheck after the site survey.'));
     for(const [i,[label,svg]] of views.entries()) {
       const paper=page(label);paper.append(prepare(svg,'w'+i,design));
@@ -205,6 +319,7 @@
       table(paper,[t('الرمز','Code'),t('القطعة','Part'),t('المقاس','Size'),t('التشطيب','Finish'),t('التجهيز','Fittings')],rows.map(p=>[p.code,p.name,Parts18.size(p),p.finish,p.detail||'—']));footer(paper);
     }
     for(const rows of cuts){const paper=page(t('قائمة القص · مم','Cutting list · mm'));table(paper,cutHead(),rows,'cuts18');footer(paper)}
+    if(result.nest.total)boardPages(page,footer,result);
     for(const rows of fits){const paper=page(t('جدول الحديد والإكسسوارات','Hardware schedule'));table(paper,fitHead(),rows);footer(paper)}
     const paper=page(t('الافتراضات والمراجعة','Assumptions and checks'));
     table(paper,[t('الافتراض','Assumption'),t('مم','mm')],settings.filter(([id])=>used(design).includes(id)).map(([id,,,,ar,en])=>[t(ar,en),result.options[id]]));
@@ -220,7 +335,7 @@
     }
     return {book,result};
   }
-  const used=d=>(d.kind||'').endsWith('door')?['leaf','wall','gap']:(d.kind==='kitchen')?['board','back','front','gap','wallDepth','overhang']:['board','back','front','gap',...(window.Fronts18.has(d,1)||window.Fronts18.has(d,2)?['edge']:[])];
+  const used=d=>(d.kind||'').endsWith('door')?['leaf','wall','gap']:[...(d.kind==='kitchen')?['board','back','front','gap','wallDepth','overhang']:['board','back','front','gap',...(window.Fronts18.has(d,1)||window.Fronts18.has(d,2)?['edge']:[])],'sheetL','sheetW','kerf','trim'];
   // Spreadsheet programs run cells that start with these characters.
   const cell=v=>{const s=String(v);return `"${(/^[=+\-@\t\r]/.test(s)?"'":'')+s.replace(/"/g,'""')}"`};
   const csv=result=>'\ufeff'+[cutHead(),...result.cuts,[],fitHead(),...result.hardware].map(row=>row.map(cell).join(',')).join('\r\n');
@@ -231,7 +346,7 @@
     show(book,t('ملف التصنيع','Workshop file'),[[t('قائمة القص CSV','Cutting list CSV'),()=>{
       const link=document.createElement('a'),url=URL.createObjectURL(new Blob([csv(result)],{type:'text/csv;charset=utf-8'}));
       link.href=url;link.download=`Sindian-${data.k}-workshop.csv`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    }]]);
+    }],[t('ملصقات القطع','Part labels'),openLabels]]);
     const dialog=document.querySelector('#sheet15');
     const form=document.createElement('div');form.className='workshop18';
     const box=n('fieldset',form);
