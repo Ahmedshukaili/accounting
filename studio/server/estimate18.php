@@ -132,9 +132,7 @@ function studioEstimate18InteriorDoor(array $design, array $pricing): array
         $lines[] = studioEstimate18Line('carving', 'النقش', 'Carved design', $carved);
     }
     if ($sliding) {
-        // The handoff selects the sliding feature and the calculator adds its own surcharge on top.
-        $system = studioEstimate18Rate($pricing, 'interior_door', 'features', 'feature_69b48336ea3a8');
-        $lines[] = studioEstimate18Line('sliding_system', 'نظام السحّاب', 'Sliding system', $system);
+        // Sliding is charged once, through the calculator's own surcharge. The handoff leaves the sliding feature off.
         $lines[] = studioEstimate18Line('sliding_surcharge', 'إضافة باب سحّاب', 'Sliding door surcharge', studioEstimate18SlidingSurcharge($pricing, $w / 100));
     }
     return $lines;

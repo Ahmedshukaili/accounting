@@ -143,7 +143,7 @@ prices('interior standard size, no price', 'interior-door', ['w' => 80, 'h' => 2
 prices('interior size from its key', 'interior-door', ['w' => 90, 'h' => 210] + $inside, $pricing, ['size' => 9.0, 'material' => 75.6, 'finish' => 18.9]);
 prices('interior hollow core', 'interior-door', ['tone' => 4] + $inside, $pricing, ['size' => 0.0, 'material' => 57.0, 'finish' => 19.0]);
 prices('interior carved', 'interior-door', ['look' => 0] + $inside, $pricing, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'carving' => 8.0]);
-prices('interior sliding', 'interior-door', ['type' => 1] + $inside, $pricing, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'sliding_system' => 14.0, 'sliding_surcharge' => 7.0]);
+prices('interior sliding', 'interior-door', ['type' => 1] + $inside, $pricing, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'sliding_surcharge' => 7.0]);
 prices('interior two leaves', 'interior-door', ['w' => 150, 'leaves' => 2] + $inside, $pricing, ['size' => 0.0, 'material' => 120.0, 'finish' => 30.0]);
 check(studioEstimate18SlidingSurcharge($pricing, 1.99) === 7.0, 'surcharge under 2 m');
 check(studioEstimate18SlidingRates('const SLIDING_SURCHARGE_UNDER_2 = 7;' . "\n" . 'const SLIDING_SURCHARGE_2_TO_4 = 9.5;') === ['UNDER_2' => '7', '2_TO_4' => '9.5'], 'surcharge read from the calculator');
@@ -171,7 +171,6 @@ $needed = [
     ['interior-door', $inside, 'interior_door.materials.solid_core.price', 'interior_door.materials'],
     ['interior-door', $inside, 'interior_door.finishes.stain.price', 'interior_door.finishes'],
     ['interior-door', $sliding, 'interior_door.features.carved_design.price', 'interior_door.features'],
-    ['interior-door', $sliding, 'interior_door.features.feature_69b48336ea3a8.price', 'interior_door.features'],
     ['exterior-door', ['tone' => 1] + $outside, 'exterior_door.materials.material_69b484b37419f.price', 'exterior_door.materials'],
     ['exterior-door', $outside, 'exterior_door.materials.oak.thickness_prices', 'exterior_door.materials'],
     ['exterior-door', $outside, 'exterior_door.designs.plain.price', 'exterior_door.designs'],

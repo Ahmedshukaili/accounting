@@ -203,6 +203,8 @@ def handoff(s):
     # The calculator shows a total only once the customer reaches its result step.
     s = section(s, '  function showEstimate(box)', "  window.addEventListener('DOMContentLoaded'", '')
     s = replace(s, '      setTimeout(() => showEstimate(box), 50);\n', '')
+    # The calculator already adds its sliding surcharge for this door type; the feature would charge it twice.
+    s = replace(s, "      if (d.type === 'sliding') clickCard('.item-card[data-feature=\"feature_69b48336ea3a8\"]');\n", '')
     s = replace(s, 'Dimensions and finishes were applied, and the estimate uses those values.', 'Dimensions and finishes were applied. Review them, then complete the steps to request your quote.')
     return replace(s, 'نُقلت المقاسات والخامات، وحُسب التقدير من هذه القيم.', 'نُقلت المقاسات والخامات. راجعها ثم أكمل الخطوات لطلب عرض السعر.')
 
