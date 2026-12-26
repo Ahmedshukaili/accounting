@@ -169,7 +169,7 @@ async function check(context, product, expected, viewport, lang) {
       return route.continue();
     });
     await interactionChecks(context);
-    for(const [k,count] of Object.entries({closet:2,kitchen:3,'interior-door':1,'exterior-door':1})) {
+    for(const [k,count] of Object.entries({closet:2,kitchen:3,'interior-door':2,'exterior-door':2})) {
       await check(context,k,count,{width:1366,height:768},'ar');
       await check(context,k,count,{width:390,height:844},'en');
     }

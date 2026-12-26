@@ -108,14 +108,15 @@ window.Parts18 = (() => {
   StudioFinish.door=(...args)=>{
     const s=drawDoor(...args),[d,leaves]=args,model={...d,leaves},frame=doorFrame(model),o=d.custom16||{};
     let at=0,marks='';
+    const seen=(code,i,x,y,w,h)=>{const [a,b]=window.Doors18?.span?.(model,i,x,w)||[x,w];return mark(code,a,y,b,h)};
     for(const [i,w] of doorLeaves(model).entries()) {
-      marks+=mark('D'+(i+1),at,d.h*.55,w,d.h*.18);
-      if(o.glass)marks+=mark('G'+(i+1),at,d.h*.1,w,d.h*.16);
+      marks+=seen('D'+(i+1),i,at,d.h*.66,w,d.h*.18);
+      if(o.glass)marks+=seen('G'+(i+1),i,at,d.h*.1,w,d.h*.16);
       at+=w;
     }
     marks+=mark('F1',-frame.f,d.h*.3,frame.f,20);
     const outer=leaves===1,x=outer?(d.side?d.w-10:10):doorLeaves(model)[0]+(d.side?-9:9);
-    marks+=mark('H1',x+(outer===!!d.side?-30:10),d.h-88,20,14);
+    marks+=seen('H1',outer||d.side?0:1,x+(outer===!!d.side?-30:10),d.h-88,20,14);
     if(frame.sides)marks+=mark('S1',d.w+frame.f,d.h*.3,frame.side-frame.f,40);
     if(frame.sides===2)marks+=mark('S2',-frame.side,d.h*.3,frame.side-frame.f,40);
     if(frame.top)marks+=mark('T1',0,-frame.f-frame.top,d.w,frame.top);

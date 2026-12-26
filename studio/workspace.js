@@ -233,7 +233,6 @@
     fit.querySelector('span').textContent=tools[5].textContent;
     const d=model(),k=kind(),closet=k==='closet';
     modeButtons[0].hidden=!closet;
-    modeButtons[2].hidden=isDoor();
     modeButtons.forEach((b,i)=>press(b,i===(closet?d?.mode:d?.plan?2:1)));
     note.textContent=orbit?q('#orbitBar small').textContent:
       !valid()?t('تحقّق من المقاسات','Check dimensions'):

@@ -155,7 +155,7 @@
       }
     } else {
       const frame=Parts18.doorFrame(d),f=mm(frame.f),h=mm(d.h),pivot=k==='exterior-door'&&c.hinge===2;
-      const finish=Parts18.finish(d),trim=Parts18.finish(d,'trim'),swing=d.swing18||{};
+      const finish=Parts18.finish(d),trim=Parts18.finish(d,'trim'),swing=window.Doors18?.sanitize?.(d.swing18)||{};
       for(const [i,w] of Parts18.doorLeaves(d).entries()) {
         const code='D'+(i+1);
         cut(code,t('ضلفة','Leaf'),1,h-o.gap-8,mm(w)-2*o.gap,o.leaf,finish,all);
@@ -178,9 +178,11 @@
       if(c.seal)fit('F1',t('شريط عزل','Seal'),1,`${2*h+mm(d.w)*(c.seal===2?2:1)} mm`);
       if(c.viewer)fit('D1',t('عين سحرية','Door viewer'),1);
       if(k==='exterior-door'&&c.threshold!==2)fit('F1',t('عتبة','Threshold'),1,`${mm(d.w)} mm`);
-      const groove=window.Doors18?.groove?.(d);
-      if(groove)checks.push(`D1: ${t('الأخدود','Groove')} ${groove.width} × ${groove.depth} mm`);
-      if(swing.angle!==undefined&&window.Doors18?.collisions?.(d)?.length)checks.push(t('حركة الباب تصطدم بعائق في المسقط. راجعها قبل التركيب.','The door hits an obstacle in the plan. Review before fitting.'));
+      if(swing.gw&&d.look!==8) {
+        checks.push(`D1: ${t('الأخدود: عرض × عمق','Groove: width × depth')} ${swing.gw} × ${swing.gd} mm${swing.gs?` · ${t('تباعد','spacing')} ${swing.gs} mm`:''}`);
+        if(swing.gd>o.leaf/5)checks.push(t('D1: عمق الأخدود أكبر من خُمس سماكة الضلفة. راجعه قبل القص.','D1: groove depth exceeds one fifth of the leaf. Review before cutting.'));
+      }
+      if(window.Doors18?.collisions?.(d)?.length)checks.push(t('حركة الباب تصطدم بعائق في المسقط. راجعها قبل التركيب.','The door hits an obstacle in the plan. Review before fitting.'));
     }
     return {cuts,hardware,checks:[...new Set(checks)],options:o};
   }
