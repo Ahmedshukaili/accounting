@@ -112,7 +112,7 @@ html.proDesk #atelier.studio17 :is(#sk4,#cabinet,#orbitBox canvas) {
 #atelier.studio17 .bottom17 button {font-weight:700;border:1px solid #ffffff36;color:white;min-height:42px}
 #atelier.studio17 .bottom17 .primary17 {background:var(--sand);color:var(--pine)}
 #atelier.studio17 .bottom17 .primary17:hover {background:#ffe0b1;color:var(--pine)}
-#atelier.studio17 .cost17 {grid-column:1/-1;color:var(--sand);font-size:13px}
+#atelier.studio17 .notice17 {grid-column:1/-1;color:var(--sand);font-size:13px}
 html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
   flex:1;min-width:0;min-height:0;margin:0;padding:16px;overflow:auto;border:0;border-radius:0;
   background:transparent;scrollbar-width:thin;overscroll-behavior:contain;
@@ -154,8 +154,9 @@ html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
 #atelier.studio17 .inspector17:not([data-tab=paint]) :is([data-fold=paint],[data-group=paint]),
 #atelier.studio17 .inspector17:not([data-tab=tune]) :is([data-fold=fittings],[data-fold=production]),
 #atelier.studio17 .inspector17:not([data-tab=size]) [data-group=size],
-#atelier.studio17 .inspector17:is([data-tab=size],[data-tab=layout]) #opts16,
-#atelier.studio17 .inspector17:is([data-tab=tune],[data-tab=sheet]) :is(#tools9,.pane),
+#atelier.studio17 .inspector17:not([data-tab=space]) .tool18,
+#atelier.studio17 .inspector17:is([data-tab=size],[data-tab=layout],[data-tab=space]) #opts16,
+#atelier.studio17 .inspector17:is([data-tab=tune],[data-tab=sheet],[data-tab=space]) :is(#tools9,.pane),
 #atelier.studio17 #controls4>small:not(:first-child),
 #atelier.studio17 .inspector17:not([data-tab=size]) #controls4>small:first-child {display:none!important}
 #atelier.studio17 .inspector17[data-tab=sheet] #controls4>small:last-of-type {display:block!important}
@@ -200,7 +201,7 @@ html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
   #atelier.studio17 .bottom17 {padding:6px;gap:4px}
   #atelier.studio17 .bottom17 button {min-height:42px}
   html.proDesk #atelier.studio17 :is(.panelks,#controls4) {padding:10px}
-  #atelier.studio17 .cost17 {text-align:center;font-size:12px}
+  #atelier.studio17 .notice17 {text-align:center;font-size:12px}
   #atelier.studio17 .inspector17 :is(input,select,textarea) {font-size:16px}
 }
 @media(max-width:620px){

@@ -152,9 +152,11 @@ window.StudioFinish = (() => {
     const pull=[ink,'#eec170','#cdd1d2'][d.pull];
     for(const [i,m] of d.units[run].entries()) {
       const u=m.w, cx=x+u/2;
-      const handle=y=>!pull||o.handle===3?'':o.handle===1?circle(cx,y,2.4,pull):
-        o.handle===2?rect(x+1,y-4,u-2,3,pull):rect(x+u*.32,y,u*.36,2.2,pull,ink,.35,.8);
-      if(m.u===0) s+=panel(x,0,u,a,upper,style)+handle(a-7);
+      const handle=(y,x0=x,w0=u)=>!pull||o.handle===3?'':o.handle===1?circle(x0+w0/2,y,2.4,pull):
+        o.handle===2?rect(x0+1,y-4,w0-2,3,pull):rect(x0+w0*.32,y,w0*.36,2.2,pull,ink,.35,.8);
+      // One leaf wider than 60 cm sags on its hinges, so wide cabinets get a pair.
+      const leaves=(y,b,color,at)=>(u>60?[x,cx]:[x]).map(left=>panel(left,y,u>60?u/2:u,b,color,style)+handle(at,left,u>60?u/2:u)).join('');
+      if(m.u===0) s+=leaves(0,a,upper,a-7);
       if(m.u===1||m.u===2) {
         s+=rect(x,0,u,a,o.light===2?'#a88e68':'#50392d',ink);
         for(let j=1;j<4;j++) s+=rect(x,a*j/4,u,2,upper);
@@ -179,12 +181,15 @@ window.StudioFinish = (() => {
       } else if(m.b===4) s+=rect(x+1,h-87,u-2,b,'#999e9e',ink)+rect(x+1,h-86,u-2,11,ink)+rect(x+u*.25,h-72,u*.5,2,ink);
       else if(m.b===5) s+=rect(x+1,h-87,u-2,b,'#50392d')+rect(x,h-62,u,2,base)+rect(x,h-37,u,2,base);
       else {
-        const n=m.b===0?m.drawers||3:1;
-        s+=panel(x,h-87,u,b,base,style);
-        for(let j=0;j<n;j++) {
-          const y=h-87+j*b/n;
-          if(j) s+=path(`M${x} ${y}h${u}`,ink);
-          s+=handle(y+5);
+        if(m.b) s+=leaves(h-87,b,base,h-82);
+        else {
+          const n=m.drawers||3;
+          s+=panel(x,h-87,u,b,base,style);
+          for(let j=0;j<n;j++) {
+            const y=h-87+j*b/n;
+            if(j) s+=path(`M${x} ${y}h${u}`,ink);
+            s+=handle(y+5);
+          }
         }
       }
       if(m.b===2 && o.sink!==2) {

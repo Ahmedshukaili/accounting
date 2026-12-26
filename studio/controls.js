@@ -98,7 +98,8 @@ function installStudio(catalogs) {
       list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
     }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
-    return list;
+    const feature={closet:window.Closet18,kitchen:window.Kitchen18}[k]||window.Doors18;
+    return list.concat(feature?.summary(current())||[]);
   }
   function summary() {
     const spec=q('#spec15');
@@ -223,7 +224,13 @@ function installStudio(catalogs) {
   window.studio16Summary=()=>[t('خيارات التخصيص','Custom options'),...lines()].join('\n');
   const quote=window.ksQuote;
   window.ksQuote=(product,data,views)=>{
-    const text=[...lines(),data.summary||''].join('\n');
+    const design=current();
+    const text=[...lines(),data.summary||'',Parts18.legend(design)].filter(Boolean).join('\n');
+    for(const [i,[,svg]] of views.entries()) {
+      if(product==='closet')svg.dataset.run=Math.floor(i/2);
+      svg.querySelectorAll('[data-handle]').forEach(el=>el.remove());
+      Parts18.measured(svg,el=>Parts18.annotate(el,design));
+    }
     const encoder=new TextEncoder();
     let length=0,summary='';
     for(const ch of text) {

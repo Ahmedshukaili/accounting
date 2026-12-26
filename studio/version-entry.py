@@ -11,19 +11,29 @@ import sys
 
 def version_entry(entry, assets):
     title = "استوديو التصميم"
-    entry, count = re.subn(r"<title>" + title + r"(?: 17)? \|", f"<title>{title} 17 |", entry)
+    entry, count = re.subn(r"<title>" + title + r"(?: 1[78])? \|", f"<title>{title} 18 |", entry)
     if count != 1:
         raise ValueError("Unexpected studio title")
-    for name in ("desk10/plan.js", "desk10/suite.js", "pro15.js", "pro16.css", "pro16.js"):
+    for name in ("desk10/plan.js", "desk10/suite.js", "pro14.js", "pro15.js", "pro16.css", "pro16.js"):
         path = "/assets/" + name
         digest = sha256((assets / name).read_bytes()).hexdigest()[:12]
         entry, count = re.subn(
-            '"' + re.escape(path) + r'(?:\?v=17-[a-f0-9]{12})?"',
-            f'"{path}?v=17-{digest}"',
+            '"' + re.escape(path) + r'(?:\?v=1[78]-[a-f0-9]{12})?"',
+            f'"{path}?v=18-{digest}"',
             entry,
         )
         if count != 1:
             raise ValueError(f"Missing or ambiguous asset reference: {path}")
+    if "<?php" in entry:
+        # Replace the embedded price list with the guarded admin include.
+        start = entry.index("<?php if ($isManager): ?>")
+        end = entry.index("<?php endif; ?>", start) + len("<?php endif; ?>")
+        if "priceList10" not in entry[start:end]:
+            raise ValueError("Unexpected admin block")
+        entry = entry[:start] + entry[end:]
+        if entry.count("</body>") != 1 or "$catalog" in entry:
+            raise ValueError("Unexpected studio page")
+        entry = entry.replace("</body>", "<?php if ($isManager) require dirname(__DIR__) . '/acounting/woodwork/includes/studio_admin18.php'; ?></body>")
     return entry
 
 

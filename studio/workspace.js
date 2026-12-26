@@ -28,7 +28,7 @@
     plus:'M4 12h16M12 4v16',minus:'M4 12h16',
     grid:'M8 3v18M16 3v18M3 8h18M3 16h18',
     dims:'M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3m10-6 4 3-4 3',
-    compare:'M9 4H3v16h6M15 4h6v16h-6M12 2v20',
+    space:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M8 12h8M12 8v8',
     template:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z',
     closet:'M3 2h18v20H3ZM12 2v20M9 10v4m6-4v4',
     kitchen:'M2 3h20v6H2ZM2 14h20v7H2ZM9 3v6m6-6v6M9 14v7m6-7v7',
@@ -71,21 +71,32 @@
     const tabs=node('nav',side,'tabs17');
     side.append(fields);
     const bottom=node('div',side,'bottom17');
-    const cost=node('div',bottom,'cost17');
-    cost.setAttribute('role','status');
+    const notice=node('div',bottom,'notice17');
+    notice.setAttribute('role','status');
     const sheets=button(bottom,'sheet','اللوحات','Sheets',()=>window.openSheets17());
-    const calc=button(bottom,'calculator','إلى الحاسبة','Calculator',()=>quote().click());
+    const calc=button(bottom,'calculator','اطلب عرض سعر','Request a quote',()=>quote().click());
     calc.classList.add('primary17');
-    return {side,tabs,fields,cost,sheets,calc};
+    return {side,tabs,fields,notice,sheets,calc};
   });
   const pane=()=>panes[kind()==='closet'?0:1];
   const tabs=[
     ['size','المقاسات','Size'],['layout','التقسيم','Layout'],
-    ['paint','الخامات','Finish'],['tune','التجهيزات','Fittings'],['sheet','المشروع','Project']
+    ['space','الغرفة','Room'],['paint','الخامات','Finish'],['tune','التجهيزات','Fittings'],['sheet','المشروع','Project']
   ];
   const selected=new Map();
   const active=()=>selected.get(kind())||'size';
   const isDoor=()=>kind().endsWith('door');
+  const feature=()=>({closet:window.Closet18,kitchen:window.Kitchen18}[kind()]||window.Doors18);
+  const spaceLabel=()=>kind()==='closet'?['السعة','Capacity']:isDoor()?['الفتح','Swing']:['الغرفة','Room'];
+  // Native forms are rebuilt after structural edits, so the host is replaced with them.
+  function mountFeature(fields) {
+    let host=fields.querySelector(':scope > .tool18');
+    const key=kind()+document.documentElement.lang;
+    if(host?.dataset.key===key){feature().sync();return}
+    if(!host)host=node('section',fields,'tool18');
+    host.dataset.key=key;host.replaceChildren();
+    feature().mount(host);feature().sync();
+  }
   function applyTab(id,activate=true) {
     const {side,tabs,fields}=pane();
     if(activate && !valid()) {
@@ -96,6 +107,11 @@
     side.dataset.tab=id;
     for(const b of tabs.children) {
       b.hidden=b.dataset.id==='layout' && isDoor();
+      if(b.dataset.id==='space') {
+        [b.dataset.ar,b.dataset.en]=spaceLabel();
+        b.querySelector('span').textContent=t(...spaceLabel());
+        b.title=t(...spaceLabel());b.setAttribute('aria-label',b.title);
+      }
       press(b,id===b.dataset.id);
     }
     fields.scrollTop=0;
@@ -142,14 +158,11 @@
   const trigger=node('summary',dropdown);trigger.append(icon('more'));
   const menu=node('div',dropdown);
   const layout=button(toolbar,'template','قوالب','Templates',click('#orbitBar button:last-child'));
-  const compare=button(toolbar,'compare','مقارنة','Compare',()=>q('#compare14').click());
   const focus=button(toolbar,'focus','إخفاء الأدوات','Focus mode',()=>toggleFocus(),true);
   toolbar.append(dropdown);
   function action(ar,en,fn) {
     return button(menu,null,ar,en,()=>{dropdown.open=false;fn()});
   }
-  const pin=action('ثبّت التصميم للمقارنة','Capture for comparison',click('#pin14'));
-  const compareMenu=action('مقارنة','Compare',click('#compare14'));
   action('لوحة العرض · PNG','Presentation · PNG',click('#show14'));
   action('حفظ الرسم · JPG','Save sketch · JPG',()=>q(kind()==='closet'?'#wardSave8':'#save7').click());
   action('مخطط يدوي مستقل','Separate manual plan',click('#manual15'));
@@ -201,8 +214,16 @@
     }
     trigger.title=t('المزيد','More tools');trigger.setAttribute('aria-label',trigger.title);
     for(const {tabs} of panes)tabs.setAttribute('aria-label',t('خصائص التصميم','Design properties'));
-    q('#brand14').textContent='STUDIO / 17';
+    q('#brand14').textContent='STUDIO / 18';
   }
+  const listeners=[];
+  window.Studio18={
+    t,kind,valid:()=>valid(),design:()=>model(),
+    views:()=>kind()==='closet'?window.closetViews17():window.otherViews17(),
+    button:(key,ar,en,fn)=>{const b=button(toolbar,key,ar,en,fn);toolbar.insertBefore(b,focus);labels();return b},
+    icon:(key,path)=>{icons[key]=path},
+    onSync:fn=>{listeners.push(fn);fn()}
+  };
   function updateView() {
     const orbit=stage.classList.contains('orbitOn'), room=q('#room11').getAttribute('aria-pressed')==='true';
     viewBtns.forEach((b,i)=>press(b,i===(room?2:orbit?1:0)));
@@ -225,7 +246,7 @@
   function sync() {
     const k=kind(),d=model(),closet=k==='closet',kitchen=k==='kitchen';
     if(!k)return;
-    const {side,fields,cost,calc,sheets}=pane();
+    const {side,fields,notice,calc,sheets}=pane();
     const marker=isDoor()?fields.elements.w:fields.firstElementChild;
     if(side.dataset.kind!==k || marker!==side.firstField) {
       side.dataset.kind=k;
@@ -240,6 +261,7 @@
       }
       applyTab(active(),false);
     }
+    if(d)mountFeature(fields);
     if(kitchen) {
       const native=Array.from(q('#tabs9').children).findIndex(el=>el.getAttribute('aria-pressed')==='true');
       if(['size','layout','paint'].includes(active()) && native!==({size:0,layout:2,paint:3})[active()] && !(active()==='size'&&native===1)) {
@@ -256,14 +278,12 @@
     reset.hidden=!closet;
     layout.hidden=preset.hidden=isDoor();
     const disabled=!valid();
-    calc.disabled=sheets.disabled=pin.disabled=disabled;
-    compareMenu.disabled=disabled||!!q('#compare14')?.disabled;
-    compare.hidden=compareMenu.disabled;
-    const price=q('#spec15 p b')?.textContent||'';
-    const msg=disabled?(closet?q('#warning').textContent:q('#detail4').textContent):price;
-    cost.hidden=!msg;
-    if(cost.textContent!==msg)cost.textContent=msg;
+    calc.disabled=sheets.disabled=disabled;
+    const msg=disabled?(closet?q('#warning').textContent:q('#detail4').textContent):'';
+    notice.hidden=!msg;
+    if(notice.textContent!==msg)notice.textContent=msg;
     updateView();
+    listeners.forEach(fn=>fn());
   }
   function productIcons(){
     [...products.children].forEach((b,i)=>{

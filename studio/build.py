@@ -1,14 +1,31 @@
-"""Build the public Studio 16 assets from a flat, unmodified hosting export.
+"""Build the public studio assets from a flat, unmodified hosting export.
 
-Usage: python3 studio/build.py path/to/export path/to/output
+Usage: python3 studio/build.py path/to/export path/to/assets [path/to/private]
+The optional third folder receives the admin PHP tree, relative to the web root.
 The existing host is the source of the legacy scripts and bundled Three.js.
 Fail closed on missing integration points. Never copy PHP or private settings.
 """
+from importlib import util
 from pathlib import Path
+import re
 import sys
 
+sys.dont_write_bytecode = True
+
 here = Path(__file__).parent
-source, out = map(Path, sys.argv[1:])
+
+
+def feature(name):
+    spec = util.spec_from_file_location(name, here / f"{name}.py")
+    module = util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+kitchen18, closet18, doors18 = map(feature, ['kitchen18', 'closet18', 'doors18'])
+FEATURES = ['kitchen18', 'closet18', 'doors18']
+source, out = map(Path, sys.argv[1:3])
+private = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if source.resolve() == out.resolve():
     raise ValueError("Keep the original export separate")
 
@@ -70,12 +87,13 @@ const lengths=()=>""")
     s = replace(s, "finish:tones[model.tone][2],mode", "finish:c,mode,arm,bay")
     # Reuse the quote's view generator, including its restoration of the active bay.
     s = replace(s, "field('price').onclick=()=>{", "window.closetViews17=()=>{")
-    return replace(s, " window.ksQuote('closet',", """ return views;
+    s = replace(s, " window.ksQuote('closet',", """ return views;
 };
 field('price').onclick=()=>{
  const views=window.closetViews17();
  if(!views)return;
  window.ksQuote('closet',""")
+    return closet18.patch(s, replace, section)
 
 
 def suite(s):
@@ -125,10 +143,12 @@ def suite(s):
     s = replace(s,"Object.assign(d,{shape:1","Object.assign(d,{custom16:{light:1},shape:1")
     s = replace(s, "window.ksOther={...d,kind,lengths,leaves}", "window.ksOther={...d,kind,lengths,leaves,plan}")
     s = replace(s, "form.onsubmit=e=>{e.preventDefault();const views=", "window.otherViews17=()=>{const views=")
-    return replace(s, " ksQuote(kind,{summary,", """ return views;
+    s = replace(s, " ksQuote(kind,{summary,", """ return views;
  };
  form.onsubmit=e=>{e.preventDefault();const views=window.otherViews17();
  ksQuote(kind,{summary,""")
+    s = kitchen18.patch(s, replace, section)
+    return doors18.patch(s, replace, section)
 
 
 def orbit(s):
@@ -147,12 +167,19 @@ def orbit(s):
  if(options16.splash)w(0,91,0,ct,options16.splash===1?10:57,1.5,v);
  if(options16.wall)w(0,0,-1,ct,Q,1,window.StudioFinish?.paint(options16.wall,"#e3dbcc")||"#e3dbcc");''')
     s = replace(s,'g?"#809ca6":z,!g),g&&Tt', 'options16.mirror===2&&$===Math.floor((k-1)/2)?"#c7dee4":g?"#809ca6":z,!g),g&&Tt')
+    for module in [kitchen18, closet18, doors18]:
+        if hasattr(module, 'orbit'):
+            s = module.orbit(s, replace, section)
     return s
 
 
 def controls(s):
     catalog = s[s.index('const catalogs = ')+len('const catalogs = '):s.index(';\n\n  const panel')]
-    return '\n'.join((here / name).read_text() for name in ['finishes.js','wardrobe.js','controls.js']) + f"""
+    finishes = (here / 'finishes.js').read_text()
+    if hasattr(doors18, 'finishes'):
+        finishes = doors18.finishes(finishes, replace, section)
+    parts = [(here / name).read_text() for name in ['wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'parts18.js']]
+    return '\n'.join([finishes, *parts]) + f"""
 installStudio({catalog});
 """ + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js'])
 
@@ -163,17 +190,65 @@ def sheet(s):
     s = replace(s, '    d.units.forEach(', '    d.units.slice(0,d.shape+1).forEach(')
     s = replace(s, '  function openSheet() {', '''  function openSheet() {
     if (window.openSheets17) return window.openSheets17();''')
+    # Customers never receive rates or an estimate in the studio.
+    s = section(s, '  const stoneMap = [', '  function renderSpec()', '')
+    s = replace(s, "    const price = estimate(d);\n", '')
+    s = section(s, "      + (price ?", "      + (kind() === 'kitchen'", '')
+    s = section(s, "      + '<p>' + t('التقدير", "    const btn =", "      + '<p>' + t('الرسم للتوضيح، والتأكيد النهائي بعد المعاينة.', 'The drawing is for review. Final confirmation follows the site visit.') + '</p>';\n")
+    s = replace(s, '  loadPrices();\n', '')
     return replace(s, "q('#detail4')?.textContent", "q(kind()==='closet'?'#printspec':'#detail4')?.textContent")
+
+
+def handoff(s):
+    # The calculator shows a total only once the customer reaches its result step.
+    s = section(s, '  function showEstimate(box)', "  window.addEventListener('DOMContentLoaded'", '')
+    s = replace(s, '      setTimeout(() => showEstimate(box), 50);\n', '')
+    s = replace(s, 'Dimensions and finishes were applied, and the estimate uses those values.', 'Dimensions and finishes were applied. Review them, then complete the steps to request your quote.')
+    return replace(s, 'نُقلت المقاسات والخامات، وحُسب التقدير من هذه القيم.', 'نُقلت المقاسات والخامات. راجعها ثم أكمل الخطوات لطلب عرض السعر.')
+
+
+def presentation(s):
+    # Side-by-side comparison lives in the admin include, not in public assets.
+    s = replace(s, 'const saved=new Map()\n', '')
+    s = section(s, " button(actions,saved.has(kind())", " button(actions,t('↗ لوحة العرض'", '')
+    s = replace(s, '()=>show(false)', 'show')
+    s = replace(s, 'function show(pair){', 'function show(){')
+    s = replace(s, 'const list=pair?[saved.get(kind()),now]:[now]', 'const list=[now]')
+    s = replace(s, "(pair?(j?t('بعد','After'):t('قبل','Before')):t('الرسم الحالي','Current drawing'))", "t('الرسم الحالي','Current drawing')")
+    return replace(s, "if(q('#rates10'))q('#rates10').open=false\n", '')
 
 
 assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
-    'pro15.js': sheet, 'pro16.js': controls,
+    'pro14.js': presentation, 'pro15.js': sheet, 'pro16.js': controls,
+    'design/transfer.js': handoff,
     'pro16.css': lambda s: s[:s.index('@media(min-width:930px)')] + '\n' + '\n'.join(
-        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css']),
+        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES)]),
 }
 results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
+# Public files must not carry rates, an estimate or the comparison tool.
+PRIVATE = re.compile(r'studio_prices|studio_estimate|priceBook|price_all|base_price|\bOMR\b|ر\.ع|تقدير السعر|Estimate from|compare14|pin14|مقارن|\bcompar(?:e|ison)\b', re.I)
+for path, result in results.items():
+    if path != 'model15.js' and (leak := PRIVATE.search(result)):
+        raise ValueError(f'Private feature in {path}: {leak[0]}')
 for path, result in results.items():
     target = out / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(result)
+
+if private:
+    script = '\n'.join((here / name).read_text() for name in ['workshop18.js', 'admin18.js'])
+    style = (here / 'admin18.css').read_text()
+    if '<?' in script + style or '</script' in script or '</style' in style:
+        raise ValueError('Admin assets cannot be embedded safely')
+    guard = "<?php if (!defined('SINDIAN_STUDIO_ADMIN') || SINDIAN_STUDIO_ADMIN !== true) { http_response_code(403); exit; } ?>"
+    files = {
+        'acounting/woodwork/includes/studio_admin18.php': f'{guard}<style>{style}</style><script>{script}</script>',
+        'acounting/woodwork/includes/studio_estimate18.php': (here / 'server/estimate18.php').read_text(),
+        'acounting/woodwork/studio.php': (here / 'server/studio.php').read_text(),
+        'acounting/woodwork/studio_estimate.php': (here / 'server/studio_estimate.php').read_text(),
+        'woodwork/handlers/studio_prices.php': (here / 'server/studio_prices.php').read_text(),
+    }
+    for path, result in files.items():
+        (private / path).parent.mkdir(parents=True, exist_ok=True)
+        (private / path).write_text(result)

@@ -1,10 +1,10 @@
-// Use version-entry.py to generate studio17.html from the local studio.html fixture.
+// Use version-entry.py to generate studio18.html from the local studio.html fixture.
 // Run against this locally served fixture with playwright-core
 // installed. Never visit the host, fetch prices or send a real quotation.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const origin = 'http://127.0.0.1:8777';
-const entry = `${origin}/woodwork/studio17.html`;
+const entry = `${origin}/woodwork/studio18.html`;
 
 async function interactionChecks(context) {
   const page=await context.newPage();
@@ -15,7 +15,7 @@ async function interactionChecks(context) {
   for(const width of [390,768,1024,1366]){
     await page.setViewportSize({width,height:844});
     assert.ok(await page.isVisible('#brand14'),`Missing version at ${width}`);
-    assert.match(await page.textContent('#brand14'),/17/);
+    assert.match(await page.textContent('#brand14'),/18/);
   }
   const inspector=page.locator('.ks-work:visible .inspector17');
   const go=async tab=>inspector.locator(`[data-id=${tab}]`).click();
@@ -76,8 +76,8 @@ async function check(context, product, expected, viewport, lang) {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(viewport);
   await page.goto(`${entry}?product=${product}`);
-  assert.equal(await page.locator('script[src*="?v=17-"],link[href*="?v=17-"]').count(),5);
-  assert.match(await page.title(),/17/);
+  assert.equal(await page.locator('script[src*="?v=18-"],link[href*="?v=18-"]').count(),6);
+  assert.match(await page.title(),/18/);
   const inspector = page.locator('.ks-work:visible .inspector17');
   const tab = async name => {
     await inspector.locator(`[data-id="${name}"]`).click();
@@ -117,7 +117,16 @@ async function check(context, product, expected, viewport, lang) {
   assert.notEqual(before,'0 0 640 434');
   await inspector.locator('.bottom17 button').first().click();
   await page.waitForSelector('#sheet15[open]');
-  assert.equal(await page.locator('#sheet15 .paper17').count(),expected+1);
+  const schedules=await page.locator('#sheet15 .table18').count();
+  assert.ok(schedules>=1);
+  const total=expected+schedules+1;
+  assert.equal(await page.locator('#sheet15 .paper17').count(),total);
+  const missing=await page.evaluate(()=>{
+    const drawn=new Set([...document.querySelectorAll('#sheet15 .balloons18 text')].map(el=>el.textContent));
+    const listed=[...document.querySelectorAll('#sheet15 .table18 td:first-child')].map(el=>el.textContent);
+    return {drawn:[...drawn].filter(code=>!listed.includes(code)),listed:listed.filter(code=>!drawn.has(code)&&!code.startsWith('T'))};
+  });
+  assert.deepEqual(missing,{drawn:[],listed:[]},`Unlinked part codes: ${product}`);
   assert.equal(await page.locator('#sheet15 h2').first().textContent(),title);
   const fitsViewBox=await page.locator('#sheet15 .paper17>svg').evaluateAll(svgs=>svgs.every(svg=>{
     const v=svg.viewBox.baseVal,b=svg.getBBox();
@@ -127,7 +136,7 @@ async function check(context, product, expected, viewport, lang) {
   assert.equal(await page.locator('#sheet15 [data-unit], #sheet15 [data-bay]').count(),0);
   const pdf = await page.pdf({preferCSSPageSize:true,printBackground:true});
   const pages = pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
-  assert.equal(pages,expected+1,`PDF length for ${product}`);
+  assert.equal(pages,total,`PDF length for ${product}`);
   await page.locator('#sheet15 .actions17 button').last().click();
   assert.equal(await canvas.getAttribute('viewBox'),before);
   await inspector.locator('.primary17').click();
@@ -139,6 +148,9 @@ async function check(context, product, expected, viewport, lang) {
   assert.equal(data.views.length,expected);
   assert.ok(data.views.every(([label,image])=>label && image.startsWith('/9j/') && image.length>5000));
   assert.ok(Buffer.byteLength(data.summary)<=5900);
+  const stored=await page.evaluate(()=>[localStorage,sessionStorage].flatMap(store=>Object.values(store)));
+  // Skip image data, where any short word can occur by chance.
+  for(const text of stored)assert.doesNotMatch(text.replace(/"[A-Za-z0-9+/=]{200,}"/g,'""'),/\bOMR\b|ر\.ع|price|estimate|"total/i);
   assert.deepEqual(errors,[]);
   console.log(`${product}, ${lang}, ${viewport.width}px: ${pages} print pages and ${data.views.length} calculator views`);
   await page.close();
@@ -152,7 +164,7 @@ async function check(context, product, expected, viewport, lang) {
       const url = new URL(route.request().url());
       if(url.origin!==origin)return route.abort();
       if(url.pathname.includes('/calculators/'))return route.fulfill({contentType:'text/html',body:'local calculator stub'});
-      if(url.pathname.endsWith('studio_prices.php'))return route.fulfill({json:{success:false}});
+      if(/price|estimate/.test(url.pathname))throw new Error('Customer page requested a price: '+url.pathname);
       return route.continue();
     });
     await interactionChecks(context);

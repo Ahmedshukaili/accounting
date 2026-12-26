@@ -2,6 +2,8 @@
   const q=s=>document.querySelector(s);
   const t=(ar,en)=>document.documentElement.lang==='en'?en:ar;
   const dialog=q('#sheet15');
+  // One A4 page holds this many two-line rows with its heading and footer.
+  const ROWS=22;
   const n=(tag,parent,cls,text)=>{
     const el=document.createElement(tag);
     if(cls)el.className=cls;
@@ -11,11 +13,13 @@
   };
   // The SVGs in a set start with identical gradient and texture IDs. Namespace
   // each sheet so it renders independently of the canvas zoom and other pages.
-  function prepare(svg,index) {
+  function prepare(svg,index,design) {
     svg.removeAttribute('id');
     svg.removeAttribute('class');
     svg.setAttribute('viewBox','0 0 640 434');
     svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+    svg.querySelectorAll('[data-handle]').forEach(el=>el.remove());
+    Parts18.measured(svg,el=>Parts18.annotate(el,design));
     svg.querySelectorAll('[data-unit],[data-bay],[data-zone][fill="transparent"]').forEach(el=>el.remove());
     const ids=new Map();
     for(const el of svg.querySelectorAll('[id]')) {
@@ -39,25 +43,28 @@
     }
     return svg;
   }
-  function build() {
+  function context() {
     const closet=q('#custom4').hidden;
     const design=closet?window.ksCloset:window.ksOther;
     if(!design||q(closet?'#price':'#studioQuote').disabled)return;
     const views=closet?window.closetViews17():window.otherViews17();
     if(!views?.length)return;
+    if(closet)for(const [i,[,svg]] of views.entries())svg.dataset.run=Math.floor(i/2);
     const k=design.kind||'closet', settings=design.custom16||{};
     const product=q('#products [aria-pressed=true]').textContent;
-    const title=settings.project||product;
+    return {closet,design,views,k,settings,product,title:settings.project||product,
+      size:[design.w,design.h,...(k.endsWith('door')?[]:[design.depth])].join(' × ')+' cm'};
+  }
+  function newBook({title,product,settings,size},total,name) {
     const date=new Date().toLocaleDateString(t('ar-OM','en-GB'),{timeZone:'Asia/Muscat'});
-    const details=q(closet?'#printspec':'#detail4').textContent;
-    const size=[design.w,design.h,...(k.endsWith('door')?[]:[design.depth])].join(' × ')+' cm';
     const book=document.createElement('div');
     book.className='book17';
-    function page(label,i) {
+    let number=0;
+    function page(label) {
       const paper=n('article',book,'paper17');
       const heading=n('header',paper);
-      n('b',heading,null,t('خشب سنديان','Khashab Sindian'));
-      n('bdi',heading,null,`STUDIO     /     ${String(i+1).padStart(2,'0')}   ·   ${String(views.length+1).padStart(2,'0')}`).dir='ltr';
+      n('b',heading,null,t('خشب سنديان','Khashab Sindian')+(name?'  ·  '+name:''));
+      n('bdi',heading,null,`STUDIO     /     ${String(++number).padStart(2,'0')}   ·   ${String(total).padStart(2,'0')}`).dir='ltr';
       const info=n('div',paper,'heading17');
       n('h2',info,null,title);
       n('b',info,null,label);
@@ -67,6 +74,30 @@
       n('span',meta,null,date);
       return paper;
     }
+    return {book,page};
+  }
+  function table(parent,head,rows,cls='') {
+    const el=n('table',parent,'table18 '+cls);
+    const top=n('tr',n('thead',el));
+    head.forEach(text=>n('th',top,null,text));
+    const body=n('tbody',el);
+    for(const row of rows) {
+      const line=n('tr',body);
+      row.forEach(value=>{
+        const cell=n('td',line,null,value??'—');
+        if(/^[A-Z0-9 ×.+\-/]+(cm|mm)?$/.test(String(value)))cell.dir='ltr';
+      });
+    }
+    return el;
+  }
+  const chunks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
+  function build() {
+    const data=context();
+    if(!data)return;
+    const {closet,design,views,k,settings,product}=data;
+    const details=q(closet?'#printspec':'#detail4').textContent;
+    const parts=chunks(Parts18.list(design),ROWS);
+    const {book,page}=newBook(data,views.length+parts.length+1);
     function footer(paper) {
       n('footer',paper,null,t('الأبعاد بالسنتيمتر · رسم توضيحي غير مقياسي. تُراجع المقاسات وعيّنات التشطيب قبل التنفيذ.',
         'Dimensions in cm · Not to scale. Verify site dimensions and finish samples before production.'));
@@ -77,9 +108,9 @@
     const tones=k.endsWith('door')?Doors.woods:Mat6.woods;
     const wood=closet?tones.find(row=>row[2]===design.finish):tones[design.tone];
     for(const [i,[label,svg]] of views.entries()) {
-      const paper=page(label,i);
+      const paper=page(label);
       svg.setAttribute('aria-label',`${product} · ${label}`);
-      paper.append(prepare(svg,i));
+      paper.append(prepare(svg,i,design));
       const chips=n('div',paper,'chips17');
       const chip=(label,color,value)=>{
         const item=n('div',chips);
@@ -103,7 +134,7 @@
           const units=n('div',paper,'unitStrip17');
           for(const [j,unit] of design.units[i].entries()) {
             const item=n('div',units);
-            n('bdi',item,null,`${j+1}`).dir='ltr';
+            n('bdi',item,null,Parts18.run(i)+(j+1)).dir='ltr';
             n('span',item,null,t(['أدراج','ضلفة','حوض','موقد','غسالة','رفوف'],
               ['Drawers','Cabinet','Sink','Hob','Dishwasher','Shelves'])[unit.b]);
             n('bdi',item,null,`${unit.w} cm`).dir='ltr';
@@ -112,7 +143,14 @@
       }
       footer(paper);
     }
-    const spec=page(t('جدول المواصفات','Specification schedule'),views.length);
+    for(const rows of parts) {
+      const paper=page(t('جدول القطع','Parts schedule'));
+      table(paper,[t('الرمز','Code'),t('القطعة','Part'),t('المقاس · سم','Size · cm'),t('التشطيب','Finish'),t('التجهيز','Fittings')],
+        rows.map(p=>[p.code,p.name,Parts18.size(p),p.finish,p.detail||'—']));
+      n('p',paper,'note18',[Parts18.legend(design),t('المقاس: العرض × الارتفاع × العمق. الأرقام مطابقة للرموز على الرسومات.','Size: width × height × depth. Codes match the drawings.')].filter(Boolean).join(' — '));
+      footer(paper);
+    }
+    const spec=page(t('جدول المواصفات','Specification schedule'));
     const list=n('dl',spec,'schedule17');
     for(const line of window.studio16Summary().split('\n').slice(1)) {
       const pos=line.indexOf(': ');
@@ -137,18 +175,23 @@
     const b=n('button',parent,null,label);
     b.type='button';b.onclick=fn;
   }
-  window.openSheets17=()=>{
-    const book=build();
-    if(!book)return;
+  function show(book,label,actionsList=[]) {
     dialog.replaceChildren();
     dialog.classList.add('sheets17');
     const actions=n('div',dialog,'actions17');
-    n('strong',actions,null,t('لوحات التصميم','Drawing set'));
+    n('strong',actions,null,label);
     action(actions,t('طباعة / PDF','Print / PDF'),()=>window.print());
+    for(const [text,fn] of actionsList)action(actions,text,fn);
     action(actions,t('إغلاق','Close'),()=>dialog.close());
     dialog.append(book);
-    dialog.showModal();dialog.scrollTop=0;
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  window.openSheets17=()=>{
+    const book=build();
+    if(book)show(book,t('لوحات التصميم','Drawing set'));
   };
+  window.Sheets18={context,newBook,prepare,table,show,chunks,node:n};
   // Native printing of a modal may clip to the first viewport. For the print
   // lifecycle only, put the same pages in normal flow, then restore the dialog.
   let printed,fromDialog;

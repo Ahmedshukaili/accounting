@@ -39,7 +39,17 @@
 .book17 .unitStrip17 {display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));direction:ltr;gap:4px;margin:0 0 14px}
 .book17 .unitStrip17 div {text-align:center;background:#eff3f1;padding:4px 2px;font-size:12px}
 .book17 .unitStrip17 bdi {display:block;font:600 12px/1.6 Outfit,Arial,sans-serif}
+.book17 .table18 {width:100%;border-collapse:collapse;margin-block:12px;font-size:13px;line-height:1.4}
+.book17 .table18 th {text-align:start;background:#173e37;color:white;font-weight:600;padding:6px 8px}
+.book17 .table18 td {text-align:start;padding:5px 8px;border-bottom:1px solid #d4ddd9;vertical-align:top}
+.book17 .table18 td[dir=ltr] {font-family:Outfit,Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.book17 [dir=rtl] .table18 td[dir=ltr],[dir=rtl] .book17 .table18 td[dir=ltr] {text-align:right}
+.book17 .table18 td:first-child {font-weight:700}
+.book17 .table18 tr {break-inside:avoid}
+.book17 .note18 {font-size:13px;color:#425951;margin:0 0 12px}
 @media screen and (max-width:620px) {
+  .book17 .table18 {font-size:12px;display:block;overflow-x:auto}
+  .book17 .table18 :is(th,td) {padding:5px}
   .book17 {padding:6px;font-size:14px}
   .book17 .paper17 {padding:12px}
   .book17 .schedule17 {grid-template-columns:1fr}
@@ -62,4 +72,7 @@
   #print17 .configuration17 {font-size:9pt;line-height:1.4}
   #print17 .schedule17 div {padding-block:4px}
   #print17 .paper17 footer {break-inside:avoid}
+  #print17 .table18 {font-size:9pt;display:table}
+  #print17 .table18 :is(th,td) {padding:3px 6px}
+  #print17 .note18 {font-size:9pt}
 }

@@ -1,0 +1,39 @@
+#atelier.studio17 .bottom17 .admin18 {grid-column:1/-1;border:1px dashed #edcc9880;border-radius:8px;padding:7px 10px;color:#edcc98;font-size:14px}
+#atelier.studio17 .bottom17 .admin18[hidden] {display:none}
+#atelier.studio17 .bottom17 .admin18 summary {display:flex;gap:10px;justify-content:space-between;cursor:pointer;padding:0;font-size:14px;color:#edcc98;min-height:24px;align-items:center}
+#atelier.studio17 .bottom17 .admin18 dl {margin:8px 0 0;color:#d7e5e0;max-height:22dvh;overflow:auto}
+#atelier.studio17 .bottom17 .admin18 dl div {display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+#atelier.studio17 .bottom17 .admin18 dd {margin:0}
+#atelier.studio17 .bar17 button.admin18 {border:1px dashed #edcc9880;color:#edcc98}
+#compare18 {width:min(1180px,96vw);max-height:94dvh;margin:auto;padding:0;border:0;border-radius:12px;background:#f7f5ef;color:#173e37;font:400 15px/1.5 Tajawal,Arial,sans-serif}
+#compare18::backdrop {background:#061e1ed9}
+#compare18 .actions17 {position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#123832;color:#fff;padding:10px 16px}
+#compare18 .actions17 strong {margin-inline-end:auto}
+#compare18 .actions17 button {background:none;color:#fff;border:1px solid #ffffff66;border-radius:6px;font:600 14px Tajawal,Arial,sans-serif;padding:8px 14px;cursor:pointer;min-height:36px}
+#compare18 .actions17 button:first-of-type {background:#edcc98;color:#123832}
+#compare18 .pair18 {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 16px 4px}
+#compare18 section {background:#fff;border:1px solid #d4ddd9;border-radius:10px;padding:12px;min-width:0}
+#compare18 h2 {font-size:17px;margin:0;color:#173e37}
+#compare18 output {display:block;font-weight:700;color:#865c28;font-size:17px}
+#compare18 .figure18 svg {width:100%;height:auto;max-height:46dvh;display:block}
+#compare18 select {width:100%;min-height:38px;font:500 14px Tajawal,Arial,sans-serif;border:1px solid #b7c6c1;border-radius:6px;background:#fff;color:#173e37;padding:4px 8px}
+#compare18 .gap18 {text-align:center;font-weight:700;margin:10px 16px}
+#compare18 .hint18 {margin:12px 16px;color:#52665f}
+#compare18 .table18 {width:calc(100% - 32px);margin:8px 16px;border-collapse:collapse;font-size:14px;table-layout:fixed}
+#compare18 .table18 :is(th,td) {text-align:start;padding:6px 8px;border-bottom:1px solid #d4ddd9;overflow-wrap:anywhere;vertical-align:top}
+#compare18 .table18 th {background:#173e37;color:#fff}
+#compare18 .changed18 {background:#f8e8cb}
+@media(max-width:620px) {
+  #compare18 .pair18 {gap:6px;padding:8px}
+  #compare18 section {padding:6px}
+  #compare18 output {font-size:14px}
+  #compare18 .table18 {width:calc(100% - 16px);margin:8px;font-size:12px}
+  #atelier.studio17 .bar17 button.admin18:has(.icon17+span) {display:inline-flex}
+  #atelier.studio17 .bar17 button.admin18 span {display:none}
+  #atelier.studio17 .bar17 button.admin18 svg {display:block}
+}
+@media print {#compare18,.admin18 {display:none!important}}
+.workshop18 fieldset {border:1px solid #b7c6c1;border-radius:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 16px 0;padding:10px 12px;background:#fff;color:#173e37}
+.workshop18 fieldset label {font-size:13px}
+.workshop18 fieldset input {display:block;width:100%;box-sizing:border-box;min-height:36px;border:1px solid #b7c6c1;border-radius:6px;padding:4px 8px;font:500 15px Outfit,Arial,sans-serif}
+.book17 .checks18 {margin:8px 0 12px;padding-inline-start:20px;font-size:13.5px;line-height:1.65}
