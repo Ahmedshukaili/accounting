@@ -5,6 +5,7 @@ The optional third folder receives the admin PHP tree, relative to the web root.
 The existing host is the source of the legacy scripts and bundled Three.js.
 Fail closed on missing integration points. Never copy PHP or private settings.
 """
+from hashlib import sha256
 from importlib import util
 from pathlib import Path
 import re
@@ -220,6 +221,13 @@ def presentation(s):
     return replace(s, "if(q('#rates10'))q('#rates10').open=false\n", '')
 
 
+def viewer(s, model):
+    # The loader fetches the model by a fixed name, so pin it to the build it was released with.
+    s = replace(s, "import('./model15.js')", f"import('./model15.js?v=18-{sha256(model.encode()).hexdigest()[:12]}')")
+    return replace(s, "tr(' سم　|　غرفة تقديرية ',' cm　|　Illustrative room ')",
+                   "(design.room18?.on&&window.Kitchen18?tr(' سم　|　غرفتك ',' cm　|　Your room '):tr(' سم　|　غرفة تقديرية ',' cm　|　Illustrative room '))")
+
+
 assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
     'pro14.js': presentation, 'pro15.js': sheet, 'pro16.js': controls,
@@ -228,6 +236,7 @@ assets = {
         (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES)]),
 }
 results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
+results['view15.js'] = viewer((source / 'view15.js').read_text(), results['model15.js'])
 # Public files must not carry rates, an estimate or the comparison tool.
 PRIVATE = re.compile(r'studio_prices|studio_estimate|priceBook|price_all|base_price|\bOMR\b|ر\.ع|تقدير السعر|Estimate from|compare14|pin14|مقارن|\bcompar(?:e|ison)\b', re.I)
 for path, result in results.items():

@@ -60,6 +60,8 @@
       cut(code,back,1,h,w,o.back,back);
       return {inner,inside};
     }
+    // Heights are from the floor, as in the editor.
+    const above=list=>list.length?` · ${t('الارتفاع من الأرض','Height from floor')} ${list.map(mm).join(' / ')} mm`:'';
     if(k==='closet') {
       const toe=mm(Parts18.toe(d)),h=mm(d.h)-toe,depth=mm(d.depth)-o.front,lengths=Parts18.net(d);
       for(const i of d.lengths.keys()) {
@@ -70,12 +72,13 @@
           const {inner,inside}=carcass(code,w,h,depth);
           if(bay.layout===1)cut(code,shelf,bay.shelves,inner-2,inside-20,o.board,board,one);
           else {
-            const rails=bay.layout===2?2:1;
-            cut(code,fixed,rails,inner,inside-20,o.board,board,one);
-            fit(code,t('علّاقة ملابس','Hanging rail'),rails,`${inner-4} mm`);
+            const rails=bay.layout===2?2:1,heights=window.Closet18?.railHeights?.(d,i,j),placed=window.Closet18?.rails?.(d,i,j);
+            // Placed rails share one fixed shelf above the top rail, as drawn.
+            cut(code,fixed,placed?1:rails,inner,inside-20,o.board,board,one);
+            fit(code,t('علّاقة ملابس','Hanging rail'),rails,`${inner-4} mm${heights?.length?above(heights):''}`);
             fit(code,t('حامل علّاقة','Rail bracket'),rails*2);
           }
-          if(bay.layout===1)fit(code,t('مسند رف','Shelf pin'),bay.shelves*4);
+          if(bay.layout===1)fit(code,t('مسند رف','Shelf pin'),bay.shelves*4,above(window.Closet18?.shelfHeights?.(d,i,j)||[]).replace(' · ',''));
           if(bay.layout!==2&&bay.drawers)drawers(code,bay.drawers,w,150,inside,false);
           fit(code,t('قدم قابلة للضبط','Adjustable leg'),w>900?6:4,`${toe} mm`);
           if(d.led)fit(code,t('شريط إضاءة','LED strip'),1,`${c.strip?inner+2*(h-100):inner} mm`);
@@ -91,6 +94,8 @@
         }
         if(leaf>60)checks.push(`${run(i)}: ${t('عرض الضلفة أكبر من ٦٠ سم. راجع حمل المفصلات.','Door is wider than 60 cm. Check hinge load.')}`);
       }
+      const clashes=window.Closet18?.collisions?.(d)?.filter(x=>x.level!=='note').length;
+      if(clashes)checks.push(`${t('تعارضات فتح الضلف والأدراج','Door and drawer opening conflicts')}: ${clashes}. ${t('راجعها مرقّمة في المسقط.','See the numbered plan.')}`);
       if(c.mirror)checks.push(t('المرآة: خذ مقاسها من الضلفة بعد التجميع.','Mirror: take its size from the assembled door.'));
       if(c.shoes||c.trouser||c.accessory)checks.push(t('ملحقات الأحذية والبناطيل والإكسسوارات: القطع الجاهزة تُطلب حسب العرض الداخلي.','Shoe, trouser and accessory inserts: order to the inner width.'));
     } else if(k==='kitchen') {
@@ -143,6 +148,7 @@
         cut('C1',t('لوح إغلاق الركن','Corner filler'),2,h,mm(corner.gap),o.front,Parts18.finish(d),all);
         checks.push(`C1: ${corner.name} — ${t('تُرسم قطع الركن الداخلية بعد اعتماد نوع التجهيز.','Detail the internal corner parts after choosing its hardware.')}`);
       } else if(d.shape===2)checks.push(t('ركنا المطبخ: حدّد نوع التجهيز ولوحات الإغلاق قبل القص.','Kitchen corners: choose hardware and fillers before cutting.'));
+      if(d.room18?.on)for(const issue of window.Kitchen18?.conflicts?.(d)||[])checks.push(issue.text);
       if(d.island) {
         cut('TI',t('سطح الجزيرة','Island worktop'),1,mm(d.il),mm(d.iw),thick,stone,all);
         checks.push(t('TI: خزائن الجزيرة غير مقسمة في التصميم. أضف تقسيمها قبل القص.','TI: island cabinets are not divided in the design. Detail them before cutting.'));
@@ -181,8 +187,8 @@
   const cutHead=()=>[t('الرمز','Code'),t('القطعة','Part'),t('العدد','Qty'),t('الطول','Length'),t('العرض','Width'),t('السماكة','Thick'),t('الخامة','Material'),t('الشريط','Edging')];
   const fitHead=()=>[t('الرمز','Code'),t('الصنف','Item'),t('العدد','Qty'),t('المواصفة','Specification')];
   function build(data) {
-    const {design,views}=data,result=produce(design),parts=chunks(Parts18.list(design),22),cuts=chunks(result.cuts,26),fits=chunks(result.hardware,30);
-    const {book,page}=newBook(data,views.length+parts.length+cuts.length+fits.length+1,t('ملف التصنيع','Workshop file'));
+    const {design,views}=data,result=produce(design),spec=window.studio16Summary().split('\n').slice(1),parts=chunks(Parts18.list(design),22),cuts=chunks(result.cuts,26),fits=chunks(result.hardware,30);
+    const {book,page}=newBook(data,views.length+parts.length+cuts.length+fits.length+1+(spec.length?1:0),t('ملف التصنيع','Workshop file'));
     const footer=paper=>n('footer',paper,null,t('للاستخدام الداخلي. مقاسات القص بالمليمتر وتُراجع بعد الرفع من الموقع.','Internal use. Cutting sizes in mm. Recheck after the site survey.'));
     for(const [i,[label,svg]] of views.entries()) {
       const paper=page(label);paper.append(prepare(svg,'w'+i,design));
@@ -200,9 +206,12 @@
     const list=n('ul',paper,'checks18');
     for(const text of [...result.checks,t('راجع عدد المفصلات بحسب وزن الواجهة وكتيّب المورّد.','Confirm hinge count from the front weight and supplier guide.'),
       t('مقاسات القص لا تشمل سماكة شريط الحواف.','Cutting sizes exclude edging thickness.')])n('li',list,null,text);
-    const spec=window.studio16Summary().split('\n').slice(1);
-    if(spec.length){n('h3',paper,null,t('المواصفات المختارة','Selected specification'));n('p',paper,'note18',spec.join(' · '))}
     footer(paper);
+    if(spec.length) {
+      const sheet=page(t('المواصفات المختارة','Selected specification')),list=n('ul',sheet,'checks18');
+      for(const line of spec)n('li',list,null,line);
+      footer(sheet);
+    }
     return {book,result};
   }
   const used=d=>(d.kind||'').endsWith('door')?['leaf','wall','gap']:(d.kind==='kitchen')?['board','back','front','gap','wallDepth','overhang']:['board','back','front','gap'];

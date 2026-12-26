@@ -64,6 +64,7 @@ async function interactionChecks(context) {
   assert.ok(await page.locator('.carveCards').isVisible());
   await product(0);
   assert.equal(await page.inputValue('#w'),'320');
+  assert.ok(await page.locator('.rail17').isVisible(),'View controls lost after switching products');
   assert.deepEqual(errors,[]);
   console.log('Passed: native selection, size validation, undo/redo, saved design restore and product switching');
   await page.close();
@@ -76,7 +77,7 @@ async function check(context, product, expected, viewport, lang) {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(viewport);
   await page.goto(`${entry}?product=${product}`);
-  assert.equal(await page.locator('script[src*="?v=18-"],link[href*="?v=18-"]').count(),6);
+  assert.equal(await page.locator('script[src*="?v=18-"],link[href*="?v=18-"]').count(),7);
   assert.match(await page.title(),/18/);
   const inspector = page.locator('.ks-work:visible .inspector17');
   const tab = async name => {
@@ -123,7 +124,7 @@ async function check(context, product, expected, viewport, lang) {
   assert.equal(await page.locator('#sheet15 .paper17').count(),total);
   const missing=await page.evaluate(()=>{
     const drawn=new Set([...document.querySelectorAll('#sheet15 .balloons18 text')].map(el=>el.textContent));
-    const listed=[...document.querySelectorAll('#sheet15 .table18 td:first-child')].map(el=>el.textContent);
+    const listed=[...document.querySelectorAll('#sheet15 .table18:not(.plan18) td:first-child')].map(el=>el.textContent);
     return {drawn:[...drawn].filter(code=>!listed.includes(code)),listed:listed.filter(code=>!drawn.has(code)&&!code.startsWith('T'))};
   });
   assert.deepEqual(missing,{drawn:[],listed:[]},`Unlinked part codes: ${product}`);

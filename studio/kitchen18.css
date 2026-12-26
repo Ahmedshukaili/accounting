@@ -1,0 +1,73 @@
+#atelier.studio17 .kitchen18 {grid-column:1/-1;min-width:0;display:grid;gap:4px;color:#eef4f1;font:400 14px/1.5 var(--font);text-align:start}
+#atelier.studio17 .kitchen18 [hidden] {display:none!important}
+#atelier.studio17 .kitchen18 button {
+  margin:0;min-height:36px;min-width:36px;padding:5px 11px;border:1px solid #ffffff30;border-radius:7px;
+  background:#13332f;color:#fff;font:500 13px/1.35 var(--font);cursor:pointer;
+}
+#atelier.studio17 .kitchen18 button:hover:not(:disabled) {border-color:#edcc98}
+#atelier.studio17 .kitchen18 button[aria-pressed=true] {background:#edcc98;border-color:#edcc98;color:#102e2b}
+#atelier.studio17 .kitchen18 button.warn18 {border-color:#f39575;border-width:2px}
+#atelier.studio17 .kitchen18 button:disabled {opacity:.45;cursor:default}
+#atelier.studio17 .kitchen18 :is(button,input,select,summary):focus-visible {outline:2px solid #ffe3b4;outline-offset:2px}
+#atelier.studio17 .kitchen18 .checks18 {
+  background:#3a2620;border:1px solid #f3957580;border-radius:9px;padding:10px 12px;margin-bottom:6px;
+}
+#atelier.studio17 .kitchen18 .checks18 strong {color:#ffc6ae;font-size:14px}
+#atelier.studio17 .kitchen18 .checks18 ul {margin:4px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+#atelier.studio17 .kitchen18 .checks18 li {font-size:13px;line-height:1.5;padding-inline-start:10px;border-inline-start:2px solid #f39575}
+#atelier.studio17 .kitchen18 .checks18 button {display:block;margin-top:5px}
+#atelier.studio17 .kitchen18 .fold18 {border-top:1px solid #ffffff22}
+#atelier.studio17 .kitchen18 .fold18:first-of-type {border-top:0}
+#atelier.studio17 .kitchen18 summary {
+  display:flex;align-items:center;justify-content:space-between;min-height:40px;padding:4px 0;
+  color:#f6e2be;font:500 15px/1.4 var(--font);cursor:pointer;list-style:none;
+}
+#atelier.studio17 .kitchen18 summary::-webkit-details-marker {display:none}
+#atelier.studio17 .kitchen18 summary::after {
+  content:'';width:8px;height:8px;border:solid #bad0c9;border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline:8px;flex:none;
+}
+#atelier.studio17 .kitchen18 [open]>summary::after {transform:rotate(-135deg)}
+#atelier.studio17 .kitchen18 .body18 {display:grid;gap:10px;padding:2px 0 14px;min-width:0}
+#atelier.studio17 .kitchen18 .note18 {display:block;color:#bad0c9;font-size:13px;line-height:1.5;margin:0}
+#atelier.studio17 .kitchen18 .note18:empty {display:none}
+#atelier.studio17 .kitchen18 .note18.warn18 {color:#ffc6ae}
+#atelier.studio17 .kitchen18 .switch18 {display:flex;align-items:center;gap:10px;min-height:36px;margin:0;color:#fff;cursor:pointer}
+#atelier.studio17 .kitchen18 .switch18 input {
+  width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:#edcc98;cursor:pointer;
+}
+#atelier.studio17 .kitchen18 .row18 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+#atelier.studio17 .kitchen18 .num18 {display:grid;gap:4px;margin:0;min-width:0;font-size:13px;line-height:1.35;color:#c7ddd7}
+#atelier.studio17 .kitchen18 .wide18 {grid-column:1/-1}
+#atelier.studio17 .kitchen18 .num18 :is(input,select) {margin:0;min-width:0;padding:6px 8px;text-align:start}
+#atelier.studio17 .kitchen18 .num18 input {text-align:center}
+#atelier.studio17 .kitchen18 .num18 input:disabled {opacity:.6}
+#atelier.studio17 .kitchen18 :is(.add18,.chips18) {display:flex;flex-wrap:wrap;gap:6px}
+#atelier.studio17 .kitchen18 .add18 button {border-style:dashed;background:transparent}
+#atelier.studio17 .kitchen18 .chips18:empty {display:none}
+#atelier.studio17 .kitchen18 .editor18 {
+  background:#0d2926;border:1px solid #ffffff20;border-radius:9px;padding:10px;display:grid;gap:9px;
+}
+#atelier.studio17 .kitchen18 .head18 {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#atelier.studio17 .kitchen18 .editor18 .head18 {margin:0}
+#atelier.studio17 .kitchen18 .head18 strong {color:#f6e2be}
+#atelier.studio17 .kitchen18 .units18 {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+#atelier.studio17 .kitchen18 .units18 span {min-width:58px;color:#bad0c9;font-size:13px}
+#atelier.studio17 .kitchen18 .units18 button {padding:4px}
+#atelier.studio17 .kitchen18 .aisles18 {display:grid;margin-top:10px}
+#atelier.studio17 .kitchen18 .aisles18 div {
+  display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid #ffffff1c;font-size:14px;
+}
+#atelier.studio17 .kitchen18 .aisles18 .warn18 {color:#ffb497;font-weight:700}
+#atelier.studio17 .kitchen18 .aisles18+.note18 {margin-top:8px}
+#atelier.studio17 .kitchen18 .cards18 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#atelier.studio17 .kitchen18 .cards18>.note18 {grid-column:1/-1}
+#atelier.studio17 .kitchen18 .cards18 button {display:grid;align-content:start;gap:4px;padding:8px;text-align:start;overflow:hidden}
+#atelier.studio17 .kitchen18 .cards18 span {display:block;background:#fbf7ee;border-radius:5px;padding:3px}
+#atelier.studio17 .kitchen18 .cards18 svg {display:block;width:100%;height:104px}
+#atelier.studio17 .kitchen18 .cards18 b {font-weight:700;font-size:13px;color:#fff}
+#atelier.studio17 .kitchen18 .cards18 small {font-size:12px;line-height:1.45;color:#bad0c9}
+#atelier.studio17 #runs8 .open18 {flex:0 0 auto;border:1px solid #1d4a40;background:#fff;color:#1d4a40}
+#atelier.studio17 #runs8 .open18[aria-pressed=true] {background:#edcc98;border-color:#b98d4d;color:#102e2b}
+#atelier.studio17 #runs8 .open18:disabled {opacity:.45}
+#sk4 .grip18 {cursor:grab;touch-action:none}
+#sk4 .grip18:active {cursor:grabbing}

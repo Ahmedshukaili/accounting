@@ -91,13 +91,29 @@
     return el;
   }
   const chunks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
+  // A short list stays with the specification; a long one gets pages of its own.
+  function planningPages(design) {
+    const lines=window.studio18Planning(design);
+    if(lines.join('').length<220)return [];
+    const pages=[];let room=0;
+    for(const line of lines) {
+      const at=line.indexOf(': '),name=at<0?'':line.slice(0,at);
+      for(const [i,value] of line.slice(at<0?0:at+2).split(' | ').entries()) {
+        const height=Math.max(1,Math.ceil(value.length/75));
+        if(!pages.length||room<height){pages.push([]);room=28}
+        pages.at(-1).push([i?'':name,value]);room-=height;
+      }
+    }
+    return pages;
+  }
   function build() {
     const data=context();
     if(!data)return;
     const {closet,design,views,k,settings,product}=data;
     const details=q(closet?'#printspec':'#detail4').textContent;
     const parts=chunks(Parts18.list(design),ROWS);
-    const {book,page}=newBook(data,views.length+parts.length+1);
+    const planning=planningPages(design);
+    const {book,page}=newBook(data,views.length+parts.length+planning.length+1);
     function footer(paper) {
       n('footer',paper,null,t('الأبعاد بالسنتيمتر · رسم توضيحي غير مقياسي. تُراجع المقاسات وعيّنات التشطيب قبل التنفيذ.',
         'Dimensions in cm · Not to scale. Verify site dimensions and finish samples before production.'));
@@ -150,11 +166,17 @@
       n('p',paper,'note18',[Parts18.legend(design),t('المقاس: العرض × الارتفاع × العمق. الأرقام مطابقة للرموز على الرسومات.','Size: width × height × depth. Codes match the drawings.')].filter(Boolean).join(' — '));
       footer(paper);
     }
+    for(const rows of planning) {
+      const paper=page(k==='kitchen'?t('الغرفة والخدمات','Room and services'):k==='closet'?t('السعة والتوزيع','Capacity and layout'):t('الفتح والحركة','Swing and clearance'));
+      table(paper,[t('البند','Item'),t('التفصيل','Detail')],rows,'plan18');
+      footer(paper);
+    }
+    const inline=planning.length?window.studio18Planning(design):[];
     const spec=page(t('جدول المواصفات','Specification schedule'));
     const list=n('dl',spec,'schedule17');
     for(const line of window.studio16Summary().split('\n').slice(1)) {
       const pos=line.indexOf(': ');
-      if(pos<0)continue;
+      if(pos<0||inline.includes(line))continue;
       const pair=n('div',list);
       n('dt',pair,null,line.slice(0,pos));
       n('dd',pair,null,line.slice(pos+2));

@@ -247,13 +247,14 @@
     const k=kind(),d=model(),closet=k==='closet',kitchen=k==='kitchen';
     if(!k)return;
     const {side,fields,notice,calc,sheets}=pane();
+    // Native product switches can rebuild the board without changing the selected fields.
+    if(rail.parentElement!==board()) {
+      board().prepend(rail);board().append(foot);
+    }
     const marker=isDoor()?fields.elements.w:fields.firstElementChild;
     if(side.dataset.kind!==k || marker!==side.firstField) {
       side.dataset.kind=k;
       side.firstField=marker;
-      if(rail.parentElement!==board()) {
-        board().prepend(rail);board().append(foot);
-      }
       if(isDoor())for(const el of fields.children) {
         const name=el.querySelector(':scope > [name]')?.name;
         if(['w','h','side','type'].includes(name))el.dataset.group='size';

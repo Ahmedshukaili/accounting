@@ -98,9 +98,9 @@ function installStudio(catalogs) {
       list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
     }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
-    const feature={closet:window.Closet18,kitchen:window.Kitchen18}[k]||window.Doors18;
-    return list.concat(feature?.summary(current())||[]);
+    return list.concat(window.studio18Planning(current()));
   }
+  window.studio18Planning=d=>({closet:window.Closet18,kitchen:window.Kitchen18}[d?.kind||'closet']||window.Doors18)?.summary(d)||[];
   function summary() {
     const spec=q('#spec15');
     if(!spec) return;
@@ -225,7 +225,9 @@ function installStudio(catalogs) {
   const quote=window.ksQuote;
   window.ksQuote=(product,data,views)=>{
     const design=current();
-    const text=[...lines(),data.summary||'',Parts18.legend(design)].filter(Boolean).join('\n');
+    // The quote keeps a limited length, so optional planning details go last.
+    const planning=window.studio18Planning(design),options=lines().filter(line=>!planning.includes(line));
+    const text=[...options,data.summary||'',Parts18.legend(design),...planning].filter(Boolean).join('\n');
     for(const [i,[,svg]] of views.entries()) {
       if(product==='closet')svg.dataset.run=Math.floor(i/2);
       svg.querySelectorAll('[data-handle]').forEach(el=>el.remove());
