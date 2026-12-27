@@ -87,6 +87,7 @@ $issueText = [
     'messaging' => 'خدمة Messaging غير موجودة في حساب Twilio المحفوظ. تأكد أن الرمز من الحساب نفسه.',
     'sender' => 'لا يوجد رقم مرسل واتساب في خدمة Messaging. سجّل رقم الشركة في Twilio من WhatsApp senders، ثم أضفه إلى الخدمة من Sender Pool.',
     'sandbox' => 'رقم المرسل تجريبي (Sandbox)، ولا يصلح للعملاء. سجّل رقم الشركة في Twilio.',
+    'virtual' => 'في خدمة Messaging رقم من أرقام واتساب الافتراضية (يبدأ بـ 1555)، ولا يدعمه Twilio. سجّل رقمًا حقيقيًا للشركة، ثم احذف هذا الرقم من Sender Pool.',
     'link' => 'خدمة Verify غير مرتبطة بخدمة Messaging.',
     'length' => 'طول الرمز في خدمة Verify ليس 6 أرقام، والموقع يطلب 6.',
 ];

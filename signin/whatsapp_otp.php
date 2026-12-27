@@ -206,7 +206,7 @@ function whatsappOtpVerify(PDO $pdo, string $localPhone, array $stored, string $
 
 /**
  * Reads the two Twilio services without changing them.
- * @return string[] what still has to be fixed: login, service, messaging, sender, sandbox, link, length or network
+ * @return string[] what still has to be fixed: login, service, messaging, sender, sandbox, virtual, link, length or network
  */
 function whatsappOtpInspect(array $config): array
 {
@@ -223,6 +223,8 @@ function whatsappOtpInspect(array $config): array
         $numbers = array_filter(array_column(is_array($list) ? $list : [], 'sender'), function ($sender) { return strpos((string) $sender, 'whatsapp:') === 0; });
         if (!$numbers) $issues[] = 'sender';
         elseif (!array_diff($numbers, [WHATSAPP_OTP_SANDBOX])) $issues[] = 'sandbox';
+        // Twilio does not support the +1 555 numbers that WhatsApp itself hands out.
+        elseif (preg_grep('/^whatsapp:\+1555\d{7}$/D', $numbers)) $issues[] = 'virtual';
     }
     if ($service['http'] === 404) return array_merge(['service'], $issues);
     if (($service['data']['whatsapp']['msg_service_sid'] ?? null) !== $config['messaging_sid']) $issues[] = 'link';

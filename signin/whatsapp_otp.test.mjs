@@ -82,6 +82,9 @@ const tests = {
     assert.ok(!text.includes(TOKEN));
     twilio(false, ['whatsapp:+14155238886']); await act({ enabled: 1 });
     assert.equal(state(), '0', 'sandbox sender');
+    twilio(true, ['whatsapp:+96890000001', 'whatsapp:+15550000001']); await act({ enabled: 1 });
+    assert.equal(state(), '0', 'WhatsApp-provided 555 number');
+    assert.match(await get('?check=1'), /أرقام واتساب الافتراضية/);
     twilio(false, undefined, 4); await act({ enabled: 1 });
     assert.equal(state(), '0', 'not linked');
     assert.match(await get('?check=1'), /value="link"/);
