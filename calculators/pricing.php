@@ -30,8 +30,8 @@ function calculatorContext(PDO $pdo, string $kind): array
         'kind' => $kind,
         'pricing' => loadPricingData($pdo, DESIGN_KINDS[$kind]['section']),
         'options' => $options,
-        'limits' => designCalculatorLimits($options, $kind, getDoorDimensionLimits($pdo)),
-        'defaults' => $options['defaults'][$kind]['calculator'] ?? [],
+        'limits' => designLimits($options, $kind, getDoorDimensionLimits($pdo)),
+        'defaults' => $options['defaults'][$kind] ?? [],
         'show' => calculatorVisibility($pdo, $options),
     ];
 }

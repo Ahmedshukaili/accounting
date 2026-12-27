@@ -295,7 +295,7 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
         $html .= '<h2>تفاصيل اختارها العميل</h2>' . ($rows ? $pairs($rows) : '') . ($rest ? '<p class="note">' . implode('<br>', $rest) . '</p>' : '');
     }
 
-    $config = ['mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => 13, 'margin_bottom' => 15, 'margin_footer' => 6];
+    $config = ['mode' => 'utf-8', 'format' => 'A4', 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => 13, 'margin_bottom' => 15, 'margin_footer' => 6, 'default_font' => 'xbriyaz'];
     $fonts = dirname(__DIR__) . '/templates/assets/fonts';
     if (is_file($fonts . '/Tajawal-Medium.ttf') && is_file($fonts . '/Tajawal-Bold.ttf')) {
         $config['fontDir'] = array_merge((new \Mpdf\Config\ConfigVariables())->getDefaults()['fontDir'], [$fonts]);

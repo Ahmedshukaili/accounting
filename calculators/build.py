@@ -66,41 +66,55 @@ def save_quotation(s):
 
 
 SWITCHES = ["option_prices", "material_price", "finish_price", "accessories_price", "appliances_price", "total_in_result"]
+QUOTES = ["admin_notification_email", "calculator_email_admin_on_quote", "calculator_require_customer_details", "calculator_quote_validity_days",
+          "calculator_quote_notice_ar", "calculator_quote_notice_en", "calculator_terms_ar", "calculator_terms_en"]
 
 
 def link(title, text):
     return f"""<div class="setting-card">
                         <h4>{title}</h4>
                         <p class="text-muted">{text}</p>
-                        <a class="btn btn-primary" href="design_settings.php">افتح إعدادات الاستوديو والحاسبات</a>
+                        <a class="btn btn-primary" href="design_settings.php#general">افتح إعدادات الحاسبات</a>
                     </div>
 """
 
 
 def admin_settings(s):
-    s = section(s, "        <!-- Pricing Section -->", "        <!-- Gallery Section -->", f"""        <!-- Pricing Section -->
-        <div class="content-section" id="pricing">
-            <div class="settings-grid">
-                    {link('الأسعار والمواد', 'انتقلت أسعار المطابخ والخزائن والأبواب وموادها وصورها ومقاساتها إلى صفحة واحدة يقرأ منها الاستوديو والحاسبات.')}            </div>
-        </div>
-
+    s = section(s, "        <!-- Pricing Section -->", "        <!-- Gallery Section -->", "")
+    # The tab and its shortcut open the calculator settings, which the studio shares.
+    s = section(s, '            <button class="nav-tab" data-tab="pricing">', '            <button class="nav-tab" data-tab="materials">', """            <a class="nav-tab" href="design_settings.php" style="text-align:center;text-decoration:none">
+                <i class="fas fa-calculator me-2"></i>
+                إعدادات الحاسبات
+            </a>
 """)
+    s = replace(s, """onclick="showTab('pricing')\"""", """onclick="location.href='design_settings.php'\"""")
+    if s.count("querySelectorAll('.nav-tab')") != 2:
+        raise ValueError("Unexpected tab scripts")
+    s = s.replace("querySelectorAll('.nav-tab')", "querySelectorAll('.nav-tab[data-tab]')")
     s = section(s, '            <button class="nav-tab" data-tab="materials">', '            <button class="nav-tab" data-tab="gallery">', "")
     # Both cards sit inside the general settings form, so only a link replaces them.
     head = '                    <div class="setting-card">\n                        '
     s = section(s, head + "<h4>حدود أبعاد الأبواب (بالأمتار)</h4>", head + "<h4>إعدادات النظام</h4>",
-                "                    " + link("مقاسات الأبواب والأسعار الظاهرة للعميل", "تُضبط الآن مع بقية إعدادات الاستوديو والحاسبات.") + "\n")
+                "                    " + link("الحاسبات والاستوديو وعروض الأسعار", "الأسعار الظاهرة ومدة العرض وشروطه وبريد الإدارة كلها في صفحة واحدة.") + "\n")
     a = s.index('                            <div class="form-group">\n                                <label class="form-label">إظهار أسعار الخيارات للمستخدمين</label>')
     b = s.index('                            <div class="form-group mt-3">\n                                <label class="form-label">تفعيل إلزام الاسم ورقم الجوال</label>', a)
     s = s[:a] + s[b:]
-    for name in SWITCHES:
-        if f'name="calculator_show_{name}"' in s:
-            raise ValueError("A price switch is still on the old page")
+    # Quote settings moved too. Only the sign-in code settings stay in this card.
+    group = '                            <div class="form-group">\n'
+    s = section(s, group.replace('form-group"', 'form-group mt-3"') + '                                <label class="form-label">تفعيل إلزام الاسم ورقم الجوال</label>', group + '                                <p><a href="whatsapp_otp.php">', "")
+    s = section(s, group + '                                <label class="form-label">مدة صلاحية العرض (بالأيام)</label>', '                            <button type="submit" name="action" value="save_terms"', "")
+    s = replace(s, "<h4>إعدادات عروض الأسعار (المربوطة بالحاسبات)</h4>", "<h4>رمز الدخول إلى الحاسبات</h4>")
+    s = replace(s, "حفظ إعدادات عروض الأسعار", "حفظ إعدادات رمز الدخول")
+    group = '                        <div class="form-group">\n'
+    s = section(s, group + '                            <label class="form-label">بريد مسؤول الحاسبة</label>', group + '                            <label class="form-label">البريد الإلكتروني</label>', "")
+    for name in [f"calculator_show_{name}" for name in SWITCHES] + QUOTES:
+        if f'name="{name}"' in s:
+            raise ValueError(f"{name} is still on the old page")
     return s
 
 
 def process_settings(s):
-    """The switches moved, so saving the older forms must not turn them all off."""
+    """These settings moved, so saving the older forms must not reset them."""
     for name in SWITCHES:
         camel = "show" + "".join(part.title() for part in name.split("_"))
         s = replace(s, f"        $saveSetting('calculator_show_{name}', ${camel});\n", "")
@@ -108,6 +122,22 @@ def process_settings(s):
     s, count = re.subn(r"    \$payload\['calculator_show_\w+'\] = isset\(\$_POST\['calculator_show_\w+'\]\) \? '1' : '0';\n", "", s)
     if count != len(SWITCHES) or "calculator_show_" in s:
         raise ValueError("Unexpected price switches in process_settings.php")
+    for name, variable in {"terms_ar": "termsAr", "terms_en": "termsEn", "quote_notice_ar": "quoteNoticeAr", "quote_notice_en": "quoteNoticeEn"}.items():
+        s = replace(s, f"    ${variable} = isset($_POST['calculator_{name}']) ? $_POST['calculator_{name}'] : '';\n", "")
+        s = replace(s, f"        $saveSetting('calculator_{name}', ${variable});\n", "")
+    for name, variable in {"require_customer_details": "requireCustomerDetails", "email_admin_on_quote": "emailAdminOnQuote"}.items():
+        s = replace(s, f"    ${variable} = isset($_POST['calculator_{name}']) ? '1' : '0';\n", "")
+        s = replace(s, f"        $saveSetting('calculator_{name}', ${variable});\n", "")
+        s = replace(s, f"    $payload['calculator_{name}'] = isset($_POST['calculator_{name}']) ? '1' : '0';\n", "")
+    s = section(s, "    $quoteValidityDays = isset(", "    \n    // Save to database", "")
+    s = replace(s, "        $saveSetting('calculator_quote_validity_days', $quoteValidityDays);\n", "")
+    s = section(s, "    if (isset($_POST['calculator_quote_validity_days'])", "\n    try {", "")
+    s = replace(s, "        'admin_notification_email' => trim((string)($_POST['admin_notification_email'] ?? '')),\n", "")
+    s = replace(s, "'تم حفظ الشروط والأحكام بنجاح'", "'تم حفظ إعدادات رمز الدخول بنجاح'")
+    s = replace(s, "'فشل حفظ الشروط والأحكام: '", "'فشل حفظ إعدادات رمز الدخول: '")
+    for name in QUOTES:
+        if name in s:
+            raise ValueError(f"process_settings.php still writes {name}")
     return s
 
 

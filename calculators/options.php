@@ -1,6 +1,6 @@
 <?php
 // Deploys to /woodwork/includes/design_options.php.
-// The settings the design studio and the calculators share: limits, defaults,
+// The settings the calculators and the design studio share: limits, defaults,
 // the saved rate each studio finish uses, finish names, and what customers see.
 // Rates stay in woodwork_settings.pricing_all, which both already read.
 // Until an admin saves the settings page, every value equals the former behaviour.
@@ -78,29 +78,34 @@ function designClosetOrder(): array
 }
 
 /**
- * Sizes in centimetres. "studio" limits can only be narrowed: the drawings and
- * the 3D parts are built for these ranges.
+ * The sizes the studio can draw, in centimetres. Its drawings and 3D parts are
+ * built for these ranges, so the shared limits apply to it only inside them.
  */
+function designDrawn(string $kind): array
+{
+    return [
+        'kitchen' => ['length' => [180, 650], 'length2' => [140, 500], 'length3' => [140, 500], 'height' => [200, 320], 'island_length' => [90, 300], 'island_width' => [60, 140]],
+        'closet' => ['length' => [100, 450], 'length2' => [100, 450], 'length3' => [100, 450], 'height' => [150, 340], 'doors' => [1, 10]],
+        'interior-door' => ['width' => [70, 180], 'height' => [200, 340]],
+        'exterior-door' => ['width' => [90, 300], 'height' => [200, 340]],
+    ][$kind];
+}
+
+/** One size limit, in centimetres, and one starting design for both the calculator and the studio. */
 function designDefaults(): array
 {
     return [
-        'version' => 1,
+        'version' => 2,
         'limits' => [
-            'kitchen' => [
-                'calculator' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'island_length' => [50, 600], 'island_width' => [40, 250]],
-                'studio' => ['length' => [180, 650], 'length2' => [140, 500], 'length3' => [140, 500], 'height' => [200, 320], 'island_length' => [90, 300], 'island_width' => [60, 140]],
-            ],
-            'closet' => [
-                'calculator' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'doors' => [1, 10]],
-                'studio' => ['length' => [100, 450], 'length2' => [100, 450], 'length3' => [100, 450], 'height' => [150, 340], 'doors' => [1, 10]],
-            ],
+            'kitchen' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'island_length' => [50, 600], 'island_width' => [40, 250]],
+            'closet' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'doors' => [1, 10]],
             // null keeps the door limits saved by the former settings page.
-            'interior-door' => ['calculator' => null, 'studio' => ['width' => [70, 180], 'height' => [200, 340]]],
-            'exterior-door' => ['calculator' => null, 'studio' => ['width' => [90, 300], 'height' => [200, 340]]],
+            'interior-door' => null,
+            'exterior-door' => null,
         ],
         'defaults' => [
-            'kitchen' => ['calculator' => ['shape' => 'straight', 'depth' => 60], 'studio' => ['shape' => 'L', 'depth' => 60]],
-            'closet' => ['calculator' => ['shape' => 'straight', 'depth' => 50], 'studio' => ['shape' => 'straight', 'depth' => 60]],
+            'kitchen' => ['shape' => 'straight', 'depth' => 60],
+            'closet' => ['shape' => 'straight', 'depth' => 50],
         ],
         'map' => [
             'kitchen' => [
@@ -154,42 +159,43 @@ function designClean($saved): array
     if (!is_array($saved)) {
         return $base;
     }
-    $wide = ['width' => [10, 2000], 'height' => [10, 2000]];
-    foreach ($base['limits'] as $kind => $sides) {
-        foreach ($sides as $side => $fields) {
-            $from = $saved['limits'][$kind][$side] ?? null;
-            if (!is_array($from)) {
-                continue;
-            }
-            $clean = [];
-            foreach ($fields ?? $wide as $field => $range) {
-                $min = $from[$field][0] ?? null;
-                $max = $from[$field][1] ?? null;
-                $bound = $side === 'studio' ? $range : ($field === 'doors' ? [1, 40] : [10, 2000]);
-                $ok = is_numeric($min) && is_numeric($max) && $min >= $bound[0] && $max <= $bound[1] && $min <= $max;
-                if ($side === 'studio' || $field === 'doors') {
-                    $ok = $ok && (float) $min === floor((float) $min) && (float) $max === floor((float) $max);
-                }
-                if ($ok) {
-                    $clean[$field] = [$min + 0, $max + 0];
-                } elseif ($fields !== null) {
-                    $clean[$field] = $range;
-                }
-            }
-            if ($fields !== null || count($clean) === count($wide)) {
-                $base['limits'][$kind][$side] = $clean;
+    // Version 1 kept two sets. The calculator's is now the one both use.
+    foreach (['limits', 'defaults'] as $part) {
+        foreach ((array) ($saved[$part] ?? []) as $kind => $set) {
+            if (is_array($set) && (isset($set['studio']) || array_key_exists('calculator', $set))) {
+                $saved[$part][$kind] = $set['calculator'] ?? null;
             }
         }
     }
-    foreach ($base['defaults'] as $kind => $sides) {
-        foreach ($sides as $side => $fields) {
-            $from = $saved['defaults'][$kind][$side] ?? [];
-            if (in_array($from['shape'] ?? null, DESIGN_SHAPES, true)) {
-                $base['defaults'][$kind][$side]['shape'] = $from['shape'];
+    foreach ($base['limits'] as $kind => $fields) {
+        $from = $saved['limits'][$kind] ?? null;
+        if (!is_array($from)) {
+            continue;
+        }
+        $clean = [];
+        foreach ($fields ?? ['width' => null, 'height' => null] as $field => $range) {
+            $min = $from[$field][0] ?? null;
+            $max = $from[$field][1] ?? null;
+            $bound = $field === 'doors' ? [1, 40] : [10, 2000];
+            $ok = is_numeric($min) && is_numeric($max) && $min >= $bound[0] && $max <= $bound[1] && $min <= $max
+                && ($field !== 'doors' || (float) $min === floor((float) $min) && (float) $max === floor((float) $max));
+            if ($ok) {
+                $clean[$field] = [$min + 0, $max + 0];
+            } elseif ($range !== null) {
+                $clean[$field] = $range;
             }
-            if (in_array($from['depth'] ?? null, DESIGN_DEPTHS, true)) {
-                $base['defaults'][$kind][$side]['depth'] = $from['depth'];
-            }
+        }
+        if ($fields !== null || count($clean) === 2) {
+            $base['limits'][$kind] = $clean;
+        }
+    }
+    foreach ($base['defaults'] as $kind => $fields) {
+        $from = $saved['defaults'][$kind] ?? [];
+        if (in_array($from['shape'] ?? null, DESIGN_SHAPES, true)) {
+            $base['defaults'][$kind]['shape'] = $from['shape'];
+        }
+        if (in_array($from['depth'] ?? null, DESIGN_DEPTHS, true)) {
+            $base['defaults'][$kind]['depth'] = $from['depth'];
         }
     }
     foreach ($base['map'] as $kind => $fields) {
@@ -250,10 +256,10 @@ function designOptions(PDO $pdo): array
     }
 }
 
-/** Calculator limits in centimetres. $doors is getDoorDimensionLimits(), in metres. */
-function designCalculatorLimits(array $options, string $kind, array $doors): array
+/** The shared limits in centimetres. $doors is getDoorDimensionLimits(), in metres. */
+function designLimits(array $options, string $kind, array $doors): array
 {
-    $saved = $options['limits'][$kind]['calculator'];
+    $saved = $options['limits'][$kind];
     if ($saved !== null) {
         return $saved;
     }
@@ -265,6 +271,19 @@ function designCalculatorLimits(array $options, string $kind, array $doors): arr
         'width' => [$cm($door['width_min']), $cm($door['width_max'])],
         'height' => [$cm($door['height_min']), $cm($door['height_max'])],
     ];
+}
+
+/** The part of the shared limits the studio can draw, in whole centimetres as its fields need. */
+function designStudioLimits(array $limits, string $kind): array
+{
+    $studio = [];
+    foreach (designDrawn($kind) as $field => $drawn) {
+        $min = max($drawn[0], (int) ceil($limits[$field][0]));
+        $max = min($drawn[1], (int) floor($limits[$field][1]));
+        // Limits entirely outside the drawing range cannot apply to a drawing.
+        $studio[$field] = $min <= $max ? [$min, $max] : $drawn;
+    }
+    return $studio;
 }
 
 function designFinishName(array $options, string $list, int $i): array
@@ -309,12 +328,15 @@ function designHiddenFinishes(array $options, array $pricing): array
 /** What the studio page receives. Never add a rate here: customers can read it. */
 function designStudioSettings(PDO $pdo): array
 {
+    defined('ADMIN_SETTINGS') || define('ADMIN_SETTINGS', false);
+    require_once __DIR__ . '/../admin/functions/pricing_functions.php';
     $options = designOptions($pdo);
+    $doors = getDoorDimensionLimits($pdo);
     $limits = [];
     $defaults = [];
     foreach (DESIGN_KINDS as $kind => $info) {
-        $limits[$kind] = $options['limits'][$kind]['studio'];
-        $defaults[$kind] = $options['defaults'][$kind]['studio'] ?? new stdClass();
+        $limits[$kind] = designStudioLimits(designLimits($options, $kind, $doors), $kind);
+        $defaults[$kind] = $options['defaults'][$kind] ?? new stdClass();
     }
     return [
         'limits' => $limits,

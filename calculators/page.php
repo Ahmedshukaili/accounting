@@ -134,10 +134,6 @@ foreach ($groups as $field => $group) {
 if (trim($body[3]) === '') {
     $body[3] = '<p class="note">' . $t('لا توجد إضافات متاحة لهذا المنتج. أكمل إلى النتيجة.', 'No extras are available for this product. Continue to the result.') . '</p>';
 }
-$studio = [];
-foreach ($options['limits'][$kind]['studio'] as $field => $range) {
-    $studio[$field] = $range;
-}
 $data = [
     'kind' => $kind,
     'uid' => hash('sha256', 'c' . (int) $wwCustomer['id']),
@@ -148,7 +144,7 @@ $data = [
     'groups' => array_map(static function (array $group): array {
         return ['title' => [$group['ar'], $group['en']], 'step' => $group['step'], 'many' => $group['many']];
     }, $groups),
-    'studio' => ['limits' => $studio, 'map' => $options['map'][$kind], 'hidden' => $hidden, 'order' => $kind === 'closet' ? designClosetOrder() : null],
+    'studio' => ['limits' => designStudioLimits($context['limits'], $kind), 'map' => $options['map'][$kind], 'hidden' => $hidden, 'order' => $kind === 'closet' ? designClosetOrder() : null],
 ];
 ?><!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
