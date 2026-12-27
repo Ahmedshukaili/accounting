@@ -194,44 +194,44 @@ $open = [$quote['kind'], STUDIO_REQUEST_KINDS[$quote['kind']][1], $quote['state'
 <title>عرض السعر | خشب سنديان</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f2efe7;color:#173e37;font:400 16px/1.6 Tajawal,Tahoma,Arial,sans-serif}
-header{background:#123832;color:#fff;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+body{margin:0;background:#f6f2ea;color:#342218;font:400 16px/1.6 Tajawal,Tahoma,Arial,sans-serif}
+header{background:#261910;color:#fff;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 h1{font-size:21px;margin:0;margin-inline-end:auto}
-header a{color:#edcc98}
+header a{color:#e3c698}
 main{max-width:1080px;margin:auto;padding:20px 20px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-section{background:#fff;border:1px solid #d4ddd9;border-radius:12px;padding:18px}
+section{background:#fff;border:1px solid #e3d8c6;border-radius:2px;padding:18px}
 h2{font-size:18px;margin:0 0 10px}
 .who{display:flex;gap:4px 18px;flex-wrap:wrap;align-items:baseline}
-.who b{font-size:19px}.who span{color:#52665f}
+.who b{font-size:19px}.who span{color:#6b5846}
 .tag{margin-inline-start:auto;background:#f8e8cb;border-radius:99px;padding:2px 12px;color:#6d4517!important;font-weight:700;font-size:14px}
-.box{margin:0;padding:12px 16px;border-radius:10px;background:#f8e8cb;color:#5a3a12}
-.box.good{background:#dcebe3;color:#173e37}.box.bad{background:#f8dcd6;color:#7c2415}
+.box{margin:0;padding:12px 16px;border-radius:2px;background:#f8e8cb;color:#5a3a12}
+.box.good{background:#dcebe3;color:#342218}.box.bad{background:#f8dcd6;color:#7c2415}
 .pics{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
-.pics a{flex:0 0 200px;color:#52665f;text-decoration:none;font-size:14px}
-.pics img{width:200px;height:136px;object-fit:cover;border-radius:8px;border:1px solid #d4ddd9;display:block;background:#f5f0e7}
+.pics a{flex:0 0 200px;color:#6b5846;text-decoration:none;font-size:14px}
+.pics img{width:200px;height:136px;object-fit:cover;border-radius:2px;border:1px solid #e3d8c6;display:block;background:#faf7f1}
 table{width:100%;border-collapse:collapse}
-th{text-align:start;font-size:14px;color:#52665f;font-weight:600;padding:4px 6px}
+th{text-align:start;font-size:14px;color:#6b5846;font-weight:600;padding:4px 6px}
 td{padding:4px 6px;vertical-align:top}
-.sent td{border-top:1px solid #e3e8e5;padding:9px 6px}
+.sent td{border-top:1px solid #efe8dc;padding:9px 6px}
 th:nth-child(3),td:nth-child(3){width:150px}td:nth-child(4){width:52px}
-input,textarea{width:100%;font:inherit;color:inherit;border:1px solid #b7c6c1;border-radius:8px;padding:9px 10px;background:#fff;min-height:44px}
+input,textarea{width:100%;font:inherit;color:inherit;border:1px solid #d3c4ab;border-radius:2px;padding:9px 10px;background:#fff;min-height:44px}
 textarea{resize:vertical;field-sizing:content}
 input[name="amount[]"],#discount{text-align:end;font-variant-numeric:tabular-nums}
 .need{border-color:#b4482f;background:#fdf3f0}
-.x{width:44px;height:44px;border:0;background:none;color:#7c2415;font-size:24px;cursor:pointer;border-radius:8px}
+.x{width:44px;height:44px;border:0;background:none;color:#7c2415;font-size:24px;cursor:pointer;border-radius:2px}
 .foot{display:flex;gap:12px 28px;flex-wrap:wrap;align-items:end;margin-top:12px}
-.foot label{display:grid;gap:4px;width:170px;font-size:14px;color:#52665f}
-.total{margin-inline-start:auto;font-size:15px;color:#52665f}.total b{display:block;font-size:27px;line-height:1.2;color:#173e37;font-variant-numeric:tabular-nums}
+.foot label{display:grid;gap:4px;width:170px;font-size:14px;color:#6b5846}
+.total{margin-inline-start:auto;font-size:15px;color:#6b5846}.total b{display:block;font-size:27px;line-height:1.2;color:#342218;font-variant-numeric:tabular-nums}
 .act{display:flex;gap:8px;flex-wrap:wrap}
-.act a,.act button,.add{font:600 15px Tajawal,Tahoma,Arial,sans-serif;padding:9px 18px;border-radius:8px;border:1px solid #173e37;background:#fff;color:#173e37;text-decoration:none;cursor:pointer;min-height:44px}
-.act .main{background:#173e37;color:#fff}
+.act a,.act button,.add{font:600 15px Tajawal,Tahoma,Arial,sans-serif;padding:9px 18px;border-radius:2px;border:1px solid #342218;background:#fff;color:#342218;text-decoration:none;cursor:pointer;min-height:44px}
+.act .main{background:#342218;color:#fff}
 .act [disabled]{opacity:.55;cursor:default}
-.hint{color:#52665f;font-size:14px;margin:10px 0 0}
-details{color:#425951}summary{cursor:pointer;min-height:32px}
+.hint{color:#6b5846;font-size:14px;margin:10px 0 0}
+details{color:#6b5846}summary{cursor:pointer;min-height:32px}
 pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0;overflow-wrap:anywhere}
-:focus-visible{outline:3px solid #c79a5b;outline-offset:2px}
+:focus-visible{outline:3px solid #c4a35a;outline-offset:2px}
 @media(max-width:680px){main{padding-inline:12px}
-.edit thead{display:none}.edit tr{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:6px;padding:10px 0;border-top:1px solid #e3e8e5}
+.edit thead{display:none}.edit tr{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:6px;padding:10px 0;border-top:1px solid #efe8dc}
 .edit td{padding:0;width:auto!important}.edit td:nth-child(1),.edit td:nth-child(2){grid-column:1/-1}
 .sent td:nth-child(3),.sent th:nth-child(3){width:96px}
 .total{margin-inline-start:0;width:100%}.act a,.act button{flex:1 1 45%;text-align:center}}

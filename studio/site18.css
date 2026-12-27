@@ -1,0 +1,41 @@
+/* The original studio's own dark panels and dialogs, in the public site's palette. */
+body.studio,html.proDesk,html.proDesk body {background:#f6f2ea;color:#342218}
+#atelier.studio17 :is(#controls4,.panelks) {color:#342218}
+#atelier.studio17 .inspector17 :is(.title8,.group8 summary,#editor8 strong,.info9 b,small.title8) {color:#7d5522}
+#atelier.studio17 .inspector17 :is(#editor8 small,#editor8 small:last-child,.corner9 small,.corner9) {color:#6b5846}
+#atelier.studio17 .inspector17 :is(.info9,.warn9) {background:#f6f2ea;border-color:#c4a35a;color:#342218;border-radius:2px}
+#atelier.studio17 .inspector17 :is(.carveCards,.cards9,.choices10,.side9,.tools9) button {background:#fff;border:1px solid #3422182e;color:#342218;border-radius:2px}
+#atelier.studio17 .inspector17 :is(.carveCards,.cards9) button:hover {border-color:#7d5522}
+#atelier.studio17 .inspector17 :is(.carveCards,.cards9) button[aria-pressed=true] {background:#f3e9d5;border-color:#342218;color:#342218;outline:1px solid #342218;outline-offset:0}
+#atelier.studio17 .inspector17 :is(.choices10,.side9) button[aria-pressed=true] {background:#342218;color:#fff}
+#atelier.studio17 .inspector17 .warn9 button {background:#342218;color:#fff;border-radius:2px}
+#atelier.studio17 .inspector17 input[type=range] {accent-color:#7d5522}
+#atelier.studio17 .inspector17 input::placeholder {color:#7a6855;opacity:1}
+#opts16 summary::after {color:#a97c34}
+#opts16 #spec15,#atelier.studio17 :is(#spec15,#detail4) {border-radius:2px}
+#atelier.studio17 #spec15 button {background:#342218;border-radius:2px}
+:is(#quick9,#projects8,#proof14) {background:#faf7f1;color:#342218;border:1px solid #d3c4ab;border-radius:2px}
+:is(#quick9,#projects8,#proof14,#compare18)::backdrop {background:#1d120bb8;backdrop-filter:none}
+:is(#quick9,#projects8,#proof14) :is(p,small,output,label) {color:#6b5846}
+:is(#quick9,#projects8,#proof14) :is(h2,h3,strong) {color:#342218}
+:is(#quick9,#projects8,#proof14) :is(button,input) {background:#fff;color:#342218;border:1px solid #cbb99d;border-radius:2px}
+:is(#quick9,#projects8,#proof14) button:hover {border-color:#342218;background:#f3ecdf}
+#projects8 form button,#proof14 #png14 {background:#342218;color:#fff;border-color:#342218}
+#projects8 form button:hover,#proof14 #png14:hover {background:#55391f}
+#slots8>div {border-bottom-color:#3422182e}
+#proof14 article {background:#fff;color:#342218;border:1px solid #e3d8c6;border-radius:2px}
+#top7.studio17 #full10 {background:#fff;color:#342218;border:1px solid #3422182e;border-radius:2px;font-weight:500}
+#top7.studio17 #full10:hover {background:#f3ecdf}
+#atelier.studio17 .bar17 {color:#342218}
+#atelier.studio17 #controls4 :is(.title8,small:not(.bad18,.warn18)) {color:#6b5846}
+#atelier.studio17 #controls4 #detail4 {color:#342218}
+#atelier.studio17 .inspector17 .decorLink {color:#7d5522}
+#atelier.studio17 #controls4 #editor8 small {color:#6b5846}
+#atelier.studio17 #controls4 #editor8 button[aria-pressed=true] small {color:#fff}
+#atelier.studio17 #live15:not([hidden]) {background:#fffdf8;color:#342218;border:1px solid #3422182e;border-radius:2px}
+#atelier.studio17 #live15 :is(button,select) {background:#fff;color:#342218;border:1px solid #cbb99d;border-radius:2px}
+#atelier.studio17 #live15 button:hover {background:#f3ecdf}
+@media(min-width:930px) and (max-width:1023px) {
+  html.proDesk #top7.studio17 {gap:8px;padding-inline:16px}
+  #top7.studio17 #products svg {display:none}
+}

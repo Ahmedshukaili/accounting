@@ -59,9 +59,9 @@ function quoteAccessDeny(int $status, bool $signIn, string $lang): void
     $login = '/woodwork/login.php?redirect=' . rawurlencode($back);
     echo '<!doctype html><html lang="' . $lang . '" dir="' . ($ar ? 'rtl' : 'ltr') . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $title . '</title>'
-        . '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f2efe7;color:#173e37;font:400 17px/1.7 Tajawal,Tahoma,Arial,sans-serif}'
+        . '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f2ea;color:#342218;font:400 17px/1.7 Tajawal,Tahoma,Arial,sans-serif}'
         . 'main{background:#fff;border-radius:14px;padding:32px 24px;max-width:440px;margin:16px;text-align:center}h1{font-size:22px;margin:0 0 8px}'
-        . 'a{display:block;margin-top:12px;padding:12px;border-radius:8px;border:1px solid #173e37;color:#173e37;text-decoration:none;font-weight:700}a.main{background:#173e37;color:#fff}</style></head>'
+        . 'a{display:block;margin-top:12px;padding:12px;border-radius:2px;border:1px solid #342218;color:#342218;text-decoration:none;font-weight:700}a.main{background:#342218;color:#fff}</style></head>'
         . '<body><main><h1>' . $title . '</h1><p>' . $text . '</p>'
         . ($signIn ? '<a class="main" href="' . htmlspecialchars($login, ENT_QUOTES, 'UTF-8') . '">' . ($ar ? 'دخول العميل' : 'Customer sign-in') . '</a>'
             . '<a href="/acounting/login.php">' . ($ar ? 'دخول الإدارة، ثم افتح الرابط مرة أخرى' : 'Staff sign-in, then open the link again') . '</a>'

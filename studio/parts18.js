@@ -158,8 +158,8 @@ window.Parts18 = (() => {
     for(const [code,p,tag] of targets) {
       if(plain&&!tag)continue;
       const wide=code.length*6.2+7;
-      layer.insertAdjacentHTML('beforeend',(plain?'':`<rect x="${p.x-wide/2}" y="${p.y-8}" width="${wide}" height="16" rx="8" fill="#fffdf7" stroke="#17352e" stroke-width="1"/><text x="${p.x}" y="${p.y+3.6}" text-anchor="middle" direction="ltr" font-family="Arial" font-weight="bold" font-size="10" fill="#17352e">${code}</text>`)
-        +(tag?`<rect x="${p.x-17}" y="${p.y+9.5}" width="34" height="14" rx="3" fill="#17352e"/><text x="${p.x}" y="${p.y+20}" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="9.5" fill="#fffdf7">${tag}</text>`:''));
+      layer.insertAdjacentHTML('beforeend',(plain?'':`<rect x="${p.x-wide/2}" y="${p.y-8}" width="${wide}" height="16" rx="8" fill="#fffdf7" stroke="#342218" stroke-width="1"/><text x="${p.x}" y="${p.y+3.6}" text-anchor="middle" direction="ltr" font-family="Arial" font-weight="bold" font-size="10" fill="#342218">${code}</text>`)
+        +(tag?`<rect x="${p.x-17}" y="${p.y+9.5}" width="34" height="14" rx="3" fill="#342218"/><text x="${p.x}" y="${p.y+20}" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="9.5" fill="#fffdf7">${tag}</text>`:''));
     }
     svg.append(layer);
     all('[data-piece]').forEach(el=>el.remove());

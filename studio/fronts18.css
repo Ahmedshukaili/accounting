@@ -3,21 +3,21 @@
 #cabinet [data-door]:is(:hover,:focus-visible) .hit18 {fill:#ffc65c2e}
 #cabinet [data-door]:focus-visible .hit18 {stroke:#c04a1c;stroke-width:3}
 #atelier.studio17 .inspector17:not([data-tab=paint]) .fronts18 {display:none}
-.fronts18 {display:grid;gap:10px;padding-bottom:16px;margin-bottom:12px;border-bottom:1px solid #ffffff24}
-.fronts18 h3 {margin:0;font:600 16px/1.4 Tajawal,Arial,sans-serif;color:#f6e2be}
-#atelier.studio17 .fronts18 :is(p,small) {margin:0;font-size:13px;line-height:1.55;letter-spacing:normal;color:#bad0c9;text-align:start}
-#atelier.studio17 .fronts18 .now18 {color:#fff;font-weight:700;font-size:14px}
-#atelier.studio17 .fronts18.idle18 .now18 {color:#bad0c9;font-weight:400}
+.fronts18 {display:grid;gap:10px;padding-bottom:16px;margin-bottom:12px;border-bottom:1px solid #3422182e}
+.fronts18 h3 {margin:0;font:600 16px/1.4 Tajawal,Arial,sans-serif;color:#7d5522}
+#atelier.studio17 .fronts18 :is(p,small) {margin:0;font-size:13px;line-height:1.55;letter-spacing:normal;color:#6b5846;text-align:start}
+#atelier.studio17 .fronts18 .now18 {color:#342218;font-weight:700;font-size:14px}
+#atelier.studio17 .fronts18.idle18 .now18 {color:#6b5846;font-weight:400}
 .fronts18 small:empty {display:none}
 .fronts18 .doors18 {display:grid;gap:8px}
-.fronts18 .run18 {display:block;margin-bottom:5px;font:500 13px/1.4 Tajawal,Arial,sans-serif;color:#e3eeea}
+.fronts18 .run18 {display:block;margin-bottom:5px;font:500 13px/1.4 Tajawal,Arial,sans-serif;color:#342218}
 .fronts18 .row18 {display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px}
 #atelier.studio17 .fronts18 button {
-  min-height:44px;margin:0;padding:6px 4px;border:1px solid #ffffff36;border-radius:8px;background:#13332f;color:#fff;
+  min-height:44px;margin:0;padding:6px 4px;border:1px solid #3422182e;border-radius:2px;background:#fff;color:#342218;
   font:500 13px/1.3 Tajawal,Arial,sans-serif;cursor:pointer;
 }
-#atelier.studio17 .fronts18 button:hover:not(:disabled,[aria-pressed=true]) {background:#24524a}
-#atelier.studio17 .fronts18 button[aria-pressed=true] {background:#edcc98;color:#102e2b;border-color:#ffc65c;font-weight:700}
+#atelier.studio17 .fronts18 button:hover:not(:disabled,[aria-pressed=true]) {background:#3422180f}
+#atelier.studio17 .fronts18 button[aria-pressed=true] {background:#342218;color:#fff;border-color:#342218;font-weight:700}
 #atelier.studio17 .fronts18 button:disabled {opacity:.45;cursor:default}
 .fronts18 .row18 button {display:grid;justify-items:center;gap:3px}
 .fronts18 .row18 b {font-size:16px;line-height:1.1}

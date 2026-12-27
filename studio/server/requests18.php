@@ -305,9 +305,9 @@ function studioRequestMail(PDO $pdo, array $emails, string $subject, string $lea
             . '</td><td style="padding:8px 12px;font-weight:700"><bdi>' . $e($value) . '</bdi></td></tr>';
     }
     $body = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"></head>'
-        . '<body style="margin:0;padding:24px;background:#f2efe7;font-family:Tahoma,Arial,sans-serif;color:#173e37">'
+        . '<body style="margin:0;padding:24px;background:#f6f2ea;font-family:Tahoma,Arial,sans-serif;color:#342218">'
         . '<div style="max-width:560px;margin:auto;background:#fff;border-radius:10px;overflow:hidden">'
-        . '<div style="background:#173e37;color:#edcc98;padding:20px 24px;font-size:20px;font-weight:700">خشب سنديان</div>'
+        . '<div style="background:#342218;color:#e3c698;padding:20px 24px;font-size:20px;font-weight:700">خشب سنديان</div>'
         . '<div style="padding:24px"><p style="margin:0 0 16px;font-size:17px">' . $e($lead) . '</p>'
         . '<table style="width:100%;border-collapse:collapse;background:#f7f5ef">' . $table . '</table>'
         . '<p style="margin:20px 0 0"><a href="' . $e($link) . '" style="display:inline-block;background:#865c28;color:#fff;'

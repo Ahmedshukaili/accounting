@@ -228,7 +228,7 @@ function studioRequestPdf(PDO $pdo, array $request): string
     $design = studioRequestDesign($request['kind'], is_array($state) ? $state : []);
     $company = studioRequestCompany($pdo);
     $colour = studioRequestSetting($pdo, 'pdf_primary_color');
-    $colour = preg_match('/^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/D', $colour) ? $colour : '#173e37';
+    $colour = preg_match('/^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/D', $colour) ? $colour : '#342218';
     $currency = studioRequestSetting($pdo, 'currency_symbol') ?: 'ر.ع.';
     $money = static function (float $amount) use ($e, $currency): string {
         return number_format($amount, 2) . ' ' . $e($currency);
@@ -250,15 +250,15 @@ function studioRequestPdf(PDO $pdo, array $request): string
 
     $contact = implode(' · ', array_filter([$company['address'], $company['phone'], $company['email']], 'strlen'));
     $html = '<style>
-body{color:#23302d;font-size:10.5pt;line-height:1.45}
+body{color:#342218;font-size:10.5pt;line-height:1.45}
 .head td{vertical-align:middle}
 h1{font-size:16pt;margin:5mm 0 3mm;color:' . $colour . '}h2{font-size:12pt;margin:5mm 0 2mm;color:' . $colour . '}
-table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0.2mm solid #dfe5e2;width:33%}.pairs .k{width:17%;background-color:#f4f2ec;color:#5a6965}
-.cost th{background-color:' . $colour . ';color:#fff;padding:2mm 2.5mm;text-align:right;font-weight:bold}.cost td{padding:2mm 2.5mm;border-bottom:0.2mm solid #dfe5e2}
-.cost .sum td{background-color:#f4f2ec;font-weight:bold;font-size:12pt}.missing{color:#8d2b18}
-.note{font-size:9pt;color:#5a6965}.box{padding:3mm;background-color:#fdf3f0;color:#8d2b18}
+table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0.2mm solid #e3d8c6;width:33%}.pairs .k{width:17%;background-color:#f6f2ea;color:#6b5846}
+.cost th{background-color:' . $colour . ';color:#fff;padding:2mm 2.5mm;text-align:right;font-weight:bold}.cost td{padding:2mm 2.5mm;border-bottom:0.2mm solid #e3d8c6}
+.cost .sum td{background-color:#f6f2ea;font-weight:bold;font-size:12pt}.missing{color:#8d2b18}
+.note{font-size:9pt;color:#6b5846}.box{padding:3mm;background-color:#fdf3f0;color:#8d2b18}
 </style><table class="head"><tr>' . ($company['logo'] !== '' ? '<td style="width:24mm"><img src="' . $e($company['logo']) . '" style="max-width:20mm;max-height:20mm"></td>' : '')
-        . '<td><span style="font-size:16pt;font-weight:bold;color:' . $colour . '">' . $e($company['name']) . '</span><br><span style="font-size:9pt;color:#5a6965">' . $e($contact) . '</span></td></tr></table>'
+        . '<td><span style="font-size:16pt;font-weight:bold;color:' . $colour . '">' . $e($company['name']) . '</span><br><span style="font-size:9pt;color:#6b5846">' . $e($contact) . '</span></td></tr></table>'
         . '<h1>طلب لوحات · ' . $e(STUDIO_REQUEST_KINDS[$request['kind']][0]) . '</h1>'
         . $pairs(['العميل' => $request['customer_name'] ?: 'عميل', 'الجوال' => (string) $request['customer_phone'],
             'المرجع' => $request['reference'], 'التاريخ' => $day($request['created_at']), 'التصميم' => $request['title']])
@@ -306,7 +306,7 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
     $pdf = new \Mpdf\Mpdf($config);
     $pdf->SetDirectionality('rtl');
     $pdf->SetTitle('طلب لوحات ' . $request['reference']);
-    $pdf->SetHTMLFooter('<table style="width:100%;font-size:8.5pt;color:#5a6965"><tr><td>' . $e($request['reference']) . '</td><td style="text-align:left">{PAGENO} / {nbpg}</td></tr></table>');
+    $pdf->SetHTMLFooter('<table style="width:100%;font-size:8.5pt;color:#6b5846"><tr><td>' . $e($request['reference']) . '</td><td style="text-align:left">{PAGENO} / {nbpg}</td></tr></table>');
     $pdf->WriteHTML($html);
 
     $views = $pdo->prepare('SELECT label, image FROM studio_request_views WHERE request_id = ? ORDER BY position');

@@ -115,32 +115,32 @@ foreach ($requests as $row) {
 <title>طلبات اللوحات | خشب سنديان</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#f2efe7;color:#173e37;font:400 16px/1.6 Tajawal,Tahoma,Arial,sans-serif}
-header{background:#123832;color:#fff;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+body{margin:0;background:#f6f2ea;color:#342218;font:400 16px/1.6 Tajawal,Tahoma,Arial,sans-serif}
+header{background:#261910;color:#fff;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 h1{font-size:21px;margin:0;margin-inline-end:auto}
-header a{color:#edcc98}
+header a{color:#e3c698}
 nav{display:flex;gap:8px;padding:16px 20px 0;flex-wrap:wrap;max-width:1180px;margin:auto}
-nav a{padding:8px 16px;border:1px solid #b7c6c1;border-radius:99px;background:#fff;color:#173e37;text-decoration:none;min-height:42px}
-nav a[aria-current]{background:#173e37;color:#fff;border-color:#173e37}
+nav a{padding:8px 16px;border:1px solid #d3c4ab;border-radius:99px;background:#fff;color:#342218;text-decoration:none;min-height:42px}
+nav a[aria-current]{background:#342218;color:#fff;border-color:#342218}
 main{max-width:1180px;margin:auto;padding:16px 20px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-article{background:#fff;border-radius:12px;padding:18px;border:1px solid #d4ddd9;scroll-margin:16px}
-article:target{outline:3px solid #c79a5b}
+article{background:#fff;border-radius:2px;padding:18px;border:1px solid #e3d8c6;scroll-margin:16px}
+article:target{outline:3px solid #c4a35a}
 .head{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:baseline}
 h2{font-size:19px;margin:0}
-.head span{color:#52665f}
+.head span{color:#6b5846}
 .tag{margin-inline-start:auto;background:#f8e8cb;border-radius:99px;padding:2px 12px;color:#6d4517!important;font-weight:700;font-size:14px}
 .pics{display:flex;gap:10px;overflow-x:auto;padding:14px 0}
-.pics a{flex:0 0 230px;color:#52665f;text-decoration:none;font-size:14px}
-.pics img{width:230px;height:156px;object-fit:cover;border-radius:8px;border:1px solid #d4ddd9;display:block;background:#f5f0e7}
+.pics a{flex:0 0 230px;color:#6b5846;text-decoration:none;font-size:14px}
+.pics img{width:230px;height:156px;object-fit:cover;border-radius:2px;border:1px solid #e3d8c6;display:block;background:#faf7f1}
 .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.act a,.act button{font:600 15px Tajawal,Tahoma,Arial,sans-serif;padding:9px 16px;border-radius:8px;border:1px solid #173e37;background:#fff;color:#173e37;text-decoration:none;cursor:pointer;min-height:44px}
-.act .main{background:#173e37;color:#fff}
+.act a,.act button{font:600 15px Tajawal,Tahoma,Arial,sans-serif;padding:9px 16px;border-radius:2px;border:1px solid #342218;background:#fff;color:#342218;text-decoration:none;cursor:pointer;min-height:44px}
+.act .main{background:#342218;color:#fff}
 form{display:contents}
-details{margin-top:12px;color:#425951}
+details{margin-top:12px;color:#6b5846}
 summary{cursor:pointer;min-height:32px}
 pre{white-space:pre-wrap;font:inherit;font-size:14px;margin:6px 0 0;overflow-wrap:anywhere}
-.empty{text-align:center;padding:60px 10px;color:#52665f}
-:focus-visible{outline:3px solid #c79a5b;outline-offset:2px}
+.empty{text-align:center;padding:60px 10px;color:#6b5846}
+:focus-visible{outline:3px solid #c4a35a;outline-offset:2px}
 @media(max-width:620px){main,nav{padding-inline:12px}.pics a,.pics img{flex-basis:200px;width:200px}.pics img{height:136px}.act a,.act button{flex:1 1 40%;text-align:center}}
 </style></head><body>
 <header><h1>طلبات اللوحات من الاستوديو</h1><a href="studio.php">استوديو الإدارة</a></header>
@@ -163,7 +163,7 @@ foreach ($requests as $row) {
 <div class="head"><h2><?= $e($row['customer_name'] ?: 'عميل') ?></h2><bdi dir="ltr"><?= $e($row['customer_phone']) ?></bdi>
 <span><?= $kind ?><?= $row['title'] !== '' ? ' · ' . $e($row['title']) : '' ?></span><span><bdi dir="ltr"><?= $e($row['size_text']) ?></bdi></span>
 <span class="tag"><?= STUDIO_REQUEST_STATUSES[$row['status']] ?? $e($row['status']) ?></span></div>
-<span style="color:#52665f;font-size:14px"><bdi><?= $e($row['reference']) ?></bdi> · <bdi><?= $when($row['created_at']) ?></bdi></span>
+<span style="color:#6b5846;font-size:14px"><bdi><?= $e($row['reference']) ?></bdi> · <bdi><?= $when($row['created_at']) ?></bdi></span>
 <div class="pics"><?php foreach ($views[$row['id']] ?? [] as $view) {
         $src = '?image=' . (int) $row['id'] . '&amp;n=' . (int) $view['position'];
         echo '<a href="' . $src . '" target="_blank" rel="noopener"><img loading="lazy" src="' . $src . '" alt="' . $e($view['label']) . '">' . $e($view['label']) . '</a>';

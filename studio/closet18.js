@@ -472,7 +472,7 @@ window.Closet18=(()=>{
     bags(x,y,w,gap,k) {
       const c=['#a5583f','#2c3a45','#c7a06a','#6b6f58'][k%4],h=20-(k%2)*3,b=Math.min(28,w-4),l=x+(w-b)/2;
       return path(`M${l+b*.28} ${y-h}q0 -10 ${b*.22} -10q${b*.22} 0 ${b*.22} 10`,'none',`stroke="${c}" stroke-width="1.8"`)
-        +path(`M${l+2} ${y-h}h${b-4}l2 ${h}h${-b}Z`,c,line)+path(`M${l+2} ${y-h}h${b-4}l-3 ${h*.42}h${10-b}Z`,'#0002')+rect(l+b/2-1.5,y-h*.62,3,3,'#edcc98');
+        +path(`M${l+2} ${y-h}h${b-4}l2 ${h}h${-b}Z`,c,line)+path(`M${l+2} ${y-h}h${b-4}l-3 ${h*.42}h${10-b}Z`,'#0002')+rect(l+b/2-1.5,y-h*.62,3,3,'#e3c698');
     },
     folded(x,y,w,gap,k) {
       const b=Math.min(30,w-3),n=Math.min(5-(k%2),Math.floor((gap-3)/5));
@@ -488,8 +488,8 @@ window.Closet18=(()=>{
   const words=(x,y,label,size,extra='')=>`<text direction="ltr" text-anchor="middle" x="${x}" y="${y}" font-size="${size}" font-family="Arial" fill="#46382a" ${extra}>${label}</text>`;
   function pill(x,y,label,scale,dark) {
     const size=11/scale,w=(label.length*6.3+10)/scale,h=17/scale;
-    return '<g class="pill18">'+rect(x-w/2,y-h/2,w,h,dark?'#102e2b':'#fffaf0',`rx="${h/2}" stroke="#102e2b" stroke-width="${.7/scale}"`)
-      +`<text direction="ltr" text-anchor="middle" x="${x}" y="${y+size*.36}" font-size="${size}" font-family="Arial" fill="${dark?'#fff':'#102e2b'}">${label}</text></g>`;
+    return '<g class="pill18">'+rect(x-w/2,y-h/2,w,h,dark?'#342218':'#fffaf0',`rx="${h/2}" stroke="#342218" stroke-width="${.7/scale}"`)
+      +`<text direction="ltr" text-anchor="middle" x="${x}" y="${y+size*.36}" font-size="${size}" font-family="Arial" fill="${dark?'#fff':'#342218'}">${label}</text></g>`;
   }
   // Dimensions of anything the customer placed by hand. These also reach the exports.
   function notes(d,i,scale,open) {
@@ -561,6 +561,9 @@ window.Closet18=(()=>{
   // Handles are drawn hidden and revealed by CSS on the live canvas only.
   let drag=null;
   const code=(i,j)=>'ABC'[i]+(j+1);
+  // Part codes belong to management; a customer sees the section's number.
+  const tag=(i,j,run=false)=>document.querySelector('#room11')?.dataset.mode==='admin'?code(i,j)
+    :t('القسم ','section ')+(j+1)+(run?t(' في ضلع ',' on run ')+(i+1):'');
   function handles(d,arm,bay,scale) {
     const pixel=document.getElementById('cabinet')?.getScreenCTM()?.a||1;
     const touch=36/(pixel*scale),wide=widths(d,arm),mid=d.h*.52;
@@ -568,7 +571,7 @@ window.Closet18=(()=>{
     scale/=clamp(1/pixel,1,1.6);
     const wrap=(id,label,now,range,text,body,{upright,quiet}={})=>
       `<g data-handle="${id}" display="none" role="slider" tabindex="${quiet?-1:0}" class="${upright?'level18':'side18'}${quiet?' quiet18':''}${drag?.id===id?' drag18':''}" aria-orientation="${upright?'vertical':'horizontal'}" aria-label="${label}" aria-valuemin="${range[0]}" aria-valuemax="${range[1]}" aria-valuenow="${Math.round(now)}" aria-valuetext="${text}">${body}</g>`;
-    const grip=(x,y,turn)=>`<g class="grip18" transform="translate(${x} ${y}) scale(${1/scale})${turn?' rotate(90)':''}"><rect x="-13" y="-7.5" width="26" height="15" rx="7.5" fill="#fffaf0" stroke="#102e2b" stroke-width="1.5"/><path d="M-4.5 -3L-8 0L-4.5 3M4.5 -3L8 0L4.5 3" fill="none" stroke="#102e2b" stroke-width="1.6"/></g>`;
+    const grip=(x,y,turn)=>`<g class="grip18" transform="translate(${x} ${y}) scale(${1/scale})${turn?' rotate(90)':''}"><rect x="-13" y="-7.5" width="26" height="15" rx="7.5" fill="#fffaf0" stroke="#342218" stroke-width="1.5"/><path d="M-4.5 -3L-8 0L-4.5 3M4.5 -3L8 0L4.5 3" fill="none" stroke="#342218" stroke-width="1.6"/></g>`;
     let s='',x=0;
     d.runs[arm].forEach((run,j)=>{
       const quiet=j!==bay,u=x+2,z=wide[j]-3,level=run.layout===1;
@@ -579,7 +582,7 @@ window.Closet18=(()=>{
         const y=d.h-h+1,up=Math.min(touch/2,k<list.length-1?(list[k+1]-h)/2:touch/2),down=Math.min(touch/2,k?(h-list[k-1])/2:touch/2);
         const name=level?t('ارتفاع الرف ','Shelf height ')+(k+1):t('ارتفاع العلّاقة ','Rail height ')+(k+1);
         const at=u+z*.38;
-        s+=wrap(`${level?'s':'r'}:${j}:${k}`,`${name} · ${code(arm,j)}`,h,range,Math.round(h)+' cm',
+        s+=wrap(`${level?'s':'r'}:${j}:${k}`,`${name} · ${tag(arm,j)}`,h,range,Math.round(h)+' cm',
           rect(u,y-up,z,up+down,'transparent')+`<path class="edge18" d="M${u} ${y}h${z}" stroke="#fdd684" stroke-width="${2/scale}" fill="none"/>`
           +(quiet?'':grip(at,y,true))+`<g class="tag18">${pill(at,y-20/scale,Math.round(h)+' cm',scale,true)}</g>`,{upright:true,quiet});
       });
@@ -591,7 +594,7 @@ window.Closet18=(()=>{
       const range=dividerRange(d,arm,j);
       if(range[0]>=range[1])continue;
       const reach=Math.min(touch/2,wide[j-1]*.42,wide[j]*.42),thin=Math.min(reach,7/scale),[a,b]=[wide[j-1],wide[j]].map(Math.round);
-      s+=wrap(`w:${j}`,t('الفاصل بين ','Divider between ')+code(arm,j-1)+t(' و ',' and ')+code(arm,j),a,range,`${a} cm, ${b} cm`,
+      s+=wrap(`w:${j}`,t('الفاصل بين ','Divider between ')+tag(arm,j-1)+t(' و ',' and ')+tag(arm,j),a,range,`${a} cm, ${b} cm`,
         rect(x-thin,2,2*thin,d.h-10,'transparent')+rect(x-reach,mid-touch*.6,2*reach,touch*1.2,'transparent')
         +`<path class="edge18" d="M${x} 3V${d.h-9}" stroke="#fdd684" stroke-width="${2/scale}" fill="none"/>`+grip(x,mid)
         +`<g class="tag18">${pill(x-wide[j-1]/2,mid-24/scale,a+' cm',scale,true)}${pill(x+wide[j]/2,mid-24/scale,b+' cm',scale,true)}</g>`);
@@ -679,7 +682,7 @@ window.Closet18=(()=>{
   const leafName=(run,k)=>run<0?runName(run):t('ضلفة ','door ')+(k+1)+t(' في ضلع ',' on run ')+(run+1);
   function describe(c) {
     const list=c.items?.map(k=>k+1).join('، ');
-    const bay=c.bay===undefined?'':code(c.run,c.bay);
+    const bay=c.bay===undefined?'':tag(c.run,c.bay,true);
     switch(c.code) {
       case 'leaf-run':return c.run<0
         ?t(`باب الركن يصطدم بواجهة ضلع ${c.other+1} أو مقابضه.`,`The corner door hits the front or pulls of run ${c.other+1}.`)
@@ -837,7 +840,7 @@ window.Closet18=(()=>{
     const chips=run.map((_,j)=>code(arm,j)).join();
     if(ui.chips!==chips||ui.bays.childElementCount!==run.length) {
       ui.chips=chips;
-      ui.bays.replaceChildren(...run.map((_,j)=>{const b=button(null,code(arm,j),()=>edit().select(edit().state().arm,j));return b}));
+      ui.bays.replaceChildren(...run.map((_,j)=>{const b=button(null,tag(arm,j).replace(/^\D+ /,''),()=>edit().select(edit().state().arm,j));return b}));
     }
     [...ui.bays.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===bay)));
     if(document.activeElement!==ui.use||force!==undefined)ui.use.value=piece.use18||'';

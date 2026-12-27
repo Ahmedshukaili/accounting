@@ -216,8 +216,8 @@
       if(longest>run*.94)font*=run*.94/longest;
       if(font<20*unit){lines.splice(0,2,name);font=Math.min(30*unit,room*.7,run*.94/(name.length*.58))}
       const cx=e+x+a/2,cy=e+y+b/2,step=font*1.18;
-      return `<rect x="${e+x}" y="${e+y}" width="${a}" height="${b}" fill="${p.turn?'#f4ead6':'#e3ece8'}" stroke="#173e37" stroke-width="${4*unit}"/>`
-        +`<g ${tall?`transform="rotate(-90 ${cx} ${cy})"`:''} text-anchor="middle" font-family="Arial" fill="#102e2b">${lines.map((text,i)=>`<text x="${cx}" y="${cy+font*.36+(i-(lines.length-1)/2)*step}" font-size="${font}" font-weight="${i?400:700}">${esc(text)}</text>`).join('')}</g>`;
+      return `<rect x="${e+x}" y="${e+y}" width="${a}" height="${b}" fill="${p.turn?'#f4ead6':'#efe8dc'}" stroke="#342218" stroke-width="${4*unit}"/>`
+        +`<g ${tall?`transform="rotate(-90 ${cx} ${cy})"`:''} text-anchor="middle" font-family="Arial" fill="#342218">${lines.map((text,i)=>`<text x="${cx}" y="${cy+font*.36+(i-(lines.length-1)/2)*step}" font-size="${font}" font-weight="${i?400:700}">${esc(text)}</text>`).join('')}</g>`;
     }).join('');
     const holder=document.createElement('div');
     holder.innerHTML=`<svg viewBox="0 0 ${L} ${W}" role="img" aria-label="${t('لوح','Board')} ${sheet.no}"><defs><pattern id="waste18-${sheet.no}" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="40" height="40" fill="#fff"/><path d="M0 0V40" stroke="#c3ccc8" stroke-width="7"/></pattern></defs>`

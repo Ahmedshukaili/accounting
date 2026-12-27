@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 
 function load() {
-  const window={},document={documentElement:{lang:'en'},getElementById:()=>null};
+  const window={},document={documentElement:{lang:'en'},querySelector:()=>null,getElementById:()=>null};
   const context=vm.createContext({window,document,console});
   context.Mat6=window.Mat6={woods:[['','','#986443']],stones:[],lang:()=>1};
   for(const file of ['finishes.js','wardrobe.js','closet18.js']) {

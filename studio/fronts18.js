@@ -50,6 +50,9 @@ window.Fronts18=(()=>{
   const tint=d=>[t('شفاف','clear'),t('مصنفر','frosted'),t('برونزي','bronze')][d.custom16?.tint||0];
   const name=(d,kind)=>kind===2?`${kinds()[2]} ${tint(d)}`:kinds()[kind];
   const code=(i,j)=>`${'ABC'[i]}F${j+1}`;
+  // Part codes belong to management; a customer sees the door's number.
+  const manager=()=>document.querySelector('#room11')?.dataset.mode==='admin';
+  const coded=(i,j)=>manager()?` · ${code(i,j)}`:'';
   function label(d) {
     const now=choice(d),n=all(d).flat().length;
     if(now==='regular')return t('واجهات عادية','Solid fronts');
@@ -77,10 +80,10 @@ window.Fronts18=(()=>{
     const pixel=document.getElementById('cabinet')?.getScreenCTM()?.a||1,big=Math.min(1.7,Math.max(1,1/pixel))/scale;
     return run.map((kind,j)=>{
       const on=now?.i===i&&now.j===j,x=j*z,mid=x+z/2,size=Math.min(12*big,z/3.1),high=size*1.75,wide=Math.min(z-3,size*3.2);
-      const tag=tags||on?`<rect x="${mid-wide/2}" y="${7}" width="${wide}" height="${high}" rx="${high/2}" fill="${on?'#102e2b':'#fffaf0'}" stroke="#102e2b" stroke-width="${.8/scale}"/>`
-        +`<text direction="ltr" text-anchor="middle" x="${mid}" y="${7+high*.7}" font-size="${size}" font-weight="700" font-family="Arial" fill="${on?'#ffe3b4':'#102e2b'}">${code(i,j)}</text>`:'';
-      const frame=on?`<rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#102e2b" stroke-width="${6/scale}"/><rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#ffc65c" stroke-width="${3.4/scale}"/>`:'';
-      return `<g data-door="${j}" display="none" role="button" tabindex="0" aria-pressed="${on}" aria-label="${t('باب ','Door ')}${j+1} · ${code(i,j)} · ${names[kind]}">`
+      const tag=tags||on?`<rect x="${mid-wide/2}" y="${7}" width="${wide}" height="${high}" rx="${high/2}" fill="${on?'#342218':'#fffaf0'}" stroke="#342218" stroke-width="${.8/scale}"/>`
+        +`<text direction="ltr" text-anchor="middle" x="${mid}" y="${7+high*.7}" font-size="${size}" font-weight="700" font-family="Arial" fill="${on?'#ffe3b4':'#342218'}">${manager()?code(i,j):j+1}</text>`:'';
+      const frame=on?`<rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#342218" stroke-width="${6/scale}"/><rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#ffc65c" stroke-width="${3.4/scale}"/>`:'';
+      return `<g data-door="${j}" display="none" role="button" tabindex="0" aria-pressed="${on}" aria-label="${t('باب ','Door ')}${j+1}${coded(i,j)} · ${names[kind]}">`
         +`<rect class="hit18" x="${x}" y="0" width="${z}" height="${h}" fill="transparent"/>${frame}${tag}</g>`;
     }).join('');
   }
@@ -160,7 +163,7 @@ window.Fronts18=(()=>{
         const b=node('button',row),on=now?.i===i&&now.j===j;
         b.type='button';b.dataset.pick=code(i,j);b.dataset.kind=kind;
         b.setAttribute('aria-pressed',String(on));
-        b.setAttribute('aria-label',`${t('باب ','Door ')}${j+1} · ${code(i,j)} · ${names[kind]}`);
+        b.setAttribute('aria-label',`${t('باب ','Door ')}${j+1}${coded(i,j)} · ${names[kind]}`);
         node('i',b);node('b',b,'',String(j+1));node('span',b,'',names[kind]).dir='auto';
         b.onclick=()=>{select(i,j);ui.doors.querySelector(`[data-pick="${code(i,j)}"]`)?.focus({preventScroll:true})};
       });
@@ -168,7 +171,7 @@ window.Fronts18=(()=>{
     }));
     const kind=now?every[now.i][now.j]:null;
     const wide=now&&Math.round(lengths[now.i]/every[now.i].length*10)/10;
-    ui.now.textContent=now?`${t('الباب المختار: ','Selected: door ')}${now.j+1}${every.length>1?t(' في ضلع ',' on run ')+(now.i+1):''} · ${code(now.i,now.j)} · ${t('العرض ','width ')}${wide} ${t('سم','cm')}`
+    ui.now.textContent=now?`${t('الباب المختار: ','Selected: door ')}${now.j+1}${every.length>1?t(' في ضلع ',' on run ')+(now.i+1):''}${coded(now.i,now.j)} · ${t('العرض ','width ')}${wide} ${t('سم','cm')}`
       :t('لم تختر بابًا بعد.','No door selected yet.');
     ui.box.classList.toggle('idle18',!now);
     ui.buttons.forEach((b,k)=>{b.disabled=!now;b.setAttribute('aria-pressed',String(k===kind))});

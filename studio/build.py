@@ -254,7 +254,7 @@ assets = {
     'design/transfer.js': handoff,
     'design/settings.js': None,
     'pro16.css': lambda s: s[:s.index('@media(min-width:930px)')] + '\n' + '\n'.join(
-        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES)]),
+        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES),'site18.css']),
 }
 results = {path: fn((source / Path(path).name).read_text()) if fn else (here.parent / 'calculators/studio-settings.js').read_text()
            for path, fn in assets.items()}
