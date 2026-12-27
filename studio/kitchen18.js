@@ -143,9 +143,9 @@ window.Kitchen18 = (() => {
     const {m,a,f}=unit,T=d.depth,w=m.w;
     // The appliance door drops over the drawers, so the longer of the two counts.
     const tall=m.b===6?Math.max(FLAP[6][m.kit||0],m.low&&m.kit!==2?0:clamp(T-12,45,50)):0;
-    const flap=tall||(m.b===4?FLAP[4]:m.b===3&&(d.custom16?.oven??1)!==0?FLAP[3]:m.b===0?clamp(T-12,45,50):0);
+    const pulls=m.b===0||Cook18.drawers(d,m),flap=tall||(m.b===4?FLAP[4]:Cook18.oven(d,m)?FLAP[3]:pulls?clamp(T-12,45,50):0);
     if(m.b===5)return [];
-    const drop=flap?[{kind:m.b===0?'drawer':'flap',reach:flap,p:[at(f,a,T),at(f,a+w,T),at(f,a+w,T+flap),at(f,a,T+flap)]}]:[];
+    const drop=flap?[{kind:pulls?'drawer':'flap',reach:flap,p:[at(f,a,T),at(f,a+w,T),at(f,a+w,T+flap),at(f,a,T+flap)]}]:[];
     if(flap&&!(tall&&m.low&&m.kit!==2))return drop;
     const leaf=(from,sign,r)=>{
       const pivot=at(f,from,T),shut=f.u.map(n=>n*sign);
@@ -241,7 +241,7 @@ window.Kitchen18 = (() => {
     return d.room18.points.map((m,i)=>{
       const wet=m.type==='water'||m.type==='drain';
       const from=perimeter(room,m.wall,m.pos);
-      const ends=geo.units.filter(u=>u.m.b===(wet?2:3)).map(u=>{
+      const ends=geo.units.filter(u=>wet?u.m.b===2:Cook18.hob(d,u.m)).map(u=>{
         const to=perimeter(room,u.f.wall,wallPos(room,u.f.wall,u.mid));
         let gap=to-from;
         if(gap>total/2)gap-=total;
@@ -302,6 +302,7 @@ window.Kitchen18 = (() => {
       }
     }
     for(const {kind,unit,text} of window.Tall18?.notes(d,geo)||[])add(kind,`${t('الدولاب الطولي','Tall cabinet')} (${unitName(d,unit)}) ${text}`,{units:[unit.id]});
+    for(const {kind,unit,text} of Cook18.notes(d,geo))add(kind,`${t('الموقد','Hob')} (${unitName(d,unit)}) ${text}`,{units:[unit.id]});
     for(const {unit,why} of clashes(d,geo))add('open',`${t('عند فتح','Opening')} ${unitName(d,unit)}: ${t('يصطدم مع','hits')} ${why.join(comma())}`,{units:[unit.id],open:1});
     return list;
   }
@@ -340,7 +341,7 @@ window.Kitchen18 = (() => {
   }
   const signature=d=>JSON.stringify([d.shape,d.w,d.shape?d.b:0,d.shape===2?d.c:0,d.shape===1?d.returnSide:0,d.island,
     d.island&&d.room18.on?[geometry(d).island.x,geometry(d).island.y].map(n=>Math.round(n/10)):0,
-    d.units.slice(0,d.shape+1).map(run=>{let x=0;return run.flatMap(m=>{x+=m.w;return m.b>1&&m.b!==5?[[m.b,Math.round((x-m.w/2)/20)]]:[]})})]);
+    d.units.slice(0,d.shape+1).map(run=>{let x=0;return run.flatMap(m=>{x+=m.w;return m.b>1&&m.b!==5?[[m.cook===2?3.5:m.b,Math.round((x-m.w/2)/20)]]:[]})})]);
   function centreIsland(d,il,iw) {
     const geo=geometry(d),{room,T}=geo,m=d.room18.aisle;
     const x0=geo.left?T:room.x0,x1=geo.right?d.w-T:room.x1;
@@ -373,6 +374,9 @@ window.Kitchen18 = (() => {
     const uppers=all.filter(m=>m.u<4&&m.b!==6).map(m=>m.u);
     // Tall cabinets keep their settings and move to a free end of the new layout.
     const talls=all.filter(m=>m.b===6).map(m=>({...m,w:Math.max(60,m.w)})),wide=talls.reduce((n,m)=>n+m.w,0);
+    const cooker=all.find(m=>Cook18.hob(now,m)),apart=all.filter(m=>Cook18.kind(now,m)===2),free=Cook18.down(now);
+    // The hob keeps what stands below it; without a hob yet, an existing oven stays the only one.
+    const below=cooker?{cook:cooker.cook,under:cooker.under,back:cooker.back}:apart.length?{cook:1,under:1}:{};
     const look=[0,1,2,3].sort((a,b)=>uppers.filter(u=>u===b).length-uppers.filter(u=>u===a).length)[0];
     const seen=new Set([signature(now)]),result=[];
     // A layout states where the sink and hob go: [run, 0..1 along it, or null for a wall position].
@@ -415,7 +419,7 @@ window.Kitchen18 = (() => {
           for(const a of apps)a.at-=hidden;
           // A hood cannot hang in front of a window.
           const cooker=apps.find(a=>a.b===3);
-          if(cooker&&geo.room)cooker.avoid=d.room18.openings.filter(m=>m.type==='window'&&m.wall===f.wall&&m.sill+m.h>148&&m.sill<d.h)
+          if(cooker&&geo.room&&!free)cooker.avoid=d.room18.openings.filter(m=>m.type==='window'&&m.wall===f.wall&&m.sill+m.h>148&&m.sill<d.h)
             .map(m=>[local(run,m.pos)-hidden-before,local(run,m.pos+m.w)-hidden-before].sort((a,b)=>a-b));
           const j=apps.findIndex(a=>a.b===2),rows=[apps];
           // The dishwasher goes on whichever side of the sink keeps both nearer their targets.
@@ -428,7 +432,7 @@ window.Kitchen18 = (() => {
           if(row&&hidden)row=[{w:hidden,b:1},...row,{w:hidden,b:1}];
         }
         if(!row||row.reduce((n,m)=>n+m.w,0)!==f.len)return null;
-        const plainRow=row.map((m,i)=>({drawers:3,w:m.w,b:m.b===1&&(row[i-1]?.b===3||row[i+1]?.b===3)?0:m.b,u:m.b===3?4:look}));
+        const plainRow=row.map((m,i)=>({drawers:3,w:m.w,b:m.b===1&&(row[i-1]?.b===3||row[i+1]?.b===3)?0:m.b,u:m.b===3&&!free?4:look,...(m.b===3?JSON.parse(JSON.stringify(below)):{})}));
         units.push(side==='lead'?[...copy(talls),...plainRow]:side?[...plainRow,...copy(talls)]:plainRow);
       }
       return units;
@@ -436,6 +440,15 @@ window.Kitchen18 = (() => {
       const units=ends.reduce((done,end)=>done||build(end),null);
       if(!units)return;
       d.units=units;
+      // Ovens on their own take the plain unit nearest the hob.
+      for(const own of apart) {
+        const spots=units.flatMap((row,run)=>row.flatMap((m,i)=>m.b<2&&Tall18.fits(row,i)&&!(d.shape===2&&!run&&(!i||i===row.length-1))
+          ?[{row,m,i,far:Math.min(...row.map((a,j)=>a.b===3?Math.abs(j-i):99))+(row[i-1]?.b===2||row[i+1]?.b===2?1.5:0)}]:[])).sort((p,q)=>p.far-q.far);
+        if(!spots.length)return;
+        const {row,m,i}=spots[0];
+        Object.assign(m,{b:3,cook:2,u:own.u===4?look:own.u});
+        if(m.w<60)Tall18.fit(row,i);
+      }
       if(!units.flat().some(m=>m.b===0)) {
         const spare=units.flat().find(m=>m.b===1);
         if(spare)spare.b=0;
@@ -444,7 +457,7 @@ window.Kitchen18 = (() => {
         const wide=geometry(d),W=walls(wide.room);
         for(const m of d.room18.openings)if(m.type==='window'&&m.sill+m.h>148&&m.sill<d.h)
           for(const u of wide.units)if(hits(strip(W[m.wall],m),u.upper)) {
-            if(u.m.b===3)return;
+            if(u.m.u===4)return;
             if(u.m.b!==6)u.m.u=3;
           }
       }
@@ -522,10 +535,10 @@ window.Kitchen18 = (() => {
       if(room)variant({shape:1,returnSide:side},side?t('شكل L بعودة يمين','L shape, right return'):t('شكل L بعودة يسار','L shape, left return'));
     if(room&&now.shape!==2)variant({shape:2},t('شكل U','U shape'));
     if(room) {
-      const sinkRun=now.units.findIndex((run,i)=>i<=now.shape&&run.some(m=>m.b===2)),hobRun=now.units.findIndex((run,i)=>i<=now.shape&&run.some(m=>m.b===3));
+      const sinkRun=now.units.findIndex((run,i)=>i<=now.shape&&run.some(m=>m.b===2)),hobRun=now.units.findIndex((run,i)=>i<=now.shape&&run.some(m=>Cook18.hob(now,m)));
       const spot=(run,b)=>{
         if(run<0)return {run:0,f:b===2?.3:.8};
-        let x=0;for(const m of now.units[run]){if(m.b===b)break;x+=m.w}
+        let x=0;for(const m of now.units[run]){if(b===3?Cook18.hob(now,m):m.b===b)break;x+=m.w}
         return {run,f:(x+30)/here.frames[run].len};
       };
       attempt(now.island?t('الجزيرة بممرات متوازنة','Island with even aisles'):t('إضافة جزيرة','With an island'),{},spot(sinkRun,2),spot(hobRun,3),{},
@@ -675,8 +688,8 @@ window.Kitchen18 = (() => {
     for(const [i,m] of d.units[run].entries()) {
       const w=m.w,c=clash.has(run+'-'+i)?bad:good;
       if(isOpen(d,run,i)) {
-        if(m.b===0) {
-          const n=m.drawers||3,step=h/n;
+        if(m.b===0||Cook18.drawers(d,m)) {
+          const n=m.b?2:m.drawers||3,step=h/n;
           s+=block(x+1,y,w-2,h,'#2b1f17');
           for(let j=0;j<n;j++) {
             const drop=2+j*1.4,top=y+j*step+drop;
@@ -684,7 +697,7 @@ window.Kitchen18 = (() => {
             s+=block(x-1,top,w+2,Math.max(5,step-drop-1.5),wood,ink,.8);
           }
         } else if(m.b===6)s+=Tall18.opened(d,m,x,toe,m.skin?window.StudioFinish?.paint(o.upperPaint,Mat6.woods[d.upper][2])||wood:wood);
-        else if(m.b===3&&(o.oven??1)!==0||m.b===4) {
+        else if(Cook18.oven(d,m)||m.b===4) {
           const top=m.b===3?17:11,low=d.h-toe;
           s+=block(x+2,y+top,w-4,h-top-8,'#1d1c1b',ink,.8);
           for(const r of [.35,.65])s+=block(x+4,y+top+(h-top)*r,w-8,1.4,'#9a9c9c');
@@ -868,7 +881,7 @@ window.Kitchen18 = (() => {
       s+=draw(path(u.p,true),'#7a5b3c',2,fillColour||'none');
       const q=at(u.f,u.a+u.m.w/2,d.depth/2);
       if(u.m.b===2)s+=`<circle cx="${n2(q[0])}" cy="${n2(q[1])}" r="7" fill="#fff"/>`;
-      if(u.m.b===3)for(const a of [-13,13])for(const c of [-13,13])s+=`<circle cx="${n2(q[0]+a)}" cy="${n2(q[1]+c)}" r="7" fill="none" stroke="#fff" stroke-width="3"/>`;
+      if(Cook18.hob(d,u.m))for(const a of [-13,13])for(const c of [-13,13])s+=`<circle cx="${n2(q[0]+a)}" cy="${n2(q[1]+c)}" r="7" fill="none" stroke="#fff" stroke-width="3"/>`;
     }
     if(geo.room)for(const m of d.room18.openings) {
       const f=walls(geo.room)[m.wall];

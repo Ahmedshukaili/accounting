@@ -18,8 +18,11 @@ function installStudio(catalogs) {
     kitchen:[row('tile','نمط الكسوة الخلفية','Tile pattern','لوح متصل|طوب عريض|طوب رفيع','Slab|Wide brick|Slim brick'),light,glass],
     'interior-door':[glass], 'exterior-door':[]
   };
+  const cooking=new Set(['hob','oven','hood']);
   const specs=new Set(['soft','bin','cutlery','fridge','runner','thick','arch']);
-  const options=k=>[...extra[k],...catalogs[k].filter(([id])=>id!=='ledTone'&&!(id==='handle'&&k==='closet'))];
+  // The host's catalogue ends at four hoods. A saved number past the list would be dropped.
+  const options=k=>[...extra[k],...catalogs[k].filter(([id])=>id!=='ledTone'&&!(id==='handle'&&k==='closet'))
+    .map(item=>k==='kitchen'&&item[0]==='hood'?[...item.slice(0,3),...[0,1].map(i=>Cook18.hoods.map(name=>name[i]))]:item)];
   const defaults={kitchen:{plinthH:1,oven:1,hood:1,topThick:2},closet:{interior:1,rail:1}};
   const paintKeys=k=>k==='kitchen'
     ? [['paint','السفليات','Base'],['upperPaint','العلويات','Upper'],['wall','الجدار','Wall']]
@@ -94,7 +97,9 @@ function installStudio(catalogs) {
     if(k==='closet') list.push(...window.Leaves18.summary(current()),...window.Fronts18.summary(current(),plain));
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
+    if(k==='kitchen')list.push(...Cook18.lines(current(),d,options(k)));
     for(const [id,a,b,ar,english] of options(k)) {
+      if(k==='kitchen'&&cooking.has(id))continue;
       if(['tint','glassType','tile','ledTone','strip'].includes(id) && !(id in d))continue;
       // Mirror doors are listed by number above, so "none" would contradict them.
       if(id==='mirror'&&k==='closet'&&!d.mirror&&window.Fronts18.has(current(),1))continue;
@@ -184,16 +189,20 @@ function installStudio(catalogs) {
     product=k;language=en();part='paint';
     panel.replaceChildren();
     paintBox(fold(t('ألوان سادة','Solid colours'),'paint',true),k);
+    const cook=k==='kitchen'&&fold(t('الموقد والفرن والشفاط','Hob, oven and hood'),'cook',true);
+    if(cook)node('div',cook).id='cookFit18';
     if(k==='kitchen')node('div',fold(t('الفرن والميكروويف في دولاب طولي','Oven and microwave in a tall cabinet'),'tall',true)).id='tallFit18';
     const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings',true);
     const production=fold(t('مواصفات التنفيذ','Production details'),'production');
     const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة. القطع المخفية لا تظهر في الواجهة.','Visible fittings appear on compatible units. Concealed hardware is not shown.'));
     info.className='hint16';
     for(const [id,a,b,ar,english] of options(k)) {
-      const field=node('label',specs.has(id)?production:visual,t(a,b));
+      // The hood has its own picker, and each unit says whether it has an oven.
+      if(k==='kitchen'&&id==='hood')continue;
+      const field=node('label',cooking.has(id)&&cook||(specs.has(id)?production:visual),t(id==='hob'?'نوع الموقد':id==='oven'?'نوع الفرن تحت السطح':a,id==='hob'?'Hob type':id==='oven'?'Oven type under the worktop':b));
       const select=node('select',field);
       select.dataset.opt=id;
-      t(ar,english).forEach((text,i)=>select.add(new Option(text,i)));
+      t(ar,english).forEach((text,i)=>{if(id!=='oven'||i)select.add(new Option(text,i))});
       if(id==='tint' && k!=='interior-door') {
         node('small',field,k==='closet'
           ? t('اجعل بابًا واحدًا على الأقل زجاجيًا من الخامات أولًا.','Make at least one door glass under Finish first.')
@@ -224,7 +233,10 @@ function installStudio(catalogs) {
       const value=String(d[field.dataset.opt]??(field.tagName==='SELECT'?0:''));
       if(field.value!==value) field.value=value;
     }
-    if(k==='kitchen')Tall18.fittings(q('#tallFit18'));
+    if(k==='kitchen') {
+      Tall18.fittings(q('#tallFit18'));Cook18.fittings(q('#cookFit18'));
+      for(const id of ['hob','oven'])panel.querySelector(`[data-opt=${id}]`).parentElement.hidden=!Cook18.uses(current(),id);
+    }
     syncPaint();summary();
   }
   window.studio16Summary=(plain=false)=>[t('خيارات التخصيص','Custom options'),...lines(plain)].join('\n');

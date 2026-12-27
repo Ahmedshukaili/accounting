@@ -11,8 +11,8 @@ const Corner9={geom(d){
 const woods=[['بلوط','Oak','#986443'],['جوز','Walnut','#5b3a22']];
 const context=vm.createContext({Corner9,JSON,document:{documentElement:{lang:'en'}},Mat6:{woods,stones:[['','White','#f3eee7']],lang:()=>1},Doors:{woods}});
 context.window=context;
-for(const file of ['finishes','kitchen18','tall18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
-const {Tall18:T,Kitchen18:K,Parts18:P,StudioFinish:fx}=context;
+for(const file of ['finishes','kitchen18','tall18','cook18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
+const {Cook18:C,Tall18:T,Kitchen18:K,Parts18:P,StudioFinish:fx}=context;
 const plain=v=>JSON.parse(JSON.stringify(v));
 
 const row=(...list)=>list.map(([w,b,u=0])=>({w,b,u,drawers:3}));
@@ -41,16 +41,16 @@ test('a tall cabinet replaces both units, is 60 cm wide and keeps the run length
 });
 
 test('one oven stays in the kitchen, and a microwave leaves the hob oven alone',()=>{
-  const d=straight();
+  const d=straight(),hob=d.units[0][4];
   T.convert(d,0,0,1);
-  assert.equal(d.custom16.oven,1);
+  assert.equal(C.kind(d,hob),0);
   T.setKit(d,d.units[0][0],2);
-  assert.equal(d.custom16.oven,0);
-  d.custom16.oven=1;
+  assert.equal(C.kind(d,hob),1);
+  C.setKind(d,hob,0);
   T.setKit(d,d.units[0][0],0);
+  assert.equal(C.kind(d,hob),0,'a second oven chosen on purpose is kept');
   const direct=straight();T.convert(direct,0,0,0);
-  assert.equal(direct.custom16.oven,0);
-  assert.equal(d.custom16.oven,1,'a second oven chosen on purpose is kept');
+  assert.deepEqual(plain(direct.units[0][4]),{w:60,b:3,u:4,drawers:3,cook:1,under:1,back:1});
 });
 
 test('unknown settings are dropped and other units carry none',()=>{
@@ -156,15 +156,16 @@ test('the open appliance door and drawers sweep the floor in front',()=>{
 });
 
 test('removing the tall oven gives the hob its oven back, once the last one goes',()=>{
-  const d=straight();
+  const d=straight(),hob=d.units[0][4];
   T.convert(d,0,0,0);T.convert(d,0,5,2);
-  assert.equal(d.custom16.oven,0);
+  assert.equal(C.kind(d,hob),1);
   T.remove(d,0,0);
-  assert.equal(d.custom16.oven,0,'another tall oven is still there');
+  assert.equal(C.kind(d,hob),1,'another tall oven is still there');
   T.setKit(d,d.units[0][5],1);
-  assert.equal(d.custom16.oven,1);
-  T.remove(d,0,5);
-  assert.equal(d.custom16.oven,1);
+  assert.deepEqual(plain(hob),{w:60,b:3,u:4,drawers:3},'as it was before');
+  C.setKind(d,hob,1);
+  T.setKit(d,d.units[0][5],0);T.remove(d,0,5);
+  assert.equal(C.kind(d,hob),1,'a hob chosen without an oven stays without one');
 });
 
 test('a tall cabinet never stays narrower than the appliance',()=>{

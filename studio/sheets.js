@@ -167,7 +167,7 @@
           for(const [j,unit] of design.units[i].entries()) {
             const item=n('div',units);
             n('bdi',item,null,simple?j+1:Parts18.run(i)+(j+1)).dir='ltr';
-            n('span',item,null,Tall18.is(unit)?Tall18.name(unit):t(['أدراج','ضلفة','حوض','موقد','غسالة','رفوف'],
+            n('span',item,null,Tall18.is(unit)?Tall18.name(unit):Cook18.is(unit)?Cook18.name(design,unit):t(['أدراج','ضلفة','حوض','موقد','غسالة','رفوف'],
               ['Drawers','Cabinet','Sink','Hob','Dishwasher','Shelves'])[unit.b]);
             n('bdi',item,null,`${unit.w} cm`).dir='ltr';
           }

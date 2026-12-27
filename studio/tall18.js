@@ -52,11 +52,10 @@ window.Tall18 = (() => {
   function swap(d,change) {
     const has=()=>runs(d).flat().some(oven),had=has();
     change();
-    if(has()!==had&&hasHob(d)&&underHob(d)!==had)d.custom16={...d.custom16,oven:had?1:0};
+    if(has()!==had){if(had)Cook18.giveBack(d);else Cook18.lend(d)}
   }
   const setKit=(d,m,kit)=>swap(d,()=>{m.kit=kit});
-  const hasHob=d=>runs(d).flat().some(m=>m.b===3);
-  const underHob=d=>hasHob(d)&&(d.custom16?.oven??1)!==0;
+  const underHob=d=>runs(d).flat().some(m=>Cook18.kind(d,m)===0);
   function remove(d,run,i) {
     swap(d,()=>Object.assign(d.units[run][i],{b:0,u:0,drawers:3}));
     clean(d);
@@ -230,8 +229,8 @@ window.Tall18 = (() => {
   function notes(d,geo) {
     const list=[];
     for(const u of geo.units.filter(u=>is(u.m))) {
-      const row=d.units[u.run],at=b=>row.flatMap((m,i)=>m.b===b?[i]:[]),between=at(2).some(s=>at(3).some(h=>(s-u.i)*(h-u.i)<0));
-      if(row[u.i-1]?.b===3||row[u.i+1]?.b===3)list.push({kind:'tallHob',unit:u,text:t('ملاصق للموقد. اترك بينهما ٣٠ سم من سطح العمل على الأقل.','is right beside the hob. Leave at least 30 cm of worktop between them.')});
+      const row=d.units[u.run],at=test=>row.flatMap((m,i)=>test(m)?[i]:[]),between=at(m=>m.b===2).some(s=>at(m=>Cook18.hob(d,m)).some(h=>(s-u.i)*(h-u.i)<0));
+      if(Cook18.hob(d,row[u.i-1])||Cook18.hob(d,row[u.i+1]))list.push({kind:'tallHob',unit:u,text:t('ملاصق للموقد. اترك بينهما ٣٠ سم من سطح العمل على الأقل.','is right beside the hob. Leave at least 30 cm of worktop between them.')});
       if(between)list.push({kind:'tallSplit',unit:u,text:t('يقطع سطح العمل بين الحوض والموقد. مكانه الأفضل طرف الضلع.','splits the worktop between the sink and the hob. The end of the run suits it better.')});
     }
     return list;
@@ -285,10 +284,10 @@ window.Tall18 = (() => {
     if(said&&is(d.units[said.run]?.[said.i])) {
       const status=node('div',box,undefined,'said18');status.setAttribute('role','status');
       node('span',status,`${t('أُضيف في','Added to the')} ${Kitchen18.runFull(d,said.run)}${t('، الوحدة ',', unit ')}${said.i+1}.`);
-      if(said.off&&!underHob(d)&&hasHob(d))node('span',status,t(' أُلغي الفرن تحت الموقد ليبقى فرن واحد.',' The oven under the hob was removed, so there is one oven.'));
+      if(said.off&&!underHob(d))node('span',status,t(' أُلغي الفرن تحت الموقد ليبقى فرن واحد، ومكانه درجان عميقان.',' The oven under the hob was removed, so there is one oven. Two deep drawers take its place.'));
     }
-    if(hasHob(d)&&!underHob(d)&&runs(d).flat().some(is))
-      button(box,t('أعد الفرن تحت الموقد','Put the oven back under the hob'),()=>edited(x=>{x.custom16={...x.custom16,oven:1}})).className='line18';
+    if(Cook18.lent(d))
+      button(box,t('أعد الفرن تحت الموقد','Put the oven back under the hob'),()=>edited(x=>Cook18.giveBack(x))).className='line18';
     return box;
   }
   function options(parent,d,run,i) {
@@ -331,6 +330,6 @@ window.Tall18 = (() => {
     }
     if(focus)box.querySelector(focus)?.focus({preventScroll:true});
   }
-  return {TYPE,SIZE,BASE,WALL,is,oven,clean,convert,remove,setKit,fits,refit,place,ends,zones,tops,name,label,below,finish,full,front,plan,opened,model,notes,
+  return {ui:{node,button},candidates,fit,TYPE,SIZE,BASE,WALL,is,oven,clean,convert,remove,setKit,fits,refit,place,ends,zones,tops,name,label,below,finish,full,front,plan,opened,model,notes,
     quick,options,fittings,underHob};
 })();

@@ -71,8 +71,8 @@ window.Parts18 = (() => {
     });
   }
   function kitchen(d) {
-    const parts=[],bases=t(['أدراج','خزانة سفلية','خزانة حوض','وحدة فرن وموقد','غسالة صحون','رفوف سفلية'],
-      ['Drawer base','Base cabinet','Sink base','Oven and hob unit','Dishwasher','Open base']);
+    const parts=[],bases=t(['أدراج','خزانة سفلية','خزانة حوض',null,'غسالة صحون','رفوف سفلية'],
+      ['Drawer base','Base cabinet','Sink base',null,'Dishwasher','Open base']);
     const uppers=t(['خزانة علوية','علوية زجاجية','رفوف علوية',null,'شفاط'],['Wall cabinet','Glass wall cabinet','Open wall shelves',null,'Hood']);
     for(const i of d.lengths.keys())for(const [j,unit] of d.units[i].entries()) {
       const code=run(i)+(j+1);
@@ -80,10 +80,10 @@ window.Parts18 = (() => {
         parts.push({code,run:i,index:j,type:'tall',unit,name:Tall18.name(unit),size:[unit.w,d.h-toe(d),d.depth],finish:finish(d,unit.skin?'upperPaint':'paint'),detail:`${Tall18.below(unit)} · ${Tall18.finish(unit)}`});
         continue;
       }
-      parts.push({code,run:i,index:j,type:'base',unit,name:unit.b===3&&d.custom16?.oven===0?t('وحدة موقد','Hob unit'):bases[unit.b],size:[unit.w,87-toe(d),d.depth],finish:unit.b===4?'—':finish(d),
-        detail:unit.b===0?count(unit.drawers||3,'أدراج','drawers'):''});
-      if(unit.u!==3)parts.push({code:code+'U',run:i,index:j,type:'upper',unit,name:uppers[unit.u],size:[unit.w,d.h-148,null],
-        finish:unit.u===4&&(d.custom16?.hood??1)<2?'—':finish(d,'upperPaint'),detail:''});
+      parts.push({code,run:i,index:j,type:'base',unit,name:unit.b===3?Cook18.unitName(d,unit):bases[unit.b],size:[unit.w,87-toe(d),d.depth],finish:unit.b===4?'—':finish(d),
+        detail:unit.b===0?count(unit.drawers||3,'أدراج','drawers'):Cook18.detail(d,unit)});
+      if(unit.u!==3)parts.push({code:code+'U',run:i,index:j,type:'upper',unit,name:unit.u===4?Cook18.hoodPart(d):uppers[unit.u],size:[unit.w,d.h-148,null],
+        finish:unit.u===4&&!Cook18.painted(d)?'—':finish(d,'upperPaint'),detail:''});
     }
     const stone=Mat6.stones[d.stone][Mat6.lang()],thick=2+(d.custom16?.topThick??2);
     for(const top of tops(d))parts.push({code:top.code,run:top.run,type:'top',name:t('سطح عمل','Worktop'),size:[top.length,thick,d.depth],finish:stone,detail:''});

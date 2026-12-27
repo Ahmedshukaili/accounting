@@ -135,11 +135,12 @@
     } else if(k==='kitchen') {
       const toe=mm(Parts18.toe(d)),h=870-toe,depth=mm(d.depth)-o.overhang-o.front,wallH=mm(d.h)-1480;
       const thick=mm(2+(c.topThick??2)),stone=Mat6.stones[d.stone][Mat6.lang()],lengths=Parts18.net(d);
-      const door=(code,w,height,finish,glass)=>{
+      const door=(code,w,height,finish,glass,push)=>{
         const leaves=w>600?2:1;
         cut(code,glass?t('ضلفة بإطار زجاجي','Glass-framed door'):t('ضلفة','Door'),leaves,height-o.gap,w/leaves-o.gap,o.front,finish,all);
         fit(code,t('مفصلة مخفية','Concealed hinge')+(c.soft?' · '+t('هادئة','soft close'):''),leaves*hinges(height));
-        if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),leaves);
+        if(push)fit(code,t('فتح بالضغط','Push-to-open latch'),leaves);
+        else if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),leaves);
       };
       // A side longer than the board becomes two boxes, joined at the underside of the wall cabinets.
       const tall=(code,unit,w)=>{
@@ -180,11 +181,12 @@
           else {
             const {inner,inside}=carcass(code,w,h,depth,{top:false});
             fit(code,t('قدم قابلة للضبط','Adjustable leg'),w>900?6:4,`${toe} mm`);
-            if(unit.b===0) {
-              const count=unit.drawers||3;
+            if(unit.b===0||Cook18.drawers(d,unit)) {
+              const count=unit.b?2:unit.drawers||3;
               drawers(code,count,w,h/count,inside,true);
               if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),count);
-            } else if(unit.b===3&&c.oven!==0)fit(code,t('فرن وموقد','Oven and hob'),1,t('فتحة حسب كتيّب الجهاز','Cut-out per appliance manual'));
+            } else if(Cook18.kind(d,unit)===0)fit(code,t('فرن وموقد','Oven and hob'),1,t('فتحة حسب كتيّب الجهاز','Cut-out per appliance manual'));
+            else if(Cook18.kind(d,unit)===2)fit(code,t('فرن مدمج تحت سطح العمل','Built-under oven'),1,t('فتحة حسب كتيّب الجهاز','Cut-out per appliance manual'));
             else if(unit.b===5) {
               cut(code,shelf,2,inner-2,inside-20,o.board,board,one);fit(code,t('مسند رف','Shelf pin'),8);
             } else {
@@ -194,8 +196,25 @@
             }
             if([2,3].includes(unit.b)&&w<600)checks.push(`${code}: ${t('عرض الوحدة أقل من ٦٠ سم. راجع الجهاز المختار.','Unit is under 60 cm. Check the chosen appliance.')}`);
           }
+          if(Cook18.kind(d,unit)===1) {
+            fit(code,t('موقد سطحي','Hob'),1,t('فتحة في السطح حسب كتيّب الجهاز','Worktop cut-out per appliance manual'));
+            if(unit.under)checks.push(`${code}: ${t('راجع عمق الموقد وتهويته في الكتيّب قبل قص الدرج العلوي أسفله.','Check the hob depth and ventilation in its manual before cutting the top drawer below it.')}`);
+          }
+          if(Cook18.kind(d,unit)===2)checks.push(`${code}: ${t('جهّز للفرن نقطة كهرباء مستقلة وراجع التهوية خلفه.','Provide a separate electrical point for the oven and check the ventilation behind it.')}`);
+          if(Cook18.hob(d,unit)&&Cook18.down(d)) {
+            fit(code,t('شفاط مدمج في سطح الموقد','Downdraft hood in the hob'),1,t('مع مجرى خلف الوحدة أو فلتر تدوير','With a duct behind the unit or a recirculation filter'));
+            checks.push(`${code}: ${t('راجع كتيّب الشفاط السطحي لمساحة المحرك والمجرى أسفل الموقد قبل القص.','Check the downdraft manual for the motor and duct space below the hob before cutting.')}`);
+          }
           const top=code+'U',upper=Parts18.finish(d,'upperPaint');
-          if(unit.u===4)fit(top,t('شفاط','Hood'),1,`${w} mm`);
+          if(unit.u===4) {
+            fit(top,Cook18.hoodPart(d),1,`${w} mm`);
+            if(Cook18.boxed(d)) {
+              carcass(top,w,wallH,o.wallDepth-o.front);fit(top,t('علّاقة جدارية','Wall hanger'),2);
+              // Drawn without a handle, so it reads as one plain front.
+              door(top,w,wallH-(Cook18.hood(d)===4?60:0),upper,false,true);
+              checks.push(`${top}: ${t('افتح قاع الخزانة وظهرها لجسم الشفاط ومجراه حسب الكتيّب.','Cut the cabinet bottom and back for the hood body and duct per its manual.')}`);
+            } else if(Cook18.hood(d)===7)checks.push(`${top}: ${t('كسوة الشفاط الخشبية تحتاج رسمًا تفصيليًا. قطعها غير محسوبة في هذه القائمة.','The wood canopy needs its own detail drawing. Its pieces are not in this list.')}`);
+          }
           else if(unit.u!==3) {
             const {inner,inside}=carcass(top,w,wallH,o.wallDepth-o.front),shelves=unit.u===0?Math.max(1,Math.ceil(wallH/350)-1):3;
             cut(top,shelf,shelves,inner-2,inside-20,o.board,board,one);

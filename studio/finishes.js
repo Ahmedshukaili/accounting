@@ -120,6 +120,8 @@ window.StudioFinish = (() => {
       s+=rect(x+u/2-1.5,2,3,14,metal[o.tap||0],ink);
     }
     if(m.b===3) {
+      const model=d||{custom16:o};
+      if(!Cook18.hob(model,m)) return Cook18.plan(model,m,x,u,t);
       s+=rect(x+3,4,u-6,t-8,o.hob?'#212529':'#696762',ink,1,2);
       for(const a of [.3,.7]) for(const b of [.3,.7]) {
         const px=x+u*a,py=t*b;
@@ -127,6 +129,7 @@ window.StudioFinish = (() => {
         if(!o.hob) s+=path(`M${px-6} ${py}h12M${px} ${py-6}v12`,ink,2);
         if(o.hob===2) s+=circle(px,py,3,'none','#888');
       }
+      s+=Cook18.plan(model,m,x,u,t);
     }
     return s;
   }
@@ -158,6 +161,7 @@ window.StudioFinish = (() => {
         o.handle===2?rect(x0+1,y-4,w0-2,3,pull):rect(x0+w0*.32,y,w0*.36,2.2,pull,ink,.35,.8);
       // One leaf wider than 60 cm sags on its hinges, so wide cabinets get a pair.
       const leaves=(y,b,color,at)=>(u>60?[x,cx]:[x]).map(left=>panel(left,y,u>60?u/2:u,b,color,style)+handle(at,left,u>60?u/2:u)).join('');
+      const crown=color=>rect(x,0,u,o.cornice===2?9:5,color,ink)+(o.cornice===2?rect(x,3,u,2,'#0005'):'');
       if(m.u===0) s+=leaves(0,a,upper,a-7);
       if(m.u===1||m.u===2) {
         s+=rect(x,0,u,a,o.light===2?'#a88e68':'#50392d',ink);
@@ -167,28 +171,26 @@ window.StudioFinish = (() => {
         if(o.light===2) s+=rect(x+3,3,1.8,a-6,light)+rect(x+u-5,3,1.8,a-6,light);
       }
       if(m.u===4) {
-        const hood=o.hood??1;
-        if(hood===1) s+=rect(x+u*.32,0,u*.36,a-12,'#969697')+path(`M${x} ${a-4}l${u*.32} -11h${u*.36}l${u*.32} 11Z`,ink,1,'#9f9e99');
-        if(hood>1) s+=panel(x,0,u,a,upper,style);
-        if(hood===1||hood===2) s+=rect(x,a-5,u,5,ink);
+        s+=Cook18.hoodFront(d,x,u,a,{upper,panel,style});
+        if(o.cornice&&Cook18.boxed(d)) s+=crown(upper);
       }
       if(m.u<3) {
-        if(o.cornice) s+=rect(x,0,u,o.cornice===2?9:5,upper,ink)+(o.cornice===2?rect(x,3,u,2,'#0005'):'');
+        if(o.cornice) s+=crown(upper);
         if(d.led) s+=rect(x,a,u,16,light+'4d')+rect(x,a,u,2.6,light);
       }
       if(m.b===6) {
         s+=Tall18.front(d,m,x,toe,{leaves,handle,panel,colours:[base,upper],style});
-        if(o.cornice) s+=rect(x,0,u,o.cornice===2?9:5,m.skin?upper:base,ink)+(o.cornice===2?rect(x,3,u,2,'#0005'):'');
-      } else if(m.b===3 && o.oven!==0) {
+        if(o.cornice) s+=crown(m.skin?upper:base);
+      } else if(Cook18.oven(d,m)) {
         const c=o.oven===2?'#b7bab9':'#292827';
         s+=rect(x+1,h-87,u-2,b,c,ink)+rect(x+6,h-70,u-12,42,'#414346',ink,1,2)+rect(x+5,h-77,u-10,3,'#adaca9');
         for(const f of [.22,.78]) s+=circle(x+u*f,h-82,2.4,'#b8bab9');
       } else if(m.b===4) s+=rect(x+1,h-87,u-2,b,'#999e9e',ink)+rect(x+1,h-86,u-2,11,ink)+rect(x+u*.25,h-72,u*.5,2,ink);
       else if(m.b===5) s+=rect(x+1,h-87,u-2,b,'#50392d')+rect(x,h-62,u,2,base)+rect(x,h-37,u,2,base);
       else {
-        if(m.b) s+=leaves(h-87,b,base,h-82);
+        if(m.b && !Cook18.drawers(d,m)) s+=leaves(h-87,b,base,h-82);
         else {
-          const n=m.drawers||3;
+          const n=m.b?2:m.drawers||3;
           s+=panel(x,h-87,u,b,base,style);
           for(let j=0;j<n;j++) {
             const y=h-87+j*b/n;
@@ -204,9 +206,10 @@ window.StudioFinish = (() => {
         const pipe=`M${cx} ${top-2}v-17q0 -7 6 -7t6 7`;
         s+=path(pipe,ink,4.4)+path(pipe,tap,3.3);
       }
-      if(m.b===3) {
+      if(Cook18.hob(d,m)) {
         s+=rect(x+2,top-3,u-4,3,ink);
         for(const f of [.25,.75]) s+=rect(x+u*f-5,top-5,10,2,[ink,'#cf5142','#637178'][o.hob||0]);
+        s+=Cook18.slot(d,x,u,top);
       }
       overlay+=hit(i,x,u)+label(cx,u);
       x+=u;

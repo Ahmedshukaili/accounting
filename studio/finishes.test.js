@@ -6,6 +6,7 @@ global.Mat6={woods:[['','','#986443']],stones:[['','','#f3eee7']]};
 global.Doors={woods:Mat6.woods};
 require('./finishes');
 require('./wardrobe');
+require('./cook18');
 const fx=global.StudioFinish;
 
 test('paint never enters the wood texture lookup, even for a matching colour',()=>{
