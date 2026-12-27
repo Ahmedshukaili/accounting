@@ -156,6 +156,13 @@ def login(s):
                 """                showAlert(data.message || 'تم إرسال الرمز', data.delivery ? 'info' : 'success');
                 if (data.delivery) watchDelivery(data.delivery);
 """)
+    # Said only while WhatsApp is on; PHP drops the newline after a closing tag, so it is doubled.
+    s = replace(s, "$pageTitle = 'تسجيل الدخول - حاسبة النجارة';\n", """$pageTitle = 'تسجيل الدخول - حاسبة النجارة';
+require_once __DIR__ . '/includes/whatsapp_otp.php';
+$otpOnWhatsapp = whatsappOtpConfig($pdo) !== null;
+""")
+    s = replace(s, "أدخل اسمك ورقم هاتفك ثم أكّد برمز التحقق</p>", "أدخل اسمك ورقم هاتفك ثم أكّد <?= $otpOnWhatsapp ? 'بالرمز الذي يصلك على واتساب' : 'برمز التحقق' ?></p>")
+    s = replace(s, '<i class="fas fa-sms"></i> إرسال رمز التحقق\n', "<?= $otpOnWhatsapp ? '<i class=\"fab fa-whatsapp\"></i> إرسال الرمز إلى واتساب' : '<i class=\"fas fa-sms\"></i> إرسال رمز التحقق' ?>\n\n")
     for button in ("send-email-otp", "verify-otp"):
         anchor = f"document.getElementById('btn-{button}').addEventListener('click', async function () {{\n"
         s = replace(s, anchor, anchor + "        deliveryWatch++;\n")

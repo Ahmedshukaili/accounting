@@ -70,7 +70,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         });
         if (!$problems) {
             // Customers lose the old codes once this is on, so Twilio must confirm the setup first.
-            $refused = $row['enabled'] && (whatsappOtpProblems($row) || whatsappOtpInspect($row)['issues']);
+            // A +1 555 sender needs the admin's consent, which lasts while the service stays on with the same sender.
+            $accepted = isset($_POST['accept_virtual'])
+                || ($old['enabled'] === 1 && $old['messaging_sid'] === $row['messaging_sid'] && $old['sender_sid'] === $row['sender_sid']);
+            $refused = $row['enabled'] && (whatsappOtpProblems($row) || array_diff(whatsappOtpInspect($row)['issues'], $accepted ? ['virtual'] : []));
             $values = [$refused ? 0 : $row['enabled']];
             foreach (WHATSAPP_OTP_FIELDS as $field) $values[] = $row[$field];
             $pdo->prepare('REPLACE INTO woodwork_whatsapp_verify (id, enabled, ' . implode(', ', WHATSAPP_OTP_FIELDS) . ') VALUES (1' . str_repeat(', ?', count($values)) . ')')
@@ -85,7 +88,8 @@ $ready = !whatsappOtpProblems($saved);
 if (!$problems) foreach (WHATSAPP_OTP_SUGGESTED as $field => $value) $row[$field] = $row[$field] ?: $value;
 $missing = in_array('login', whatsappOtpProblems($saved), true);
 $check = isset($_GET['check']) && $ready && !$problems ? whatsappOtpInspect($saved) : ['issues' => null, 'sender' => null];
-$issues = $check['issues'];
+$virtual = in_array('virtual', $check['issues'] ?? [], true);
+$issues = $check['issues'] === null ? null : array_values(array_diff($check['issues'], ['virtual']));
 $linkable = $issues && !array_diff($issues, ['link', 'length']);
 $live = whatsappOtpConfig($pdo) !== null;
 $recent = $pdo->prepare('SELECT handle FROM woodwork_otp_deliveries WHERE created_at > ? ORDER BY id DESC LIMIT 3');
@@ -106,7 +110,6 @@ $issueText = [
     'unknown' => 'لم يجد Twilio رقم المرسل بهذا الرمز. راجع الرمز الذي يبدأ بـ XE.',
     'offline' => 'رقم المرسل غير متصل الآن، فلا يمكنه الإرسال.',
     'pool' => 'رقم المرسل ليس في خدمة Messaging. أضفه إليها من Sender Pool.',
-    'virtual' => 'رقم المرسل من أرقام واتساب الافتراضية (يبدأ بـ 1555)، ولا يدعمه Twilio. سجّل رقمًا حقيقيًا للشركة، ثم احذف هذا الرقم من Sender Pool.',
     'link' => 'خدمة Verify غير مرتبطة بخدمة Messaging.',
     'length' => 'طول الرمز في خدمة Verify ليس 6 أرقام، والموقع يطلب 6.',
 ];
@@ -165,7 +168,7 @@ small{display:block;color:#6d5c4b;margin-top:4px}
 .switch input{width:20px;height:20px}
 button{margin-top:18px;min-height:44px;padding:8px 24px;border:0;border-radius:8px;background:#6b4423;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 .note{padding:10px 14px;border-radius:8px;margin-top:12px;background:#efe6da}
-.on{background:#e2f1e4}.bad{background:#fbe6e4}
+.on{background:#e2f1e4}.warn{background:#fff0c9}.bad{background:#fbe6e4}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;white-space:nowrap}
 th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
@@ -180,12 +183,13 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
 <?php if ($missing): ?><div class="note bad" role="alert">لم يُحفظ مفتاح Twilio بعد. اكتبه في الخانات أدناه.</div><?php endif; ?>
 <?php if ($notice): ?><div class="note bad" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 <?php if ($problems): ?><div class="note bad" role="alert">لم يُحفظ شيء. راجع: <?= $h(implode('، ', array_map(function ($field) use ($labels) { return $labels[$field]; }, $problems))) ?>.</div><?php endif; ?>
-<?php if (isset($_GET['refused'])): ?><div class="note bad" role="alert">حُفظت البيانات، لكن الخدمة لم تعمل لأن الفحص لم يكتمل.</div><?php elseif (isset($_GET['saved']) && !$problems): ?><div class="note on" role="status">تم الحفظ.</div><?php endif; ?>
+<?php if (isset($_GET['refused'])): ?><div class="note bad" role="alert">حُفظت البيانات، لكن الخدمة لم تعمل<?= $virtual && !$issues ? '. وافق على التنبيه أدناه، ثم شغّلها مرة أخرى.' : ' لأن الفحص لم يكتمل.' ?></div><?php elseif (isset($_GET['saved']) && !$problems): ?><div class="note on" role="status">تم الحفظ.</div><?php endif; ?>
 <?php if (($_GET['linked'] ?? '') === '0'): ?><div class="note bad" role="alert">لم يقبل Twilio الربط. حاول مرة أخرى.</div><?php endif; ?>
 <?php if (isset($_GET['test'])): ?><div class="note <?= $_GET['test'] === 'pending' ? 'on' : 'bad' ?>" role="status"><?= $_GET['test'] === 'pending' ? 'قبل Twilio رسالة التجربة. حدّث الصفحة بعد ثوانٍ لترى هل وصلت.' : 'رفض Twilio رسالة التجربة. السبب في الجدول.' ?></div><?php endif; ?>
 <?php if ($issues === []): ?><div class="note on" role="status">الفحص سليم: المفتاح يعمل، والخدمتان مرتبطتان، ورقم المرسل متصل.</div>
 <?php elseif ($issues): ?><div class="note bad" role="alert"><strong>نتيجة الفحص</strong><ul><?php foreach ($issues as $issue): ?><li><?= $h($issueText[$issue]) ?></li><?php endforeach; ?></ul>
 <?php if ($linkable): ?><form method="post" action="whatsapp_otp.php"><input type="hidden" name="token" value="<?= $h($csrf) ?>"><button type="submit" name="action" value="link">اربط الخدمتين الآن</button></form><?php endif; ?></div><?php endif; ?>
+<?php if ($virtual): ?><div class="note warn" role="alert"><strong>تنبيه:</strong> رقم المرسل من أرقام واتساب الافتراضية (يبدأ بـ 1555)، ويقول Twilio إنه لا يدعمها. قد يقتصر على 5 رسائل في اليوم حتى يعتمد واتساب اسم الشركة. إذا لم يصل الرمز، يظهر للعميل خيار البريد بعد المحاولة الثانية. الأفضل تسجيل رقم حقيقي للشركة.</div><?php endif; ?>
 <?php if ($check['sender']): $found = $check['sender']; ?><div class="note" role="status">رقم المرسل: <strong dir="ltr"><?= $h($found['number']) ?></strong><?= $found['name'] !== '' ? ' (' . $h($found['name']) . ')' : '' ?>. الحالة: <strong><?= $h($senderText[$found['status']] ?? $found['status']) ?></strong>.<?php if ($found['limit'] !== ''): ?> حد الرسائل: <span dir="ltr"><?= $h($found['limit']) ?></span>.<?php endif; ?></div><?php endif; ?>
 <section>
 <h2>1. بيانات Twilio والتشغيل</h2>
@@ -209,6 +213,8 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
 <small>هذه البيانات لرمز الدخول عبر واتساب فقط. بيانات Twilio في صفحة الإعدادات لا تتغير.</small>
 <label class="switch"><input type="checkbox" name="enabled" value="1"<?= $row['enabled'] ? ' checked' : '' ?>> تشغيل رمز الدخول عبر واتساب للعملاء</label>
 <small>لا يعمل إلا إذا نجح الفحص. جرّب على رقمك قبل التشغيل.</small>
+<?php if ($virtual): ?><label class="switch"><input type="checkbox" name="accept_virtual" value="1"<?= $live ? ' checked' : '' ?>> أوافق على استخدام رقم 1555 رغم التنبيه</label>
+<?php endif; ?>
 <button type="submit" name="action" value="save">حفظ وفحص</button>
 </form>
 </section>

@@ -232,7 +232,7 @@ const tests = {
     assert.equal(row()[3], SECRET);
     const wrong = await client().post(page, { token, action: 'save', service_sid: 'x', messaging_sid: MESSAGING, account_sid: ACCOUNT, api_key: KEY, api_secret: 'typed-secret-value-1234567' }, cookie);
     assert.ok(!wrong.text.includes('typed-secret-value'), 'not echoed after an error');
-    const refused = async (match, fields = {}) => { await save({ enabled: 1, ...fields }); assert.equal(row()[0], '0'); assert.match(await get('?check=1'), match); };
+    const refused = async (match, fields = {}) => { await save({ enabled: 1, ...fields }); assert.equal(row()[0], '0'); assert.match(await get('?check=1&refused=1'), match); };
     await refused(/ليس حساب هذا المفتاح/, { account_sid: 'AC' + '0'.repeat(32) });
     mode('limited'); await refused(/نوع Standard/); mode('delivered');
     twilio(true, undefined, 6, 'OFFLINE'); await refused(/غير متصل/);
@@ -240,7 +240,18 @@ const tests = {
     await refused(/ليس في خدمة Messaging/, { sender_sid: SENDER(9) });
     text = await get('?check=1');
     assert.match(text, /\+15550000001/); assert.match(text, /أرقام واتساب الافتراضية/);
-    twilio(true, ['whatsapp:+15550000001']); await refused(/أرقام واتساب الافتراضية/);
+    twilio(true, ['whatsapp:+15550000001']); await refused(/وافق على التنبيه أدناه/);
+    text = await get('?check=1');
+    assert.match(text, /أرقام واتساب الافتراضية/); assert.match(text, /name="accept_virtual" value="1">/);
+    await save({ enabled: 1, accept_virtual: 1 }); assert.equal(row()[0], '1', 'on once the admin accepts');
+    text = await get('?check=1');
+    assert.match(text, /الخدمة تعمل الآن/); assert.match(text, /name="accept_virtual" value="1" checked/);
+    await save({ enabled: 1 }); assert.equal(row()[0], '1', 'saving again does not switch it off');
+    await save({}); assert.equal(row()[0], '0', 'the off switch works');
+    await refused(/وافق على التنبيه أدناه/);
+    twilio(true, ['whatsapp:+15550000001'], 6, 'OFFLINE'); await refused(/غير متصل/, { accept_virtual: 1 });
+    twilio(false, ['whatsapp:+15550000001']); await refused(/اربط الخدمتين الآن/, { accept_virtual: 1 });
+    mode('limited'); await refused(/نوع Standard/, { accept_virtual: 1 }); mode('delivered');
     write('login', {}); await refused(/Twilio رفض الدخول/);
     twilio(); assert.equal(await save({ account_sid: '', api_key: '' }), 302);
     assert.deepEqual(row(), ['0'], 'clearing the key also clears its secret');
@@ -279,6 +290,15 @@ const tests = {
       enable();
     }
     sql("DELETE FROM woodwork_settings WHERE setting_key = 'calculator_require_otp_verification'");
+  },
+  async 'the sign-in page names WhatsApp only while it is on'() {
+    const page = async file => (await fetch(`${SITE}/woodwork/${file}.php`)).text();
+    enable(); let text = await page('login');
+    assert.match(text, /إرسال الرمز إلى واتساب/); assert.match(text, /بالرمز الذي يصلك على واتساب/);
+    enable(0); text = await page('login');
+    assert.ok(!/fa-whatsapp|إرسال الرمز إلى واتساب|يصلك على واتساب/.test(text));
+    const start = html => html.slice(0, html.indexOf('let phoneOtpTrials'));
+    assert.equal(start(text), start(await page('login0')), 'the page itself is unchanged while off');
   },
   async 'switched off: the same requests and replies as the original files, and no limit'() {
     enable(0); mode('queued');
