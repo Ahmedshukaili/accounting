@@ -156,7 +156,7 @@ html.proDesk #atelier.studio17 :is(.panelks,#controls4) {
 #atelier.studio17 #spec15 :is(td,th) {padding:6px 2px}
 #atelier.studio17 .inspector17:not([data-tab=sheet]) :is(#spec15,#detail4,.proActions,[data-fold=project]),
 #atelier.studio17 .inspector17:not([data-tab=paint]) :is([data-fold=paint],[data-group=paint]),
-#atelier.studio17 .inspector17:not([data-tab=tune]) :is([data-fold=fittings],[data-fold=production]),
+#atelier.studio17 .inspector17:not([data-tab=tune]) :is([data-fold=tall],[data-fold=fittings],[data-fold=production]),
 #atelier.studio17 .inspector17:not([data-tab=size]) [data-group=size],
 #atelier.studio17 .inspector17:not([data-tab=space]) .tool18,
 #atelier.studio17 .inspector17:is([data-tab=size],[data-tab=layout],[data-tab=space]) #opts16,

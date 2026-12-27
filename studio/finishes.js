@@ -111,8 +111,9 @@ window.StudioFinish = (() => {
     return s+path(`M${left-6} ${h+1}H${right+6}`,ink)+'</g>';
   }
 
-  function planUnit(x,u,t,m,o) {
+  function planUnit(x,u,t,m,o,d) {
     let s='';
+    if(m.b===6 && d) return Tall18.plan(x,u,t,m,m.skin?paint(o.upperPaint,Mat6.woods[d.upper][2]):paint(o.paint,Mat6.woods[d.tone][2]));
     if(m.b===2 && o.sink!==2) {
       const n=o.sink===1?2:1, size=(u-8)/n;
       for(let i=0;i<n;i++) s+=rect(x+4+i*size,7,size-1,t-12,'#aebbbf',ink,.8,3)+circle(x+4+(i+.5)*size,t*.52,2,ink);
@@ -150,6 +151,7 @@ window.StudioFinish = (() => {
     }
     const light=['#ffe2a0','#f6fbff','#d2eeff'][o.ledTone||0];
     const pull=[ink,'#eec170','#cdd1d2'][d.pull];
+    const tall=d.units[run].some(m=>m.b===6)&&window.Tall18;
     for(const [i,m] of d.units[run].entries()) {
       const u=m.w, cx=x+u/2;
       const handle=(y,x0=x,w0=u)=>!pull||o.handle===3?'':o.handle===1?circle(x0+w0/2,y,2.4,pull):
@@ -174,7 +176,10 @@ window.StudioFinish = (() => {
         if(o.cornice) s+=rect(x,0,u,o.cornice===2?9:5,upper,ink)+(o.cornice===2?rect(x,3,u,2,'#0005'):'');
         if(d.led) s+=rect(x,a,u,16,light+'4d')+rect(x,a,u,2.6,light);
       }
-      if(m.b===3 && o.oven!==0) {
+      if(m.b===6) {
+        s+=Tall18.front(d,m,x,toe,{leaves,handle,panel,colours:[base,upper],style});
+        if(o.cornice) s+=rect(x,0,u,o.cornice===2?9:5,m.skin?upper:base,ink)+(o.cornice===2?rect(x,3,u,2,'#0005'):'');
+      } else if(m.b===3 && o.oven!==0) {
         const c=o.oven===2?'#b7bab9':'#292827';
         s+=rect(x+1,h-87,u-2,b,c,ink)+rect(x+6,h-70,u-12,42,'#414346',ink,1,2)+rect(x+5,h-77,u-10,3,'#adaca9');
         for(const f of [.22,.78]) s+=circle(x+u*f,h-82,2.4,'#b8bab9');
@@ -206,8 +211,12 @@ window.StudioFinish = (() => {
       overlay+=hit(i,x,u)+label(cx,u);
       x+=u;
     }
-    s+=rect(-2,top,w+4,counter,stone,ink,.8,o.edge===1?counter/2:0);
-    if(o.edge===2) s+=rect(-1,top+counter/2,w+2,counter/2,'#0004');
+    // The worktop overhangs at the ends of the run and stops flush at a tall cabinet.
+    for(const [from,length] of tall?tall.tops(d.units[run],w):[[0,w]]) {
+      const l=from?0:1,r=from+length<w?0:1;
+      s+=rect(from-2*l,top,length+2*(l+r),counter,stone,ink,.8,o.edge===1?counter/2:0);
+      if(o.edge===2) s+=rect(from-l,top+counter/2,length+l+r,counter/2,'#0004');
+    }
     return s+overlay;
   }
   return {palette, valid, paint, rect, path, circle, pane, door, kitchen, planUnit};

@@ -49,11 +49,11 @@
     const one=t('الحافة الأمامية','Front edge'),all=t('الحواف الأربع','All four edges');
     const side=t('جانب','Side'),shelf=t('رف متحرك','Adjustable shelf'),fixed=t('رف ثابت','Fixed shelf');
     const slideName=t('مجرى درج','Drawer slide pair')+' · '+(k==='closet'?['',t('هادئ','soft close')][c.runner||0]||'':c.soft?t('هادئ','soft close'):'');
-    function drawers(code,count,w,faceH,depth,outer) {
+    function drawers(code,count,w,faceH,depth,outer,front=Parts18.finish(d)) {
       const length=slide(depth-10);
       if(!length){checks.push(`${code}: ${t('العمق لا يتسع لمجرى درج قياسي.','Depth does not fit a standard drawer slide.')}`);return}
       const boxW=w-2*o.board-26,boxH=Math.max(70,Math.min(faceH-40,200));
-      cut(code,t('وجه درج','Drawer front'),count,(outer?w:w-2*o.board)-o.gap,faceH-o.gap,o.front,Parts18.finish(d),all,{grain:'w'});
+      cut(code,t('وجه درج','Drawer front'),count,(outer?w:w-2*o.board)-o.gap,faceH-o.gap,o.front,front,all,{grain:'w'});
       cut(code,t('جانب درج','Drawer side'),2*count,length,boxH,o.board,board,t('الحافة العلوية','Top edge'));
       cut(code,t('مقدمة وظهر درج','Drawer box front and back'),2*count,boxW-2*o.board,boxH,o.board,board,t('الحافة العلوية','Top edge'));
       cut(code,t('قاع درج','Drawer bottom'),count,boxW,length,o.back,back);
@@ -120,9 +120,41 @@
         fit(code,t('مفصلة مخفية','Concealed hinge')+(c.soft?' · '+t('هادئة','soft close'):''),leaves*hinges(height));
         if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),leaves);
       };
+      // A side longer than the board becomes two boxes, joined at the underside of the wall cabinets.
+      const tall=(code,unit,w)=>{
+        const front=Parts18.finish(d,unit.skin?'upperPaint':'paint'),whole=mm(d.h)-toe,lower=1480-toe;
+        const boxes=whole>o.sheetL-2*o.trim?[lower,mm(d.h)-1480]:[whole],zones=Tall18.zones(d,unit,Parts18.toe(d));
+        let inner,inside;
+        for(const height of boxes)({inner,inside}=carcass(code,w,height,depth));
+        const levels=zones.slice(1).filter(z=>(z.type!=='drawer')&&!(z.type==='upper'&&boxes.length>1)||z.from===87).map(z=>z.from);
+        cut(code,fixed,levels.length,inner,inside,o.board,board,one);
+        fit(code,t('رف ثابت عند الارتفاع','Fixed shelf at height'),levels.length,levels.map(n=>mm(n)).join(' / ')+' mm');
+        for(const z of zones) {
+          const height=mm(z.to-z.from);
+          if(z.type==='drawer') {
+            drawers(code,1,w,height,inside,true,front);
+            if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),1);
+          } else if(z.type==='door'||z.type==='upper')door(code,w,height,front);
+          else {
+            fit(code,z.type==='oven'?t('فرن مدمج','Built-in oven'):t('ميكروويف مدمج','Built-in microwave'),1,
+              `${Tall18.finish(unit)} · ${t('الفتحة الداخلية','clear opening')} ${600-2*o.board} × ${height-o.board} mm · ${t('من ارتفاع','from height')} ${mm(z.from)} mm`);
+            if(w>600) {
+              cut(code,t('لوح جانب الجهاز','Panel beside the appliance'),2,height,(w-600)/2,o.front,front,one);
+              cut(code,t('جانب داخلي للجهاز','Inner side for the appliance'),2,height-o.board,inside,o.board,board,one);
+            }
+          }
+        }
+        const shelves=Math.max(1,Math.ceil(wallH/350)-1);
+        cut(code,shelf,shelves,inner-2,inside-20,o.board,board,one);fit(code,t('مسند رف','Shelf pin'),shelves*4);
+        fit(code,t('قدم قابلة للضبط','Adjustable leg'),w>900?6:4,`${toe} mm`);
+        fit(code,t('تثبيت بالجدار ضد الانقلاب','Wall fixing against tipping'),2);
+        checks.push(`${code}: ${t('راجع كتيّب الجهاز لمقاس الفتحة والتهوية خلفه، وجهّز له نقطة كهرباء مستقلة.','Check the appliance manual for the opening size and rear ventilation, and provide a separate electrical point.')}`);
+        if(w<600)checks.push(`${code}: ${t('عرض الوحدة أقل من ٦٠ سم. راجع الجهاز المختار.','Unit is under 60 cm. Check the chosen appliance.')}`);
+      };
       for(const i of d.lengths.keys()) {
         for(const [j,unit] of d.units[i].entries()) {
           const code=run(i)+(j+1),w=mm(unit.w),finish=Parts18.finish(d);
+          if(Tall18.is(unit)){tall(code,unit,w);continue}
           if(unit.b===4)fit(code,t('غسالة صحون','Dishwasher'),1,`${w} mm ${t('فتحة','opening')}`);
           else {
             const {inner,inside}=carcass(code,w,h,depth,{top:false});
@@ -152,9 +184,10 @@
           }
         }
         cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,d.plinth===2?t('ألمنيوم','Aluminium'):d.plinth===1?Parts18.finish(d):t('داكن','Dark'),one,{split:true,sheet:d.plinth!==2});
-        const length=mm(i?d.lengths[i]-d.depth:d.lengths[i]);
-        cut('T'+run(i),t('سطح عمل','Worktop'),1,length,mm(d.depth),thick,stone,t('الحافة الظاهرة','Exposed edge'),{sheet:false});
-        if(c.splash)cut(run(i),t('كسوة خلفية','Splashback'),1,length,c.splash===1?100:570,'—',stone);
+        for(const top of Parts18.tops(d).filter(top=>top.run===i)) {
+          cut(top.code,t('سطح عمل','Worktop'),1,mm(top.length),mm(d.depth),thick,stone,t('الحافة الظاهرة','Exposed edge'),{sheet:false});
+          if(c.splash)cut(run(i),t('كسوة خلفية','Splashback'),1,mm(top.length),c.splash===1?100:570,'—',stone);
+        }
       }
       const corner=Corner9.geom(d);
       if(corner) {

@@ -184,6 +184,7 @@ function installStudio(catalogs) {
     product=k;language=en();part='paint';
     panel.replaceChildren();
     paintBox(fold(t('ألوان سادة','Solid colours'),'paint',true),k);
+    if(k==='kitchen')node('div',fold(t('الفرن والميكروويف في دولاب طولي','Oven and microwave in a tall cabinet'),'tall',true)).id='tallFit18';
     const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings',true);
     const production=fold(t('مواصفات التنفيذ','Production details'),'production');
     const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة. القطع المخفية لا تظهر في الواجهة.','Visible fittings appear on compatible units. Concealed hardware is not shown.'));
@@ -223,6 +224,7 @@ function installStudio(catalogs) {
       const value=String(d[field.dataset.opt]??(field.tagName==='SELECT'?0:''));
       if(field.value!==value) field.value=value;
     }
+    if(k==='kitchen')Tall18.fittings(q('#tallFit18'));
     syncPaint();summary();
   }
   window.studio16Summary=(plain=false)=>[t('خيارات التخصيص','Custom options'),...lines(plain)].join('\n');

@@ -14,7 +14,7 @@ def version_entry(entry, assets):
     entry, count = re.subn(r"<title>" + title + r"(?: 1[78])? \|", f"<title>{title} 18 |", entry)
     if count != 1:
         raise ValueError("Unexpected studio title")
-    for name in ("desk10/plan.js", "desk10/suite.js", "pro14.js", "pro15.js", "pro16.css", "pro16.js", "view15.js"):
+    for name in ("desk10/editor.js", "desk10/plan.js", "desk10/suite.js", "pro14.js", "pro15.js", "pro16.css", "pro16.js", "view15.js"):
         path = "/assets/" + name
         digest = sha256((assets / name).read_bytes()).hexdigest()[:12]
         entry, count = re.subn(

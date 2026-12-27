@@ -7,7 +7,7 @@ window.Kitchen18 = (() => {
   const int=(v,a,b,f)=>Number.isFinite(v)?clamp(Math.round(v),a,b):f;
   const comma=()=>t('، ',', ');
   const copy=d=>JSON.parse(JSON.stringify(d));
-  const WALL=12, FLAP={3:50,4:65}, EPS=.6;
+  const WALL=12, FLAP={3:50,4:65,6:[50,40,50]}, EPS=.6;
   const wallNames=[['الجدار الرئيسي','Main wall'],['الجدار الأيسر','Left wall'],['الجدار الأيمن','Right wall'],['الجدار المقابل','Opposite wall']];
   const kinds={window:['نافذة','Window'],door:['باب','Door']};
   const services={
@@ -18,7 +18,7 @@ window.Kitchen18 = (() => {
     ['للخارج · المفصلة عند البداية','Outward, hinge at start'],['للخارج · المفصلة عند النهاية','Outward, hinge at end']];
   const limits={window:{w:[30,400],h:[30,250],sill:[0,250]},door:{w:[60,300],h:[180,300],sill:[0,0]}};
   const ink='#34291f', good='#1f6a58', bad='#bf3a22', picked='#cc7a27';
-  const baseNames=[['أدراج','Drawers'],['ضلفة','Cabinet'],['حوض','Sink'],['موقد','Hob'],['غسالة صحون','Dishwasher'],['رفوف','Shelves']];
+  const baseNames=[['أدراج','Drawers'],['ضلفة','Cabinet'],['حوض','Sink'],['موقد','Hob'],['غسالة صحون','Dishwasher'],['رفوف','Shelves'],['دولاب طولي','Tall cabinet']];
 
   function clean(raw) {
     const o=raw&&typeof raw==='object'?raw:{};
@@ -141,14 +141,17 @@ window.Kitchen18 = (() => {
   // Swept plan area of an open base unit. Allowances: drawer 45–50, oven 50, dishwasher 65 cm.
   function openShapes(d,unit) {
     const {m,a,f}=unit,T=d.depth,w=m.w;
-    const flap=m.b===4?FLAP[4]:m.b===3&&(d.custom16?.oven??1)!==0?FLAP[3]:m.b===0?clamp(T-12,45,50):0;
+    // The appliance door drops over the drawers, so the longer of the two counts.
+    const tall=m.b===6?Math.max(FLAP[6][m.kit||0],m.low&&m.kit!==2?0:clamp(T-12,45,50)):0;
+    const flap=tall||(m.b===4?FLAP[4]:m.b===3&&(d.custom16?.oven??1)!==0?FLAP[3]:m.b===0?clamp(T-12,45,50):0);
     if(m.b===5)return [];
-    if(flap)return [{kind:m.b===0?'drawer':'flap',reach:flap,p:[at(f,a,T),at(f,a+w,T),at(f,a+w,T+flap),at(f,a,T+flap)]}];
+    const drop=flap?[{kind:m.b===0?'drawer':'flap',reach:flap,p:[at(f,a,T),at(f,a+w,T),at(f,a+w,T+flap),at(f,a,T+flap)]}]:[];
+    if(flap&&!(tall&&m.low&&m.kit!==2))return drop;
     const leaf=(from,sign,r)=>{
       const pivot=at(f,from,T),shut=f.u.map(n=>n*sign);
       return {kind:'leaf',pivot,shut,open:f.v,r,p:sector(pivot,shut,f.v,r)};
     };
-    return w>60?[leaf(a,1,w/2),leaf(a+w,-1,w/2)]:[leaf(a,1,w)];
+    return [...drop,...w>60?[leaf(a,1,w/2),leaf(a+w,-1,w/2)]:[leaf(a,1,w)]];
   }
   const isOpen=(d,run,i)=>!!d.room18?.open.includes(run+'-'+i)&&d.units?.[run]?.[i]?.b!==5;
   const runName=(d,i)=>d.shape===1&&i===1?t('العودة','Return'):[t('الرئيسي','Main'),t('الأيسر','Left'),t('الأيمن','Right')][i];
@@ -284,6 +287,8 @@ window.Kitchen18 = (() => {
           const high=geo.units.filter(u=>u.m.u!==3&&hits(p,u.upper));
           if(m.sill+m.h>148&&m.sill<d.h&&(high.length||inCorner))
             add('upper',`${name}: ${t('خلف الخزائن العلوية','behind the wall cabinets')}${high.length?' '+high.map(u=>unitName(d,u)).join(comma()):' '+t('في الركن','in the corner')}`,{opening:i,units:high.map(u=>u.id)});
+          const tall=face.filter(u=>u.m.b===6);
+          if(tall.length&&m.sill<d.h)add('tallWindow',`${name}: ${t('خلف الدولاب الطولي','behind the tall cabinet')} ${tall.map(u=>unitName(d,u)).join(comma())}`,{opening:i,units:tall.map(u=>u.id)});
           if(body&&m.sill<top)add('sill',`${name}: ${t('الجلسة أخفض من سطح العمل','sill is below the worktop')} (${m.sill} < ${top} ${t('سم','cm')})`,{opening:i});
         }
       });
@@ -296,6 +301,7 @@ window.Kitchen18 = (() => {
         for(const a of aisles(d,geo))if(a.low)add('aisle',`${t('ممر الجزيرة إلى','Island aisle to')} ${a.name}: ${a.cm} ${t('سم، أقل من','cm, below')} ${o.aisle} ${t('سم','cm')}`,{island:1});
       }
     }
+    for(const {kind,unit,text} of window.Tall18?.notes(d,geo)||[])add(kind,`${t('الدولاب الطولي','Tall cabinet')} (${unitName(d,unit)}) ${text}`,{units:[unit.id]});
     for(const {unit,why} of clashes(d,geo))add('open',`${t('عند فتح','Opening')} ${unitName(d,unit)}: ${t('يصطدم مع','hits')} ${why.join(comma())}`,{units:[unit.id],open:1});
     return list;
   }
@@ -334,7 +340,7 @@ window.Kitchen18 = (() => {
   }
   const signature=d=>JSON.stringify([d.shape,d.w,d.shape?d.b:0,d.shape===2?d.c:0,d.shape===1?d.returnSide:0,d.island,
     d.island&&d.room18.on?[geometry(d).island.x,geometry(d).island.y].map(n=>Math.round(n/10)):0,
-    d.units.slice(0,d.shape+1).map(run=>{let x=0;return run.flatMap(m=>{x+=m.w;return m.b>1&&m.b<5?[[m.b,Math.round((x-m.w/2)/20)]]:[]})})]);
+    d.units.slice(0,d.shape+1).map(run=>{let x=0;return run.flatMap(m=>{x+=m.w;return m.b>1&&m.b!==5?[[m.b,Math.round((x-m.w/2)/20)]]:[]})})]);
   function centreIsland(d,il,iw) {
     const geo=geometry(d),{room,T}=geo,m=d.room18.aisle;
     const x0=geo.left?T:room.x0,x1=geo.right?d.w-T:room.x1;
@@ -353,7 +359,7 @@ window.Kitchen18 = (() => {
     const doors=d.room18.openings.filter(m=>m.type==='door'&&m.wall===wall&&m.pos<len);
     return doors.reduce((n,m)=>Math.min(n,fromEnd?len-m.pos-m.w-5:m.pos-5),len);
   }
-  const blocking=new Set(['blocked','swing','upper','island','aisle']);
+  const blocking=new Set(['blocked','swing','upper','island','aisle','tallWindow']);
   function alternatives(source) {
     const key=JSON.stringify([source.shape,source.w,source.h,source.b,source.c,source.depth,source.corner,source.gap,source.returnSide,
       source.island,source.il,source.iw,source.units,{...source.room18,open:0},document.documentElement.lang]);
@@ -364,7 +370,9 @@ window.Kitchen18 = (() => {
     const all=now.units.slice(0,now.shape+1).flat();
     const count=b=>all.filter(m=>m.b===b).length;
     const washer=count(4)>0;
-    const uppers=all.filter(m=>m.u<4).map(m=>m.u);
+    const uppers=all.filter(m=>m.u<4&&m.b!==6).map(m=>m.u);
+    // Tall cabinets keep their settings and move to a free end of the new layout.
+    const talls=all.filter(m=>m.b===6).map(m=>({...m,w:Math.max(60,m.w)})),wide=talls.reduce((n,m)=>n+m.w,0);
     const look=[0,1,2,3].sort((a,b)=>uppers.filter(u=>u===b).length-uppers.filter(u=>u===a).length)[0];
     const seen=new Set([signature(now)]),result=[];
     // A layout states where the sink and hob go: [run, 0..1 along it, or null for a wall position].
@@ -384,11 +392,16 @@ window.Kitchen18 = (() => {
         return (q[0]-f.o[0])*f.u[0]+(q[1]-f.o[1])*f.u[1];
       };
       const target=(spec,run)=>spec.p!==undefined?local(run,spec.p):list[run].len*spec.f;
+      const ends=!wide?[null]:d.shape===0?[[0,'tail'],[0,'lead']]:d.shape===2?[[1,'lead'],[2,'tail']]:[[0,corner.right?'lead':'tail'],[1,corner.right?'tail':'lead']];
+      if(wide)ends.sort((p,q)=>[sink.run,hob.run].filter(r=>r===p[0]).length-[sink.run,hob.run].filter(r=>r===q[0]).length);
+      const build=end=>{
       const units=[];
-      for(const [run,f] of list.entries()) {
+      for(const [run,wall] of list.entries()) {
+        const side=end?.[0]===run?end[1]:'',before=side==='lead'?wide:0,f=side?{...wall,len:wall.len-wide}:wall;
+        if(f.len<0)return null;
         const apps=[];
-        if(sink.run===run)apps.push({b:2,at:target(sink,run)});
-        if(hob.run===run)apps.push({b:3,at:target(hob,run)});
+        if(sink.run===run)apps.push({b:2,at:target(sink,run)-before});
+        if(hob.run===run)apps.push({b:3,at:target(hob,run)-before});
         apps.sort((a,b)=>a.at-b.at);
         // Corner cabinets stay free of appliances; in a U the legs also hide the first and last units.
         const hidden=d.shape===2&&run===0?Math.max(60,Math.min(100,d.depth+5)):0;
@@ -398,11 +411,12 @@ window.Kitchen18 = (() => {
         if(!apps.length)row=hidden?[{w:hidden,b:1},...plain(f.len-2*hidden)||[],{w:hidden,b:1}]:plain(f.len);
         else {
           const l=f.len-2*hidden,opt=hidden||!near?{}:{[near]:35};
+          if(side)opt[side]=35;
           for(const a of apps)a.at-=hidden;
           // A hood cannot hang in front of a window.
           const cooker=apps.find(a=>a.b===3);
           if(cooker&&geo.room)cooker.avoid=d.room18.openings.filter(m=>m.type==='window'&&m.wall===f.wall&&m.sill+m.h>148&&m.sill<d.h)
-            .map(m=>[local(run,m.pos)-hidden,local(run,m.pos+m.w)-hidden].sort((a,b)=>a-b));
+            .map(m=>[local(run,m.pos)-hidden-before,local(run,m.pos+m.w)-hidden-before].sort((a,b)=>a-b));
           const j=apps.findIndex(a=>a.b===2),rows=[apps];
           // The dishwasher goes on whichever side of the sink keeps both nearer their targets.
           if(washer&&j>=0) {
@@ -413,9 +427,14 @@ window.Kitchen18 = (() => {
           row=l>0?best(opt)||best({...opt,apart:0}):null;
           if(row&&hidden)row=[{w:hidden,b:1},...row,{w:hidden,b:1}];
         }
-        if(!row||row.reduce((n,m)=>n+m.w,0)!==f.len)return;
-        units.push(row.map((m,i)=>({drawers:3,w:m.w,b:m.b===1&&(row[i-1]?.b===3||row[i+1]?.b===3)?0:m.b,u:m.b===3?4:look})));
+        if(!row||row.reduce((n,m)=>n+m.w,0)!==f.len)return null;
+        const plainRow=row.map((m,i)=>({drawers:3,w:m.w,b:m.b===1&&(row[i-1]?.b===3||row[i+1]?.b===3)?0:m.b,u:m.b===3?4:look}));
+        units.push(side==='lead'?[...copy(talls),...plainRow]:side?[...plainRow,...copy(talls)]:plainRow);
       }
+      return units;
+      };
+      const units=ends.reduce((done,end)=>done||build(end),null);
+      if(!units)return;
       d.units=units;
       if(!units.flat().some(m=>m.b===0)) {
         const spare=units.flat().find(m=>m.b===1);
@@ -426,7 +445,7 @@ window.Kitchen18 = (() => {
         for(const m of d.room18.openings)if(m.type==='window'&&m.sill+m.h>148&&m.sill<d.h)
           for(const u of wide.units)if(hits(strip(W[m.wall],m),u.upper)) {
             if(u.m.b===3)return;
-            u.m.u=3;
+            if(u.m.b!==6)u.m.u=3;
           }
       }
       const id=signature(d);
@@ -664,7 +683,8 @@ window.Kitchen18 = (() => {
             s+=`<path d="M${x+4} ${n2(top-drop+1)}H${x+w-4}L${x+w+1} ${n2(top)}H${x-1}Z" fill="#e0ceb0" stroke="${ink}" stroke-width=".6"/>`;
             s+=block(x-1,top,w+2,Math.max(5,step-drop-1.5),wood,ink,.8);
           }
-        } else if(m.b===3&&(o.oven??1)!==0||m.b===4) {
+        } else if(m.b===6)s+=Tall18.opened(d,m,x,toe,m.skin?window.StudioFinish?.paint(o.upperPaint,Mat6.woods[d.upper][2])||wood:wood);
+        else if(m.b===3&&(o.oven??1)!==0||m.b===4) {
           const top=m.b===3?17:11,low=d.h-toe;
           s+=block(x+2,y+top,w-4,h-top-8,'#1d1c1b',ink,.8);
           for(const r of [.35,.65])s+=block(x+4,y+top+(h-top)*r,w-8,1.4,'#9a9c9c');
@@ -679,7 +699,8 @@ window.Kitchen18 = (() => {
           leaf(x+.5,1,w>60?w/2:w);
           if(w>60)leaf(x+w-.5,-1,w/2);
         }
-        s+=block(x+.5,y-.5,w-1,h+1,'none',c,clash.has(run+'-'+i)?2.6:1.6);
+        const high=m.b===6?d.h-87:0;
+        s+=block(x+.5,y-.5-high+(high?1:0),w-1,h+1+high,'none',c,clash.has(run+'-'+i)?2.6:1.6);
       }
       x+=w;
     }
@@ -843,7 +864,7 @@ window.Kitchen18 = (() => {
     if(geo.corner&&geo.g.i===3)s+=draw(path(geo.corner.p,true),ink,3,'#d9bd94');
     if(geo.island)s+=draw(path(geo.island.p,true),ink,3,'#d9bd94');
     for(const u of geo.units) {
-      const fillColour={2:'#5fa3c4',3:'#26292b',4:'#8d999c'}[u.m.b];
+      const fillColour={2:'#5fa3c4',3:'#26292b',4:'#8d999c',6:'#7a5b3c'}[u.m.b];
       s+=draw(path(u.p,true),'#7a5b3c',2,fillColour||'none');
       const q=at(u.f,u.a+u.m.w/2,d.depth/2);
       if(u.m.b===2)s+=`<circle cx="${n2(q[0])}" cy="${n2(q[1])}" r="7" fill="#fff"/>`;
@@ -1032,8 +1053,8 @@ window.Kitchen18 = (() => {
 
     parts.units=section('units',t('فتح الوحدات','Open the units'));
     parts.unitList=make('div',parts.units);
-    make('small',parts.units,'note18',t('قيم تخطيطية: الأدراج ٤٥–٥٠ سم، باب الفرن ٥٠، غسالة الصحون ٦٥، وضلفتان إذا زاد عرض الوحدة على ٦٠. تُفتح السفلية فقط.',
-      'Planning assumptions: drawers extend 45–50 cm, oven door 50, dishwasher door 65, two leaves above 60 cm. Base units only.'));
+    make('small',parts.units,'note18',t('قيم تخطيطية: الأدراج ٤٥–٥٠ سم، باب الفرن ٥٠، الميكروويف ٤٠، غسالة الصحون ٦٥، وضلفتان إذا زاد عرض الوحدة على ٦٠. تُفتح السفلية وباب الجهاز في الدولاب الطولي.',
+      'Planning assumptions: drawers extend 45–50 cm, oven door 50, microwave 40, dishwasher door 65, two leaves above 60 cm. Base units and the appliance door of a tall cabinet open.'));
 
     parts.island=section('island',t('ممرات الجزيرة','Island aisles'));
     parts.islandBody=make('div',parts.island);
@@ -1311,5 +1332,5 @@ window.Kitchen18 = (() => {
   const island=d=>geometry(d).island;
   const room=d=>d.room18?geometry(d).room:null;
   return {mount,sync,summary,initial,clean,geometry,conflicts,clashes,aisles,alternatives,measure,openShapes,isOpen,island,room,solids,
-    view,backdrop,plan,elevation,thumb,defaults,FLAP};
+    view,backdrop,plan,elevation,thumb,defaults,runFull,FLAP};
 })();

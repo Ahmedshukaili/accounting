@@ -63,19 +63,33 @@ window.Parts18 = (() => {
     }
     return parts;
   }
+  // Worktop pieces, including the corner. A tall cabinet cuts the run in two.
+  function tops(d) {
+    const corner=Corner9.geom(d);
+    return d.lengths.flatMap((n,i)=>{
+      const whole=i?n-d.depth:n,units=d.units[i],used=units.reduce((sum,m)=>sum+m.w,0);
+      const atStart=corner&&(i===0)!==!!corner.right,rest=corner?whole-used:0;
+      const list=Tall18.tops(units,used,atStart?rest:0,atStart?0:rest);
+      return list.map(([,length],j)=>({code:'T'+run(i)+(list.length>1?j+1:''),run:i,length}));
+    });
+  }
   function kitchen(d) {
     const parts=[],bases=t(['أدراج','خزانة سفلية','خزانة حوض','وحدة فرن وموقد','غسالة صحون','رفوف سفلية'],
       ['Drawer base','Base cabinet','Sink base','Oven and hob unit','Dishwasher','Open base']);
     const uppers=t(['خزانة علوية','علوية زجاجية','رفوف علوية',null,'شفاط'],['Wall cabinet','Glass wall cabinet','Open wall shelves',null,'Hood']);
     for(const i of d.lengths.keys())for(const [j,unit] of d.units[i].entries()) {
       const code=run(i)+(j+1);
-      parts.push({code,run:i,index:j,type:'base',unit,name:bases[unit.b],size:[unit.w,87-toe(d),d.depth],finish:unit.b===4?'—':finish(d),
+      if(Tall18.is(unit)) {
+        parts.push({code,run:i,index:j,type:'tall',unit,name:Tall18.name(unit),size:[unit.w,d.h-toe(d),d.depth],finish:finish(d,unit.skin?'upperPaint':'paint'),detail:`${Tall18.below(unit)} · ${Tall18.finish(unit)}`});
+        continue;
+      }
+      parts.push({code,run:i,index:j,type:'base',unit,name:unit.b===3&&d.custom16?.oven===0?t('وحدة موقد','Hob unit'):bases[unit.b],size:[unit.w,87-toe(d),d.depth],finish:unit.b===4?'—':finish(d),
         detail:unit.b===0?count(unit.drawers||3,'أدراج','drawers'):''});
       if(unit.u!==3)parts.push({code:code+'U',run:i,index:j,type:'upper',unit,name:uppers[unit.u],size:[unit.w,d.h-148,null],
         finish:unit.u===4&&(d.custom16?.hood??1)<2?'—':finish(d,'upperPaint'),detail:''});
     }
     const stone=Mat6.stones[d.stone][Mat6.lang()],thick=2+(d.custom16?.topThick??2);
-    for(const [i,n] of d.lengths.entries())parts.push({code:'T'+run(i),run:i,type:'top',name:t('سطح عمل','Worktop'),size:[i?n-d.depth:n,thick,d.depth],finish:stone,detail:''});
+    for(const top of tops(d))parts.push({code:top.code,run:top.run,type:'top',name:t('سطح عمل','Worktop'),size:[top.length,thick,d.depth],finish:stone,detail:''});
     if(d.island)parts.push({code:'TI',type:'island',name:t('سطح الجزيرة','Island worktop'),size:[d.il,thick,d.iw],finish:stone,detail:''});
     return parts;
   }
@@ -184,5 +198,5 @@ window.Parts18 = (() => {
   // The corner allowance and the net run are for the workshop, not for the customer.
   const tidy=text=>text.replace(/ · (?:حجز لكل ضلع|Reserved per run) [^\n]*? · (?:الصافي|Net) [\d. +]+ cm(?: · (?:عرض الواجهة النظري|Nominal front) [\d.]+ cm)?/g,'');
   const rows=d=>list(d).map(p=>[p.code,p.name,size(p),p.finish,p.detail||'—']);
-  return {rows,tidy,list,size,annotate,measured,legend,net,widths,fronts,pulls,toe,finish,doorLeaves,doorFrame,run,round};
+  return {rows,tops,tidy,list,size,annotate,measured,legend,net,widths,fronts,pulls,toe,finish,doorLeaves,doorFrame,run,round};
 })();

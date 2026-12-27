@@ -23,8 +23,8 @@ def feature(name):
     return module
 
 
-FEATURES = ['kitchen18', 'closet18', 'doors18', 'fronts18']
-kitchen18, closet18, doors18, fronts18 = map(feature, FEATURES)
+FEATURES = ['kitchen18', 'closet18', 'doors18', 'fronts18', 'tall18']
+kitchen18, closet18, doors18, fronts18, tall18 = map(feature, FEATURES)
 source, out = map(Path, sys.argv[1:3])
 private = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if source.resolve() == out.resolve():
@@ -168,7 +168,7 @@ def suite(s):
  };
  form.onsubmit=e=>{e.preventDefault();const views=window.otherViews17();
  ksQuote(kind,{summary,""")
-    s = kitchen18.patch(s, replace, section)
+    s = tall18.patch(kitchen18.patch(s, replace, section), replace, section)
     return doors18.patch(s, replace, section)
 
 
@@ -188,7 +188,7 @@ def orbit(s):
  if(options16.splash)w(0,91,0,ct,options16.splash===1?10:57,1.5,v);
  if(options16.wall)w(0,0,-1,ct,Q,1,window.StudioFinish?.paint(options16.wall,"#e3dbcc")||"#e3dbcc");''')
     s = replace(s,'g?"#809ca6":z,!g),g&&Tt', 'options16.mirror===2&&$===Math.floor((k-1)/2)?"#c7dee4":g?"#809ca6":z,!g),g&&Tt')
-    for module in [kitchen18, closet18, doors18, fronts18]:
+    for module in [kitchen18, closet18, doors18, fronts18, tall18]:
         if hasattr(module, 'orbit'):
             s = module.orbit(s, replace, section)
     return s
@@ -205,7 +205,12 @@ installStudio({catalog});
 """ + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js','request18.js'])
 
 
+def editor(s):
+    return tall18.editor(s, replace)
+
+
 def sheet(s):
+    s = tall18.sheet(s, replace)
     s = section(s, '  function decorateDoor()', '  function renderGuide()', '')
     s = replace(s, '    decorateDoor();', '')
     s = replace(s, '    d.units.forEach(', '    d.units.slice(0,d.shape+1).forEach(')
@@ -249,7 +254,7 @@ def viewer(s, model):
 
 
 assets = {
-    'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
+    'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'desk10/editor.js': editor, 'model15.js': orbit,
     'pro14.js': presentation, 'pro15.js': sheet, 'pro16.js': controls,
     'design/transfer.js': handoff,
     'design/settings.js': None,
