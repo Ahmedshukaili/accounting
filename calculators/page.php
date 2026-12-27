@@ -145,6 +145,12 @@ $data = [
         return ['title' => [$group['ar'], $group['en']], 'step' => $group['step'], 'many' => $group['many']];
     }, $groups),
     'studio' => ['limits' => designStudioLimits($context['limits'], $kind), 'map' => $options['map'][$kind], 'hidden' => $hidden, 'order' => $kind === 'closet' ? designClosetOrder() : null],
+    // Which card a fitting from the drawing stands for. No amounts here.
+    'links' => (object) array_map(static function (array $row): array {
+        return array_slice($row[5], 0, 2);
+    }, array_filter(designExtras($kind), static function (array $row): bool {
+        return count($row[5]) === 3;
+    })),
 ];
 ?><!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

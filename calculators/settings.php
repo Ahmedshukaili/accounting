@@ -27,8 +27,8 @@ final class SettingsInvalid extends RuntimeException
 }
 
 if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
-    if ($post) {
-        settingsReply(403, ['success' => false, 'message' => 'انتهت الجلسة. سجّل الدخول في نافذة أخرى ثم أعد الحفظ.']);
+    if ($post || isset($_GET['token'])) {
+        settingsReply(403, ['success' => false, 'code' => 'signed_out', 'message' => 'توقفت جلسة الإدارة. تعديلاتك باقية هنا.']);
     }
     header('Location: ../index.php');
     exit;
@@ -38,6 +38,10 @@ if (empty($_SESSION['design_settings_token'])) {
 }
 $token = (string) $_SESSION['design_settings_token'];
 session_write_close();
+// Keeps a long edit signed in, and gives an open page the token of a session started after it.
+if (isset($_GET['token'])) {
+    settingsReply(200, ['success' => true, 'token' => $token]);
+}
 
 define('ADMIN_SETTINGS', true);
 require_once dirname(__DIR__, 2) . '/woodwork/includes/calculator_pricing.php';
@@ -223,6 +227,16 @@ function settingsSave(PDO $pdo, array $in, array $files): void
     $wanted = is_array($in['options'] ?? null) ? $in['options'] : [];
     foreach (['under_2', 'from_2'] as $band) {
         $wanted['sliding'][$band] = settingsAmount($wanted['sliding'][$band] ?? '', 'إضافة الباب السحّاب') + 0;
+    }
+    foreach (DESIGN_KINDS as $kind => $info) {
+        $amounts = [];
+        foreach (designExtras($kind) as $key => $row) {
+            $amount = settingsAmount($wanted['extras'][$kind][$key] ?? '', $row[1] . ' (' . $info['ar'] . ')', true);
+            if ($amount !== null) {
+                $amounts[$key] = $amount + 0;
+            }
+        }
+        $wanted['extras'][$kind] = $amounts;
     }
     $doors = getDoorDimensionLimits($pdo);
     foreach (['interior-door', 'exterior-door'] as $kind) {
@@ -439,7 +453,18 @@ foreach (DESIGN_KINDS as $kind => $info) {
 $options['names'] = array_map(static function (array $names) {
     return (object) $names;
 }, $options['names']);
+$extras = [];
+foreach (DESIGN_KINDS as $kind => $info) {
+    foreach (designExtras($kind) as $key => list($group, $ar, , $unit, , $link, $part)) {
+        // The mirror door has its own field, in the cabinet prices.
+        if ($key !== 'mirror_door') {
+            $extras[$kind][] = ['key' => $key, 'group' => $group, 'name' => $ar, 'unit' => $unit, 'link' => array_slice($link, 0, 2), 'part' => $part];
+        }
+    }
+    $options['extras'][$kind] = (object) $options['extras'][$kind];
+}
 $data = [
+    'extras' => $extras,
     'token' => $token, 'stamp' => settingsStamp($rows), 'kinds' => DESIGN_KINDS, 'groups' => $groups, 'lists' => $lists, 'unsaved' => $unsaved,
     'cabinet' => ['base_price' => (string) ($saved['cabinet']['base_price'] ?? ''), 'mirror_door_price' => (string) ($saved['cabinet']['mirror_door_price'] ?? '')],
     'options' => $options, 'bounds' => $bounds, 'sizes' => $sizeNames, 'maps' => $mapGroups, 'switches' => settingsSwitches($rows), 'quotes' => settingsQuotes($rows),
@@ -470,6 +495,8 @@ select{unicode-bidi:plaintext;text-overflow:ellipsis}bdi{white-space:nowrap}inpu
 .move button:disabled{opacity:.3}.x{border:0;color:#8d2b18;font-size:22px}
 .thumb{position:relative;display:grid;place-items:center;width:52px;height:46px;border:1px dashed #a08d76;border-radius:2px;overflow:hidden;cursor:pointer;font-size:12px;color:#6b5846}
 .thumb img{width:100%;height:100%;object-fit:cover}.thumb input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.extras{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 28px}.extras label{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px;align-items:center;padding:6px 0;border-top:1px solid #efe8dc}
+.extras small{display:block;color:#6b5846;font-size:13px}.extras .open input{border-color:#c98a3a;background:#fff9ee}.extras input::placeholder{color:#7a6957;font-size:14px}h3{font-size:16px;margin:18px 0 6px}
 .tag{display:inline-block;font-size:12.5px;color:#7a5312;background:#f8e8cb;border-radius:2px;padding:1px 8px;margin-top:4px}
 .add{margin-top:12px;min-height:42px;padding:6px 16px;border:1px solid #342218;border-radius:2px;background:#fff;color:#342218;font:500 15px Tajawal,sans-serif;cursor:pointer}
 .finishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 20px}
@@ -486,7 +513,7 @@ select{unicode-bidi:plaintext;text-overflow:ellipsis}bdi{white-space:nowrap}inpu
 .options thead{display:none}.options tr{display:grid;grid-template-columns:76px 60px minmax(0,1fr) 40px;gap:8px;padding:12px 0;border-top:1px solid #e3d8c6}
 .options td{border:0;padding:0;width:auto!important}.options .name{grid-column:3/5}.options .about{grid-column:1/-1}.options .money{grid-column:1/3}.options .size{grid-column:span 2}.options .mid{text-align:start;grid-column:3}.options .mid:last-child{grid-column:4;align-self:end}
 .options td[data-label]::before{content:attr(data-label);display:block;font-size:13px;color:#6b5846}
-.limits th,.limits td{padding:4px 3px;font-size:14px}.limits input{padding:6px 5px}.finishes{grid-template-columns:minmax(0,1fr)}.colours thead{display:none}.colours tr{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:6px 10px;padding:12px 0;border-top:1px solid #e3d8c6}.colours td{border:0;padding:0;width:auto!important}.colours td:nth-child(4){grid-column:2/3}.colours td:last-child{display:flex;gap:8px;align-items:center;text-align:start}.colours td:last-child::after{content:'ظاهر'}.fields label{width:100%}
+.limits th,.limits td{padding:4px 3px;font-size:14px}.limits input{padding:6px 5px}.finishes,.extras{grid-template-columns:minmax(0,1fr)}.colours thead{display:none}.colours tr{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:6px 10px;padding:12px 0;border-top:1px solid #e3d8c6}.colours td{border:0;padding:0;width:auto!important}.colours td:nth-child(4){grid-column:2/3}.colours td:last-child{display:flex;gap:8px;align-items:center;text-align:start}.colours td:last-child::after{content:'ظاهر'}.fields label{width:100%}
 .save{flex-wrap:wrap;gap:6px 14px;padding:10px}}
 </style></head><body>
 <header><h1>إعدادات الحاسبات</h1><a href="studio.php">الاستوديو</a><a href="admin_settings.php">إعدادات النجارة</a></header>
@@ -506,7 +533,8 @@ const h = (tag, props = {}, ...children) => {
   return el;
 };
 const digits = text => text.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').trim();
-const touch = () => { dirty = true; saveButton.disabled = false; status.className = ''; status.textContent = 'لديك تعديلات لم تُحفظ.'; };
+let refresh = () => {};
+const touch = () => { refresh(); dirty = true; saveButton.disabled = false; status.className = ''; status.textContent = 'لديك تعديلات لم تُحفظ.'; };
 const text = (value, set, props = {}) => h('input', { value: value ?? '', oninput: e => { set(props.inputMode ? digits(e.target.value) : e.target.value); touch(); }, ...props });
 const number = (value, set, label) => text(value, set, { inputMode: 'decimal', autocomplete: 'off', ariaLabel: label });
 const tick = (on, set, label) => h('input', { type: 'checkbox', checked: on, ariaLabel: label, onchange: e => { set(e.target.checked); touch(); } });
@@ -542,6 +570,31 @@ function optionTable(kind, field) {
   return card(group.ar, data.unsaved.includes(kind + '|' + field) ? 'هذه قيم مبدئية من البرنامج لم تُحفظ بعد. تُحفظ عندما تعدّل فيها.' : '',
     h('table', { className: 'options' }, h('thead', {}, h('tr', {}, heads.map(name => h('th', {}, name)))), body),
     h('button', { type: 'button', className: 'add', onclick: () => { rows.push({ key: 'new' + ++made, name: '', description: '', price: '', hidden: false, ...(sized ? { width: '', height: '' } : {}) }); touch(); fill(); body.lastChild.querySelector('.name input').focus(); } }, 'أضف خياراً'));
+}
+/** Every fitting the studio can draw. A blank field uses the linked price above, or counts as part of the main price. */
+function extraFields(kind) {
+  const own = options.extras[kind], main = kind.endsWith('door') ? 'ضمن سعر الباب' : 'ضمن سعر المتر', fields = [];
+  const names = { each: 'للقطعة', drawer: 'للدرج', door: 'للباب', leaf: 'للضلفة', pane: 'للوح', bay: 'للوحدة', metre: 'للمتر الطولي', once: 'مرة واحدة' };
+  const linkedPrice = ({ link: [field, key] }) => field && !data.unsaved.includes(kind + '|' + field) ? lists[kind][field].find(item => item.key === key && +item.price > 0) : null;
+  const list = data.extras[kind], groups = [...new Set(list.map(row => row.group))];
+  const body = groups.map(group => [h('h3', {}, group), h('div', { className: 'extras' }, list.filter(row => row.group === group).map(row => {
+    const about = h('small'), input = number(own[row.key], v => v === '' ? delete own[row.key] : own[row.key] = v, row.name), label = h('label', {}, h('span', {}, row.name, about), input);
+    fields.push(() => {
+      const from = linkedPrice(row), set = own[row.key] !== undefined;
+      input.placeholder = from ? from.price : row.part ? main : 'بلا سعر';
+      about.textContent = 'ر.ع ' + names[row.unit] + (set ? +own[row.key] === 0 ? ' · ضمن السعر' : '' : from ? ' · من «' + from.name + '»' : '');
+      label.classList.toggle('open', !set && !from && !row.part);
+    });
+    return label;
+  }))]);
+  const note = h('p', { className: 'hint' });
+  refresh = () => {
+    fields.forEach(fill => fill());
+    const open = list.filter(row => own[row.key] === undefined && !row.part && !linkedPrice(row)).length;
+    note.textContent = open ? 'بلا سعر حتى الآن: ' + open + '. تظهر في الفاتورة باسمها، ولا تدخل في الإجمالي.' : 'كل التجهيزات لها سعر أو ضمن السعر الأساسي.';
+  };
+  refresh();
+  return card('تجهيزات الاستوديو وأسعارها', 'كل ما يختاره العميل في الاستوديو يُعدّ من الرسم ويُضرب في سعره هنا، ويظهر في الفاتورة التقديرية. اترك الحقل فارغاً ليُستخدم المكتوب فيه بلون باهت، واكتب 0 إن كان ضمن السعر.', note, ...body.flat());
 }
 function limitTable(kind) {
   const limits = options.limits[kind], bounds = data.bounds[kind];
@@ -585,7 +638,7 @@ function mapFields(kind) {
   if (map.stone) parts.push([heading('سطح العمل'), colours('stones', 'stone')]);
   if (map.look) parts.push(block('التصميم', catalogue.patterns.map((row, i) => link('look', i, row[0]))));
   if (map.tint) parts.push(block('الزجاج', catalogue.tints.map((row, i) => link('tint', i, row[0]))));
-  const rest = [map.finish && link('finish', null, 'الطلاء'), map.thickness && link('thickness', null, 'السماكة')].filter(Boolean);
+  const rest = [map.finish && link('finish', null, 'الطلاء'), map.thickness && link('thickness', null, 'سماكة 2 إنش'), map.thick3 && link('thick3', null, 'سماكة 3 إنش')].filter(Boolean);
   if (rest.length) parts.push(block('يُحسب دائماً مع تصميم الاستوديو', rest));
   return card('ألوان الرسم وأسعارها', 'كل لون يراه العميل في الاستوديو يُحسب بسعر أحد الخيارات أعلاه. يختفي اللون إذا أخفيته هنا أو أخفيت خياره.', ...parts.flat());
 }
@@ -610,13 +663,28 @@ function general() {
 function draw() {
   const tabs = [...Object.entries(kinds).map(([key, info]) => [key, info.ar]), ['general', 'العروض والأسعار الظاهرة']];
   document.getElementById('tabs').replaceChildren(...tabs.map(([key, name]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(key === tab), onclick: () => { tab = key; draw(); scrollTo(0, 0); } }, name)));
+  refresh = () => {};
   if (tab === 'general') { page.replaceChildren(...general()); return; }
-  const extra = tab === 'closet' ? card('أسعار إضافية', 'سعر الأساس يُضاف إلى سعر الخشب لكل متر مربع. باب المرآة يُحسب في الاستوديو فقط، واتركه فارغاً إن لم يكن له سعر.', h('div', { className: 'fields' }, h('label', {}, 'سعر الأساس، ر.ع للمتر المربع', number(data.cabinet.base_price, v => data.cabinet.base_price = v)), h('label', {}, 'باب المرآة، ر.ع للباب', number(data.cabinet.mirror_door_price, v => data.cabinet.mirror_door_price = v))))
+  const extra = tab === 'closet' ? card('أسعار إضافية', 'سعر الأساس يُضاف إلى سعر الخشب لكل متر مربع. باب المرآة يُحسب من رسم الاستوديو، واتركه فارغاً إن لم يكن له سعر.', h('div', { className: 'fields' }, h('label', {}, 'سعر الأساس، ر.ع للمتر المربع', number(data.cabinet.base_price, v => data.cabinet.base_price = v)), h('label', {}, 'باب المرآة، ر.ع للباب', number(data.cabinet.mirror_door_price, v => data.cabinet.mirror_door_price = v))))
     : tab === 'interior-door' ? card('إضافة الباب السحّاب', 'تُضاف مرة واحدة في الاستوديو والحاسبة.', h('div', { className: 'fields' }, h('label', {}, 'عرض أقل من 200 سم، ر.ع', number(options.sliding.under_2, v => options.sliding.under_2 = v)), h('label', {}, 'عرض 200 سم أو أكثر، ر.ع', number(options.sliding.from_2, v => options.sliding.from_2 = v)))) : null;
-  page.replaceChildren(...[...Object.keys(groups[tab]).map(field => optionTable(tab, field)), extra, limitTable(tab), defaultFields(tab), mapFields(tab)].filter(Boolean));
+  page.replaceChildren(...[...Object.keys(groups[tab]).map(field => optionTable(tab, field)), extra, extraFields(tab), limitTable(tab), defaultFields(tab), mapFields(tab)].filter(Boolean));
 }
+async function session() {
+  try { return await (await fetch(location.pathname + '?token=1', { cache: 'no-store', redirect: 'error' })).json(); } catch { return {}; }
+}
+function signedOut() {
+  saveButton.disabled = false; status.className = 'bad';
+  status.replaceChildren('توقفت جلسة الإدارة. تعديلاتك باقية هنا: ', h('a', { href: '../login.php', target: '_blank' }, 'سجّل الدخول في نافذة جديدة'), ' ثم ارجع واضغط «احفظ».');
+}
+let used = Date.now();
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { used = Date.now(); }, { capture: true, passive: true });
+setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - used < 3600000) session(); }, 240000);
 saveButton.onclick = async () => {
   saveButton.disabled = true; status.className = ''; status.textContent = 'جارٍ الحفظ…';
+  // Signing in again in another tab starts a new session with its own token.
+  const live = await session();
+  if (live.code === 'signed_out') { signedOut(); return; }
+  if (live.token) data.token = live.token;
   const body = new FormData();
   body.append('settings', JSON.stringify({ stamp: data.stamp, lists, cabinet: data.cabinet, options, switches: data.switches, quotes: data.quotes }));
   for (const [slot, file] of files) body.append('photo[' + slot + ']', file);

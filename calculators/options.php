@@ -132,6 +132,7 @@ function designDefaults(): array
                 'custom' => 'oak',
                 'look' => array_replace(array_fill(0, 9, 'carved'), [8 => 'plain']),
                 'thickness' => 'two_inch',
+                'thick3' => 'three_inch',
             ],
         ],
         'names' => ['woods' => [], 'stones' => [], 'doors' => []],
@@ -140,7 +141,224 @@ function designDefaults(): array
         'sliding' => ['under_2' => '{{SLIDING_UNDER_2}}', 'from_2' => '{{SLIDING_2_TO_4}}'],
         // These two prices appeared whatever the price switches said.
         'show' => ['glass' => true, 'sliding' => true],
+        // Management's own amounts for the studio's fittings: product => key => amount. Blank uses designExtras()'s link.
+        'extras' => ['kitchen' => [], 'closet' => [], 'interior-door' => [], 'exterior-door' => []],
     ];
+}
+
+/**
+ * Every fitting the studio counts (extras18.js), in the order quotes list them.
+ *
+ * key => [heading, Arabic, English, unit, price switch, link, part]. The link is a saved calculator
+ * price that applies while management leaves the fitting's own amount blank. "part" marks what the
+ * rate per square metre, or the door's own rate, already pays for: blank then means included.
+ * Without an amount, a link or that mark, a fitting is reported as unpriced and never as free.
+ */
+function designExtras(string $kind): array
+{
+    $appliance = static function (string $ar, string $en, string $key = ''): array {
+        return ['الأجهزة', $ar, $en, 'each', 'appliances', $key === '' ? [] : ['appliances', $key, 'price'], false];
+    };
+    $item = static function (string $group, string $ar, string $en, string $unit = 'each', array $link = []): array {
+        return [$group, $ar, $en, $unit, 'accessories', $link, false];
+    };
+    $part = static function (string $group, string $ar, string $en, string $unit = 'each'): array {
+        return [$group, $ar, $en, $unit, 'accessories', [], true];
+    };
+    if ($kind === 'kitchen') {
+        list($low, $high, $tall, $top, $front, $more) = ['التجهيز السفلي', 'التجهيز العلوي', 'الدولاب الطولي', 'سطح العمل والجدار', 'الواجهات والمقابض', 'التجهيزات الداخلية والركن'];
+        $corner = ['accessories', 'corner_solution', 'price'];
+        return [
+            'base_drawer' => $part($low, 'درج سفلي', 'Base drawer', 'drawer'),
+            'base_cabinet' => $part($low, 'خزانة سفلية بضلف', 'Base cabinet with doors'),
+            'base_shelf' => $part($low, 'رفوف سفلية مفتوحة', 'Open base shelves'),
+            'sink_unit' => $part($low, 'خزانة الحوض', 'Sink cabinet'),
+            'cook_unit' => $part($low, 'خزانة الموقد أو الفرن', 'Hob or oven cabinet'),
+            'wall_cabinet' => $part($high, 'خزانة علوية بضلف', 'Wall cabinet with doors'),
+            'wall_shelf' => $part($high, 'رفوف علوية مفتوحة', 'Open wall shelves'),
+            'wall_glass' => $item($high, 'خزانة علوية زجاجية', 'Glass wall cabinet'),
+            'glass_frosted' => $item($high, 'زجاج مصنفر للخزانة العلوية', 'Frosted glass in a wall cabinet'),
+            'glass_bronze' => $item($high, 'زجاج برونزي للخزانة العلوية', 'Bronze glass in a wall cabinet'),
+            'tall_cabinet' => $item($tall, 'دولاب طولي لجهاز', 'Tall appliance cabinet'),
+            'cold_hidden' => $item($tall, 'إخفاء الثلاجة أو الفريزر خلف ضلف', 'Hiding a fridge or freezer behind doors'),
+            'hob_gas' => $appliance('موقد سطحي غاز', 'Gas hob', '____________________________'),
+            'hob_electric' => $appliance('موقد سطحي كهربائي', 'Electric hob'),
+            'hob_induction' => $appliance('موقد سطحي حثّي', 'Induction hob'),
+            'oven' => $appliance('فرن مدمج', 'Built-in oven', 'oven'),
+            'oven_free' => $appliance('فرن منفصل', 'Freestanding oven', 'oven'),
+            'microwave' => $appliance('ميكروويف', 'Microwave', '______________'),
+            'hood_1' => $appliance('شفاط مدخنة هرمية', 'Chimney hood', 'hood'),
+            'hood_2' => $appliance('شفاط مدمج بشريط ظاهر', 'Built-in hood with a visible strip', 'hood'),
+            'hood_3' => $appliance('شفاط مخفي داخل الخزانة', 'Hood hidden in the cabinet', 'hood'),
+            'hood_4' => $appliance('شفاط منزلق', 'Slide-out hood', 'hood'),
+            'hood_5' => $appliance('شفاط زجاج مائل', 'Slanted glass hood', 'hood'),
+            'hood_6' => $appliance('شفاط حرف T', 'T-shape hood', 'hood'),
+            'hood_7' => $appliance('شفاط كلاسيكي بكسوة خشبية', 'Classic hood with a wood canopy', 'hood'),
+            'hood_8' => $appliance('شفاط مدمج في سطح الموقد', 'Downdraft hood in the hob', 'hood'),
+            'fridge' => $appliance('ثلاجة', 'Fridge', 'refrigerator'),
+            'freezer' => $appliance('فريزر', 'Freezer', 'freezer'),
+            'fridge_freezer' => $appliance('ثلاجة وفريزر', 'Fridge and freezer', 'refrigerator'),
+            'dishwasher' => $appliance('غسالة صحون', 'Dishwasher', 'dishwasher'),
+            'sink_single' => $item($top, 'حوض مفرد', 'Single sink', 'each', ['accessories', '__________', 'price']),
+            'sink_double' => $item($top, 'حوض مزدوج', 'Double sink'),
+            'tap_chrome' => $item($top, 'خلاط كروم', 'Chrome tap'),
+            'tap_black' => $item($top, 'خلاط أسود', 'Black tap'),
+            'tap_brass' => $item($top, 'خلاط نحاسي', 'Brass tap'),
+            'tap_gold' => $item($top, 'خلاط ذهبي', 'Gold tap'),
+            'edge_round' => $item($top, 'حافة دائرية لسطح العمل', 'Bullnose worktop edge', 'metre'),
+            'edge_bevel' => $item($top, 'حافة مشطوفة لسطح العمل', 'Bevelled worktop edge', 'metre'),
+            'splash_low' => $item($top, 'وزرة خلفية 10 سم', '10 cm backsplash', 'metre'),
+            'splash_high' => $item($top, 'كسوة خلفية 60 سم', '60 cm backsplash', 'metre'),
+            'tile_wide' => $item($top, 'نمط طوب عريض للكسوة', 'Wide brick pattern', 'metre'),
+            'tile_slim' => $item($top, 'نمط طوب رفيع للكسوة', 'Slim brick pattern', 'metre'),
+            'front_framed' => $item($front, 'واجهات بإطار', 'Framed fronts', 'metre'),
+            'front_fluted' => $item($front, 'واجهات مخدّدة', 'Fluted fronts', 'metre'),
+            'cornice_plain' => $item($front, 'تاج علوي مستقيم', 'Straight cornice', 'metre'),
+            'cornice_classic' => $item($front, 'تاج علوي كلاسيكي', 'Classic cornice', 'metre'),
+            'handle_bar' => $part($front, 'مقبض قضيب', 'Bar handle'),
+            'handle_knob' => $item($front, 'مقبض دائري', 'Knob'),
+            'handle_channel' => $item($front, 'مقبض مجرى', 'Channel handle'),
+            'handleless' => $item($front, 'واجهة بدون مقبض', 'Handleless front'),
+            'light_under' => $item($more, 'إضاءة LED أسفل العلويات', 'LED under the wall units', 'metre'),
+            'light_glass' => $item($more, 'إضاءة داخل الخزانة العلوية', 'Light inside a wall unit'),
+            'soft_close' => $item($more, 'إغلاق هادئ', 'Soft closing', 'once', ['accessories', 'soft_close', 'price']),
+            'bin' => $item($more, 'سلة نفايات سحّابة', 'Pull-out waste bin', 'once', ['accessories', 'waste_sorting', 'price']),
+            'cutlery_tray' => $item($more, 'صينية أدوات للأدراج', 'Cutlery tray', 'once', ['accessories', '_______________________', 'price']),
+            'cutlery_wood' => $item($more, 'فاصل خشبي للأدراج', 'Wood drawer divider', 'once', ['accessories', 'organizers', 'price']),
+            'corner_shelves' => $item($more, 'رفوف ركن مفتوحة', 'Open corner shelves', 'each', $corner),
+            'corner_carousel' => $item($more, 'صوانٍ دوّارة للركن', 'Corner carousel', 'each', $corner),
+            'corner_door' => $item($more, 'خزانة ركن بباب قطري', 'Corner cabinet with a diagonal door', 'each', $corner),
+        ];
+    }
+    if ($kind === 'closet') {
+        list($in, $front, $more) = ['التقسيم الداخلي', 'الأبواب والمقابض', 'التجهيزات والركن'];
+        return [
+            'shelf' => $part($in, 'رف', 'Shelf'),
+            'drawer' => $part($in, 'درج', 'Drawer', 'drawer'),
+            'rail' => $part($in, 'علّاقة ملابس', 'Hanging rail'),
+            'inside_veneer' => $item($in, 'تشطيب داخلي قشرة خشب', 'Wood veneer inside', 'bay'),
+            'runner_soft' => $item($in, 'مجرى درج بإغلاق هادئ', 'Soft-close drawer runner', 'drawer'),
+            'runner_full' => $item($in, 'مجرى درج سحب كامل', 'Full-extension drawer runner', 'drawer'),
+            'door_wood' => $part($front, 'باب خشب', 'Wood door', 'door'),
+            'mirror_door' => $item($front, 'باب مرآة', 'Mirror door', 'door', ['mirror_door_price']),
+            'slide_panel' => $item($front, 'باب سحّاب مع مجراه', 'Sliding door with its rails', 'door'),
+            'front_framed' => $item($front, 'واجهة بإطار', 'Framed front', 'door'),
+            'front_fluted' => $item($front, 'واجهة مخددة', 'Fluted front', 'door'),
+            'front_gold' => $item($front, 'واجهة بخطوط ذهبية', 'Front with gold bands', 'door'),
+            'handle_bar' => $part($front, 'مقبض قضيب', 'Bar handle'),
+            'handle_knob' => $item($front, 'مقبض دائري', 'Knob'),
+            'handle_long' => $item($front, 'مقبض طولي', 'Long pull'),
+            'handleless' => $item($front, 'باب بدون مقبض', 'Handleless door', 'door'),
+            'light_inside' => $item($more, 'إضاءة LED داخلية', 'LED inside', 'bay'),
+            'light_sensor' => $item($more, 'إضاءة LED بحساس', 'LED with a sensor', 'bay'),
+            'light_sides' => $item($more, 'إضاءة جانبية إضافية', 'Extra side lighting', 'bay'),
+            'mirror_inside' => $item($more, 'مرآة داخلية', 'Inside mirror'),
+            'shoe_shelf' => $item($more, 'رف أحذية سفلي', 'Lower shoe shelf'),
+            'shoe_pullout' => $item($more, 'سحّاب أحذية', 'Pull-out shoe rack'),
+            'trouser_rack' => $item($more, 'علّاقة بناطيل سحّابة', 'Pull-out trouser rack'),
+            'tie_rack' => $item($more, 'علّاقة ربطات', 'Tie rack'),
+            'safe' => $item($more, 'خزنة صغيرة', 'Small safe'),
+            'corner_shelves' => $item($more, 'رفوف ركن مفتوحة', 'Open corner shelves'),
+            'corner_rail' => $item($more, 'تعليق قطري للركن', 'Diagonal corner rail'),
+            'corner_door' => $item($more, 'خزانة ركن بباب قطري', 'Corner cabinet with a diagonal door'),
+        ];
+    }
+    list($frame, $glass, $metal) = ['الضلفة والحلق', 'الزجاج', 'الإكسسوارات'];
+    if ($kind === 'interior-door') {
+        return [
+            'leaf_thick' => $item($frame, 'ضلفة بسماكة 4.5 سم', '4.5 cm leaf', 'leaf'),
+            'frame_1' => $item($frame, 'حلق بعرض 8 سم', '8 cm frame', 'once'),
+            'frame_2' => $item($frame, 'حلق بعرض 10 سم', '10 cm frame', 'once'),
+            'arch_both' => $item($frame, 'برواز على الجهتين', 'Architrave on both sides', 'once'),
+            'glass_strip' => $item($glass, 'فتحة زجاج طولية', 'Vertical glass', 'leaf'),
+            'glass_upper' => $item($glass, 'زجاج علوي كامل', 'Upper glass', 'leaf'),
+            'glass_frosted' => $item($glass, 'زجاج مصنفر', 'Frosted glass', 'leaf'),
+            'glass_bronze' => $item($glass, 'زجاج برونزي', 'Bronze glass', 'leaf'),
+            'lock' => $part($metal, 'قفل عادي', 'Standard lock'),
+            'lock_magnetic' => $item($metal, 'قفل مغناطيسي', 'Magnetic lock'),
+            'lock_hidden' => $item($metal, 'قفل غير ظاهر', 'Hidden lock'),
+            'hinge' => $part($metal, 'مفصلات عادية', 'Standard hinges', 'leaf'),
+            'hinge_hidden' => $item($metal, 'مفصلات مخفية', 'Concealed hinges', 'leaf'),
+            'hinge_soft' => $item($metal, 'مفصلات بإغلاق هادئ', 'Soft-close hinges', 'leaf'),
+            'handle_lever' => $part($metal, 'مقبض رافعة', 'Lever handle'),
+            'handle_knob' => $item($metal, 'مقبض دائري', 'Knob'),
+            'handle_pull' => $item($metal, 'مقبض سحب', 'Pull handle'),
+            'closer_top' => $item($metal, 'غالق علوي', 'Overhead closer'),
+            'closer_hidden' => $item($metal, 'غالق مخفي', 'Concealed closer'),
+            'seal_side' => $item($metal, 'كاوتشوك جانبي', 'Side seal', 'once'),
+            'seal_full' => $item($metal, 'كاوتشوك سفلي وجانبي', 'Bottom and side seal', 'once'),
+        ];
+    }
+    return [
+        'frame_1' => $item($frame, 'حلق بعرض 10 سم', '10 cm frame', 'once'),
+        'frame_2' => $item($frame, 'حلق بعرض 12 سم', '12 cm frame', 'once'),
+        'side_light' => $item($glass, 'لوح جانبي زجاجي', 'Glass side light'),
+        'fan_flat' => $item($glass, 'جزء علوي مستقيم', 'Rectangular fanlight'),
+        'fan_arch' => $item($glass, 'جزء علوي مقوس', 'Arched fanlight'),
+        'glass_frosted' => $item($glass, 'زجاج مصنفر', 'Frosted glass', 'pane'),
+        'glass_pattern' => $item($glass, 'زجاج مزخرف', 'Decorative glass', 'pane'),
+        'lock' => $part($metal, 'قفل عادي', 'Standard lock'),
+        'lock_multi' => $item($metal, 'قفل متعدد النقاط', 'Multipoint lock'),
+        'lock_smart' => $item($metal, 'قفل ذكي', 'Smart lock'),
+        'hinge' => $part($metal, 'مفصلات ظاهرة', 'Visible hinges', 'leaf'),
+        'hinge_hidden' => $item($metal, 'مفصلات مخفية', 'Concealed hinges', 'leaf'),
+        'hinge_pivot' => $item($metal, 'مفصلات محورية', 'Pivot hinges', 'leaf'),
+        'handle_pull' => $part($metal, 'مقبض سحب', 'Pull handle'),
+        'handle_lever' => $item($metal, 'مقبض رافعة', 'Lever handle'),
+        'handle_long' => $item($metal, 'مقبض طويل', 'Long pull'),
+        'threshold_wood' => $part($frame, 'عتبة خشب', 'Wood threshold'),
+        'threshold_metal' => $item($frame, 'عتبة ألمنيوم', 'Aluminium threshold'),
+        'viewer' => $item($metal, 'عين سحرية', 'Door viewer'),
+        'viewer_digital' => $item($metal, 'عين سحرية رقمية', 'Digital viewer'),
+        'mail' => $item($metal, 'فتحة بريد بغطاء', 'Letter plate with a flap'),
+        'seal_double' => $item($metal, 'عزل مزدوج', 'Double weather seal', 'once'),
+    ];
+}
+
+/** The linked saved price, or null. A link saved as zero says nothing about the fitting, so it is not a price. */
+function designExtraLinked(array $saved, string $kind, array $link): ?float
+{
+    if (!$link) {
+        return null;
+    }
+    $value = $saved[DESIGN_KINDS[$kind]['section']] ?? null;
+    foreach ($link as $step) {
+        $value = is_array($value) ? $value[$step] ?? null : null;
+    }
+    return is_numeric($value) && is_finite((float) $value) && (float) $value > 0 ? (float) $value : null;
+}
+
+/**
+ * Prices the counted fittings. $saved is designSavedPricing(): the built-in defaults are never a price here.
+ * Quantities come from a browser, so unknown keys and impossible numbers are dropped.
+ *
+ * @return list<array{key: string, ar: string, en: string, show: string, link: array, state: string, amount: float}>
+ *   state: priced, included, or open when no amount is saved
+ */
+function designExtraLines(string $kind, $counts, array $options, array $saved): array
+{
+    $lines = [];
+    foreach (is_array($counts) ? designExtras($kind) : [] as $key => list(, $ar, $en, $unit, $show, $link, $part)) {
+        $count = $counts[$key] ?? null;
+        if (!is_int($count) && !is_float($count) || !is_finite((float) $count) || $count <= 0) {
+            continue;
+        }
+        $count = $unit === 'once' ? 1.0 : ($unit === 'metre' ? round(min((float) $count, 100), 2) : floor(min((float) $count, 500)));
+        if ($count <= 0) {
+            continue;
+        }
+        $rate = $options['extras'][$kind][$key] ?? designExtraLinked($saved, $kind, $link);
+        $many = $unit === 'metre' ? [" ($count م)", " ($count m)"] : ($count > 1 ? [" ($count)", " ($count)"] : ['', '']);
+        $lines[] = ['key' => $key, 'ar' => $ar . $many[0], 'en' => $en . $many[1], 'show' => $show, 'link' => $link,
+            'state' => $rate === null ? ($part ? 'included' : 'open') : ((float) $rate > 0 ? 'priced' : 'included'), 'amount' => (float) $rate * $count];
+    }
+    return $lines;
+}
+
+/** @return array{0: string, 1: string} the names of the lines in one state, for a single row */
+function designExtraNames(array $lines): array
+{
+    return [implode('، ', array_column($lines, 'ar')), implode(', ', array_column($lines, 'en'))];
 }
 
 /** Saved groups a studio finish can point to: map field => [pricing group, may be empty]. */
@@ -150,7 +368,7 @@ function designMapGroups(string $kind): array
         'kitchen' => ['tone' => 'materials', 'custom' => 'materials', 'stone' => 'countertops'],
         'closet' => ['tone' => 'materials', 'custom' => 'materials', 'finish' => 'finishes', 'tint' => 'glass_types'],
         'interior-door' => ['tone' => 'materials', 'custom' => 'materials', 'finish' => 'finishes', 'look' => 'features'],
-        'exterior-door' => ['tone' => 'materials', 'custom' => 'materials', 'look' => 'designs', 'thickness' => 'thicknesses'],
+        'exterior-door' => ['tone' => 'materials', 'custom' => 'materials', 'look' => 'designs', 'thickness' => 'thicknesses', 'thick3' => 'thicknesses'],
     ][$kind];
 }
 
@@ -255,6 +473,14 @@ function designClean($saved): array
     foreach (['glass', 'sliding'] as $price) {
         if (is_bool($saved['show'][$price] ?? null)) {
             $base['show'][$price] = $saved['show'][$price];
+        }
+    }
+    foreach ($base['extras'] as $kind => $none) {
+        foreach (designExtras($kind) as $key => $row) {
+            $amount = $saved['extras'][$kind][$key] ?? null;
+            if (is_numeric($amount) && $amount >= 0 && $amount < 1000000) {
+                $base['extras'][$kind][$key] = $amount + 0;
+            }
         }
     }
     return $base;

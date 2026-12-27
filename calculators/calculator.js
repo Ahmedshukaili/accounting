@@ -30,7 +30,7 @@ const clean = text => {
 };
 const radios = name => [...form.querySelectorAll('[name="' + name + '"]')];
 const chosen = name => radios(name).find(input => input.checked)?.value ?? '';
-const many = name => radios(name).filter(input => input.checked).map(input => input.value);
+const many = name => radios(name).filter(input => input.checked && !input.disabled).map(input => input.value);
 const choose = (name, value) => {
   let found = false;
   for (const input of radios(name)) { input.checked = input.value === String(value); found ||= input.checked; }
@@ -62,7 +62,32 @@ function read() {
   for (const name of SIZE_FIELDS) if (visible(name)) input[name] = typed(name);
   for (const name of ['shape', 'depth', 'island', 'door', 'type', 'leaves']) if (radios(name).length && visible(name)) input[name] = chosen(name);
   for (const field in groups) if (visible(field)) input[field] = groups[field].many ? many(field) : chosen(field);
+  const fittings = drawnFittings();
+  if (fittings) input.studio = fittings;
   return input;
+}
+/** What the attached drawing has, counted by the studio: { fitting: quantity }. */
+function drawnFittings() {
+  const design = attached && store.get('ks4-' + kind);
+  return design && design.time === attached ? design.extras || null : null;
+}
+/** An option the drawing already has is priced from the drawing, so its card is only shown as counted. */
+function markDrawn() {
+  const counts = drawnFittings() || {};
+  const drawn = new Set(Object.keys(data.links).filter(key => counts[key] > 0).map(key => data.links[key].join('|')));
+  for (const field in groups) {
+    if (!groups[field].many) continue;
+    for (const input of radios(field)) {
+      const on = drawn.has(field + '|' + input.value), card = input.closest('.card');
+      input.disabled = on;
+      card.classList.toggle('drawn', on);
+      card.querySelector('.from-drawing')?.remove();
+      if (!on) continue;
+      const tag = document.createElement('small');
+      tag.className = 'from-drawing'; tag.textContent = tr('محسوب من رسم الاستوديو', 'Counted from the studio drawing');
+      card.querySelector('.text').append(tag);
+    }
+  }
 }
 
 /** Same offers as calculatorLeaves() on the server. */
@@ -258,7 +283,13 @@ function showPrice() {
   const list = document.createElement('dl');
   for (const line of price.lines) {
     const row = document.createElement('div'), name = document.createElement('dt'), amount = document.createElement('dd');
-    name.textContent = pick([line.ar, line.en]); amount.textContent = money(line.amount) + ' ' + rial;
+    name.textContent = pick([line.ar, line.en]);
+    if (line.amount === null) {
+      row.className = 'names';
+      const names = document.createElement('small');
+      names.textContent = pick(line.names); name.append(names);
+    }
+    amount.textContent = line.amount === null ? pick(line.note) : money(line.amount) + ' ' + rial;
     row.append(name, amount); list.append(row);
   }
   if (price.lines.length) result.append(list);
@@ -275,7 +306,8 @@ function showPrice() {
   if (price.total !== null) {
     const fine = document.createElement('p');
     fine.className = 'fine';
-    fine.textContent = tr('السعر تقديري، ويُؤكد بعد المعاينة.', 'This is an estimate. We confirm it after a site visit.');
+    fine.textContent = tr('السعر تقديري، ويُؤكد بعد المعاينة.', 'This is an estimate. We confirm it after a site visit.')
+      + (price.lines.some(line => line.state === 'open') ? tr(' الإجمالي لا يشمل التجهيزات التي يُحدد سعرها بعد المراجعة.', ' The total leaves out the fittings we price after review.') : '');
     result.append(fine);
   }
 }
@@ -539,6 +571,10 @@ function toStudio() {
     const fits = key => exterior ? key === wanted : key ? wanted.includes(key) : !studio.map.look.some(other => other && wanted.includes(other));
     const found = fits(studio.map.look[now]) ? now : studio.map.look.findIndex(fits);
     values.look = exterior && !wanted || found < 0 ? now : found;
+    if (exterior) {
+      const thick = state.custom16?.thick === 1 ? 1 : 0, wantedThick = [studio.map.thickness, studio.map.thick3].indexOf(chosen('thickness'));
+      values.thick = wantedThick < 0 || studio.map.thickness === studio.map.thick3 ? thick : wantedThick;
+    }
     if (interior) {
       values.type = chosen('type') === 'sliding' ? 'sliding' : 'normal';
       if (chosen('type') === 'folding') notes.push(tr('الاستوديو لا يرسم الباب القابل للطي. سيعرضه مفصلياً.', 'The studio does not draw folding doors. It will show a hinged door.'));
@@ -568,6 +604,7 @@ function openStudio({ state, values }) {
     state.runs = Array.isArray(state.runs) && state.runs.length === 3 ? state.runs : [[], [], []];
     state.custom16 = { ...state.custom16, ...(values.tint === undefined ? {} : { tint: values.tint }) };
   }
+  if (values.thick !== undefined) state.custom16 = { ...state.custom16, thick: values.thick };
   if (!box) { put('look', values.look); if (interior) state.type = +(values.type === 'sliding'); }
   if (state.tone !== tone && state.custom16) delete state.custom16.paint;
   sent = values;
@@ -613,6 +650,7 @@ function fromStudio(design) {
   }
   if (!box) { values.look = design.look; values.leaves = design.leaves; }
   if (interior) values.type = design.type;
+  if (exterior) values.thick = store.get(STATE_KEY)?.custom16?.thick === 1 ? 1 : 0;
   return values;
 }
 /** Changes only what the customer changed in the studio, so half centimetres and unmapped options stay. */
@@ -637,7 +675,7 @@ function applyStudio(design) {
       for (const input of radios('features')) if (studio.map.look.includes(input.value)) input.checked = input.value === key;
     }
   }
-  if (exterior && !chosen('thickness')) choose('thickness', studio.map.thickness);
+  if (exterior && (fresh('thick') || !chosen('thickness'))) choose('thickness', values.thick ? studio.map.thick3 : studio.map.thickness);
   sync();
   if (fresh('leaves') && leafOffers().includes(values.leaves)) choose('leaves', values.leaves);
   sent = values;
@@ -650,6 +688,7 @@ function renderAttached() {
   const design = attached && store.get('ks4-' + kind);
   if (attached && design?.time !== attached) attached = null;
   $('attached').hidden = !attached;
+  markDrawn();
   if (!attached) return;
   $('attached-text').textContent = drawingFits()
     ? tr('أُرفق رسم الاستوديو ونُقلت المقاسات والخامات. راجعها ثم أكمل الخطوات.', 'The studio drawing is attached, with its sizes and finishes. Review them, then complete the steps.')
@@ -657,7 +696,14 @@ function renderAttached() {
   $('attached-summary').textContent = design.summary;
 }
 $('attached-edit').onclick = () => $('open-studio').click();
-$('attached-remove').onclick = () => { attached = null; renderAttached(); keep(); };
+$('attached-remove').onclick = () => {
+  if (busy) return;
+  attached = null;
+  renderAttached();
+  // A shown result counted the drawing's fittings, so go back to the extras that replace them.
+  if (step === 4) { step = reached = 3; price = saved = null; say(''); render(); }
+  changed();
+};
 
 /* ---- Start ---- */
 

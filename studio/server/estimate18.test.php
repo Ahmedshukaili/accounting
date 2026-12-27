@@ -37,7 +37,7 @@ function prices(string $label, string $kind, array $design, array $pricing, arra
     check(array_keys($result) === ['total', 'lines'], "$label result keys");
     check(array_column($result['lines'], 'key') === array_keys($expected), "$label line keys");
     foreach ($result['lines'] as $line) {
-        check(array_slice(array_keys($line), 0, 4) === ['key', 'ar', 'en', 'amount'] && array_diff(array_keys($line), ['key', 'ar', 'en', 'amount', 'details']) === [] && $line['ar'] !== '' && $line['en'] !== '', "$label line shape");
+        check(array_slice(array_keys($line), 0, 4) === ['key', 'ar', 'en', 'amount'] && array_diff(array_keys($line), ['key', 'ar', 'en', 'amount', 'details', 'detailsEn']) === [] && $line['ar'] !== '' && $line['en'] !== '', "$label line shape");
         check(is_float($line['amount']) && abs($line['amount'] - ($expected[$line['key']] ?? NAN)) < 1e-9, "$label {$line['key']}");
     }
     check(is_float($result['total']) && abs($result['total'] - array_sum($expected)) < 1e-9, "$label total");
@@ -268,6 +268,24 @@ rejects('fewer glass doors than runs', 'closet', ['door' => 'glass', 'glass' => 
 foreach ([['il', 89], ['il', 301], ['iw', 59], ['iw', 141], ['il', null], ['iw', '100']] as $i => [$field, $value]) {
     rejects("island $field #$i", 'kitchen', [$field => $value, 'island' => 1] + $kitchen, $pricing, 'invalid_design');
 }
+
+// Fittings: priced ones add to the total, unpriced ones are listed, the rest share one line.
+$fitted = $pricing;
+$fitted['design']['extras']['kitchen'] = ['edge_round' => 2.5, 'handle_bar' => 0];
+$fitted['kitchen']['appliances'] = ['oven' => ['price' => '150'], 'hood' => ['price' => 0]];
+$plain = studioEstimate18('kitchen', $kitchen, $pricing);
+$result = studioEstimate18('kitchen', ['extras' => ['edge_round' => 4, 'oven' => 2, 'hood_1' => 1, 'base_drawer' => 3, 'handle_bar' => 3, 'other' => 5]] + $kitchen, $fitted);
+$extra = array_slice($result['lines'], count($plain['lines']));
+check(array_column($extra, 'amount', 'key') === ['fit_oven' => 300.0, 'fit_hood_1_not_priced' => 0.0, 'fit_edge_round' => 10.0, 'fittings_included' => 0.0], 'fitting lines');
+check(end($extra)['details'] === 'درج سفلي (3)، مقبض قضيب (3)' && end($extra)['detailsEn'] === 'Base drawer (3), Bar handle (3)', 'included names');
+check(abs($result['total'] - $plain['total'] - 310.0) < 1e-9, 'fitting total');
+check(studioEstimate18('kitchen', ['extras' => 'x'] + $kitchen, $pricing) == $plain, 'damaged fittings');
+check(studioEstimate18('closet', ['extras' => ['mirror_door' => 2]] + $closet, $pricing) == studioEstimate18('closet', $closet, $pricing), 'mirrors stay on the door line');
+$thin = studioEstimate18('exterior-door', $outside, $pricing);
+$deep = $pricing;
+$deep['exterior_door']['thicknesses']['three_inch'] = ['price' => 77];
+check(array_column(studioEstimate18('exterior-door', ['thick' => 1] + $outside, $deep)['lines'], 'amount', 'key')['thickness'] === 77.0, 'three inch door');
+check(studioEstimate18('exterior-door', ['thick' => 0] + $outside, $deep) == $thin, 'two inch door');
 
 // Without the admin constant the file prints nothing and stops.
 $file = var_export(__DIR__ . '/estimate18.php', true);

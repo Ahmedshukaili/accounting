@@ -97,20 +97,23 @@ function studioRequestPanels(array $sizes): int
 }
 
 /**
- * The estimate's input, worked out from the saved drawing alone, so a customer's
- * browser never decides what gets priced. Mirrors suite.js, plan.js, leaves18.js and fronts18.js.
+ * The estimate's input, worked out from the saved drawing. Mirrors suite.js, plan.js, leaves18.js and fronts18.js.
+ * Only the fitting counts (extras18.js) come ready from the customer's browser, and never an amount.
+ * Management sees them beside the drawing, and prepares the quote from its own studio.
  */
 function studioRequestDesign(string $kind, array $state): array
 {
     $int = static function (string $field) use ($state): int {
         return is_int($state[$field] ?? null) ? $state[$field] : 0;
     };
+    $state['extras'] = $state['extras18'] ?? null;
     if ($kind === 'kitchen') {
         $state['lengths'] = array_slice([$int('w'), $int('b'), $int('c')], 0, max(1, min(3, $int('shape') + 1)));
         return $state;
     }
     if ($kind !== 'closet') {
         $w = $int('w');
+        $state['thick'] = $kind === 'exterior-door' && ($state['custom16']['thick'] ?? 0) === 1 ? 1 : 0;
         $state['leaves'] = $kind === 'exterior-door' ? ($w >= 180 ? 2 : ($w >= 160 ? 1.5 : 1)) : ($w > 120 ? 2 : 1);
         return $state;
     }
@@ -179,7 +182,7 @@ function studioRequestBasis(string $kind, array $design, array $rates): array
         $used[] = ['countertop', 'countertops', $map['stone'][(int) ($design['stone'] ?? 0)] ?? ''];
     } elseif ($kind === 'exterior-door') {
         $used[] = ['design', 'designs', $map['look'][(int) ($design['look'] ?? 0)] ?? ''];
-        $used[] = ['thickness', 'thicknesses', $map['thickness']];
+        $used[] = ['thickness', 'thicknesses', $map[($design['thick'] ?? 0) === 1 ? 'thick3' : 'thickness']];
     } else {
         $used[] = ['finish', 'finishes', $map['finish']];
         if ($kind === 'interior-door') {
@@ -226,15 +229,14 @@ function studioRequestPrice(PDO $pdo, array $request): array
         return ['lines' => [], 'total' => 0.0, 'code' => $error->getMessage(), 'date' => $now];
     }
     $basis = studioRequestBasis($request['kind'], $design, $rates);
-    $lines = studioQuoteLines($estimate['lines']);
-    foreach ($estimate['lines'] as $i => $line) {
-        $lines[$i]['details'] = $lines[$i]['details'] ?: ($basis[$line['key']] ?? '');
-        if ($line['key'] === 'size' && (float) $line['amount'] === 0.0) {
-            unset($lines[$i]);
+    $lines = [];
+    foreach ($estimate['lines'] as $line) {
+        if ($line['key'] !== 'size' || (float) $line['amount'] !== 0.0) {
+            $lines[] = ['details' => ($line['details'] ?? '') ?: ($basis[$line['key']] ?? '')] + $line;
         }
     }
     $whole = floor($estimate['total']);
-    $price = ['lines' => array_values($lines), 'total' => $estimate['total'] - $whole >= 0.5 ? $whole + 1 : $whole];
+    $price = ['lines' => studioQuoteLines($lines), 'total' => $estimate['total'] - $whole >= 0.5 ? $whole + 1 : $whole];
     $pdo->prepare('INSERT IGNORE INTO studio_request_prices (request_id, price, created_at) VALUES (?, ?, ?)')
         ->execute([(int) $request['id'], json_encode($price, JSON_UNESCAPED_UNICODE), $now]);
     return $price + ['code' => '', 'date' => $now];
@@ -379,7 +381,7 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
         foreach ($price['lines'] as $line) {
             $open = $open || $line['amount'] === null;
             $html .= '<tr><td>' . $e($line['item']) . '</td><td>' . $e($line['details']) . '</td><td>'
-                . ($line['amount'] === null ? '<span class="missing">بلا سعر محفوظ</span>' : $money((float) $line['amount'])) . '</td></tr>';
+                . ($line['amount'] === null ? '<span class="missing">بلا سعر محفوظ</span>' : (!empty($line['included']) ? 'ضمن السعر' : $money((float) $line['amount']))) . '</td></tr>';
         }
         $html .= '<tr class="sum"><td colspan="2">' . ($open ? 'الإجمالي بدون البنود التي بلا سعر' : 'الإجمالي') . '</td><td>'
             . $money((float) $price['total']) . '</td></tr></tbody></table>'

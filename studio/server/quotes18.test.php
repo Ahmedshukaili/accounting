@@ -29,6 +29,11 @@ $line = static function (string $item, $amount): array {
 };
 $same(studioQuoteLines([['key' => 'wood', 'ar' => 'خشب', 'en' => 'Wood', 'amount' => 10.005], ['key' => 'glass_not_priced', 'ar' => 'زجاج', 'en' => 'Glass', 'amount' => 0.0]]),
     [$line('خشب', 10.01), $line('زجاج', null)]);
+$fit = static function (string $key, string $ar, float $amount = 0.0): array {
+    return ['key' => $key, 'ar' => $ar, 'en' => '', 'amount' => $amount];
+};
+$same(studioQuoteLines([$fit('fit_hob_gas_not_priced', 'موقد'), $fit('fit_oven', 'فرن', 150), $fit('fit_bin_not_priced', 'سلة'), $fit('fittings_included', 'ضمن السعر') + ['details' => 'درج']]),
+    [['item' => 'تجهيزات إضافية', 'details' => 'موقد، سلة', 'amount' => null], $line('فرن', 150.0), ['item' => 'ضمن السعر', 'details' => 'درج', 'amount' => 0.0, 'included' => true]]);
 $same(studioQuoteTotal([$line('أ', 0.1), $line('ب', 0.2)], 0.1), 0.2);
 $same(studioQuoteProblem([], 0.0), 'empty');
 $same(studioQuoteProblem([$line('أ', null)], 0.0), 'unpriced');

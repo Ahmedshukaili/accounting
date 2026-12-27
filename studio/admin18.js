@@ -10,13 +10,14 @@
     door:['w','h','type','look','tone','leaves','side']
   };
   const inputs=d=>({...Object.fromEntries((fields[d.kind||'closet']||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]])),
-    ...(d.kind?{}:{fronts:window.Fronts18.all(d),tint:d.custom16?.tint||0})});
+    ...(d.kind?{}:{fronts:window.Fronts18.all(d),tint:d.custom16?.tint||0}),
+    ...(d.kind==='exterior-door'?{thick:d.custom16?.thick||0}:{}),extras:window.Extras18.count(d)});
   const payload=d=>JSON.stringify({kind:d.kind||'closet',design:inputs(d)});
   const money=v=>v.toFixed(3)+t(' ر.ع.',' OMR');
   const unpriced=row=>row.key.endsWith('_not_priced');
-  const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · توجد أبواب بلا سعر',' · some doors have no rate'):'');
+  const amount=result=>money(result.total)+(result.lines.some(unpriced)?t(' · توجد بنود بلا سعر',' · some items have no rate'):'');
   const problem=code=>{
-    if(code==='forbidden')return t('انتهت جلسة الإدارة. سجّل الدخول من جديد.','Admin session ended. Sign in again.');
+    if(code==='forbidden')return t('توقفت جلسة الإدارة في هذه الصفحة.','The admin session stopped on this page.');
     if(code==='invalid_design')return t('مقاسات أو خيارات خارج حدود الحاسبة.','Sizes or options are outside the calculator limits.');
     if(code?.startsWith('missing_rate'))return t('سعر ناقص في إعدادات الحاسبة','A calculator rate is missing')+' ('+code.split(':')[1]+')';
     if(code==='missing_settings')return t('لم تُحفظ أسعار الحاسبة بعد.','No calculator rates have been saved.');
@@ -46,20 +47,35 @@
     const box=document.createElement('details');box.className='admin18';
     const head=n('summary',box),label=n('span',head),total=n('b',head);
     total.dir='auto';head.setAttribute('role','status');
-    const list=n('dl',box);
+    const again=n('p',box,'again18'),list=n('dl',box);
+    again.hidden=true;
     host.prepend(box);
-    return {box,label,total,list};
+    return {box,label,total,again,list};
   });
-  let timer,asked='',serial=0;
+  let timer,asked='',serial=0,lost=false;
   function showCost(result) {
-    for(const {label,total,list} of panels) {
+    lost=!!result&&!result.success&&['forbidden','unavailable'].includes(result.code);
+    for(const {box,label,total,again,list} of panels) {
       label.textContent=t('التكلفة · للإدارة','Cost · admin only');
-      list.replaceChildren();
+      list.replaceChildren();again.replaceChildren();again.hidden=!lost;
+      if(lost) {
+        box.open=true;
+        if(result.code==='forbidden') {
+          n('span',again,null,t('تصميمك باقٍ هنا. سجّل الدخول في النافذة الجديدة ثم ارجع، وتُحسب التكلفة تلقائياً.','Your design is still here. Sign in in the new tab, then come back and the cost is worked out.'));
+          const link=n('a',again,null,t('سجّل الدخول','Sign in'));link.href='/acounting/login.php';link.target='_blank';
+        }
+        action(again,t('أعد المحاولة','Try again'),ask);
+      }
       if(!result){total.textContent=t('يُحسب…','Calculating…');continue}
       total.textContent=result.success?amount(result):problem(result.code);
       for(const row of result.lines||[]) {
-        const line=n('div',list);
-        n('dt',line,null,[t(row.ar,row.en),row.details].filter(Boolean).join(' · '));n('dd',line,null,unpriced(row)?t('السعر غير متوفر','No saved rate'):money(row.amount)).dir='auto';
+        const part=row.key==='fittings_included',open=unpriced(row),line=n('div',list,open?'open18':null);
+        n('dt',line,null,[t(row.ar,row.en),t(row.details,row.detailsEn||row.details)].filter(Boolean).join(' · '));
+        n('dd',line,null,part?t('ضمن السعر','Included'):open?t('بلا سعر','No rate'):money(row.amount)).dir='auto';
+      }
+      if(result.lines?.some(unpriced)) {
+        const link=n('a',n('p',list,'again18'),null,t('أضف الأسعار الناقصة في إعدادات الحاسبات','Add the missing rates in the calculator settings'));
+        link.href='/acounting/woodwork/design_settings.php#'+kind();link.target='_blank';
       }
     }
   }
@@ -112,10 +128,27 @@
     if(!ok){asked='';return}
     const key=payload(d)+document.documentElement.lang;
     if(key===asked)return;
-    asked=key;showCost();clearTimeout(timer);
-    const ticket=++serial;
-    timer=setTimeout(async()=>{const result=await price(d);if(ticket===serial)showCost(result)},250);
+    asked=key;ask();
   });
+  function ask() {
+    showCost();clearTimeout(timer);
+    const ticket=++serial,d=design();
+    timer=setTimeout(async()=>{const result=await price(d);if(ticket===serial)showCost(result)},250);
+  }
+  // Drawing never reaches the server, so a long design would outlive the session without this.
+  let used=Date.now();
+  for(const type of ['pointerdown','keydown'])addEventListener(type,()=>{used=Date.now()},{capture:true,passive:true});
+  setInterval(()=>{
+    if(document.visibilityState==='visible'&&Date.now()-used<3600000)
+      fetch('/acounting/woodwork/studio_requests.php?count=1',{credentials:'same-origin',cache:'no-store',redirect:'error'}).catch(()=>{});
+  },240000);
+  // Coming back from the sign-in tab, or from adding a rate in the settings tab.
+  function back() {
+    if(document.visibilityState!=='visible'||!valid()||!asked)return;
+    cache.clear();ask();
+  }
+  document.addEventListener('visibilitychange',back);
+  addEventListener('focus',()=>{if(lost)back()});
 
   const dialog=document.createElement('dialog');dialog.id='compare18';
   dialog.setAttribute('aria-label','Compare');document.body.append(dialog);

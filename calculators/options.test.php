@@ -48,4 +48,34 @@ $same(designClean(['version' => 3, 'limits' => ['closet' => ['doors' => [1, 10]]
 
 // Damaged values fall back one by one.
 $same(designClean(['limits' => ['closet' => ['length' => [900, 100], 'doors' => [1.5, 4]]], 'defaults' => ['closet' => ['shape' => 'X', 'depth' => 47]]]), designDefaults());
+
+// Fitting prices: management's own amount, then the linked saved price, then "part of the main price", else none.
+$saved = ['kitchen' => ['appliances' => ['oven' => ['name' => 'فرن', 'price' => 150], 'hood' => ['name' => 'شفاط', 'price' => 0]]]];
+$counts = ['oven' => 2, 'hood_1' => 1, 'base_drawer' => 6, 'hob_gas' => 1, 'edge_round' => 3.6, 'soft_close' => 4, 'unknown' => 9, 'fridge' => -1, 'freezer' => 'x', 'bin' => NAN, 'tap_gold' => 1e9];
+$states = static function (array $own) use ($counts, $saved): array {
+    $rows = designExtraLines('kitchen', $counts, designClean(['extras' => ['kitchen' => $own]]), $saved);
+    return array_combine(array_column($rows, 'key'), array_map(static function (array $row): array {
+        return [$row['state'], $row['amount'], $row['ar']];
+    }, $rows));
+};
+$rows = $states(['edge_round' => 2.5, 'soft_close' => 20]);
+$same(array_keys($rows), ['base_drawer', 'hob_gas', 'oven', 'hood_1', 'tap_gold', 'edge_round', 'soft_close']);
+$same($rows['oven'], ['priced', 300.0, 'فرن مدمج (2)']);
+$same($rows['hood_1'][0], 'open');
+$same($rows['hob_gas'][0], 'open');
+$same($rows['base_drawer'], ['included', 0.0, 'درج سفلي (6)']);
+$same($rows['edge_round'], ['priced', 9.0, 'حافة دائرية لسطح العمل (3.6 م)']);
+$same($rows['soft_close'][1], 20.0);
+$same($rows['tap_gold'][2], 'خلاط ذهبي (500)');
+$rows = $states(['oven' => 100, 'hood_1' => 0, 'base_drawer' => 4]);
+$same([$rows['oven'][1], $rows['hood_1'][0], $rows['base_drawer'][1]], [200.0, 'included', 24.0]);
+$same(designExtraLines('closet', 'x', designDefaults(), []), []);
+$same(designClean(['extras' => ['kitchen' => ['oven' => -1, 'x' => 4, 'fridge' => 'abc', 'bin' => '7.5'], 'garage' => ['x' => 1]]])['extras'],
+    ['kitchen' => ['bin' => 7.5], 'closet' => [], 'interior-door' => [], 'exterior-door' => []]);
+foreach (array_keys(DESIGN_KINDS) as $kind) {
+    foreach (designExtras($kind) as $key => $row) {
+        // The estimate marks an unpriced line by its key's ending, and the page has a word for each unit.
+        $same([preg_match('/^[a-z][a-z0-9_]{1,24}$/D', $key), count($row), in_array($row[3], ['each', 'drawer', 'door', 'leaf', 'pane', 'bay', 'metre', 'once'], true), $row[6] && $row[5]], [1, 7, true, false]);
+    }
+}
 echo "Passed: $checks shared settings checks\n";

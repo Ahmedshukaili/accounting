@@ -41,11 +41,39 @@ function studioEstimate18(string $kind, array $design, array $pricing): array
         default:
             throw new StudioEstimateUnavailable('invalid_design');
     }
+    $lines = array_merge($lines, studioEstimate18Fittings($kind, $design['extras'] ?? null, $pricing));
     $total = (float) array_sum(array_column($lines, 'amount'));
     if (!is_finite($total)) {
         throw new StudioEstimateUnavailable('invalid_total');
     }
     return ['total' => $total, 'lines' => $lines];
+}
+
+/**
+ * One line for each counted fitting with a saved amount and one for each without,
+ * then the names of everything the main rates already pay for.
+ */
+function studioEstimate18Fittings(string $kind, $counts, array $pricing): array
+{
+    if (!is_array($counts)) {
+        return [];
+    }
+    // The door lines already list mirrors, with their codes.
+    unset($counts['mirror_door']);
+    $lines = [];
+    $included = [];
+    foreach (designExtraLines($kind, $counts, studioEstimate18Options($pricing), $pricing) as $row) {
+        if ($row['state'] === 'included') {
+            $included[] = $row;
+            continue;
+        }
+        $lines[] = studioEstimate18Line('fit_' . $row['key'] . ($row['state'] === 'open' ? '_not_priced' : ''), $row['ar'], $row['en'], $row['amount']);
+    }
+    if ($included) {
+        list($ar, $en) = designExtraNames($included);
+        $lines[] = studioEstimate18Line('fittings_included', 'ضمن السعر الأساسي', 'Part of the main price', 0.0) + ['details' => $ar, 'detailsEn' => $en];
+    }
+    return $lines;
 }
 
 function studioEstimate18Closet(array $design, array $pricing): array
@@ -231,7 +259,7 @@ function studioEstimate18ExteriorDoor(array $design, array $pricing): array
     $options = studioEstimate18Options($pricing);
     $wood = studioEstimate18ExteriorWood($pricing, designMapped($options, 'exterior-door', 'tone', $tone));
     $carving = studioEstimate18Rate($pricing, 'exterior_door', 'designs', $options['map']['exterior-door']['look'][$look]);
-    $thickness = studioEstimate18Rate($pricing, 'exterior_door', 'thicknesses', $options['map']['exterior-door']['thickness']);
+    $thickness = studioEstimate18Rate($pricing, 'exterior_door', 'thicknesses', $options['map']['exterior-door'][($design['thick'] ?? 0) === 1 ? 'thick3' : 'thickness']);
 
     return [
         studioEstimate18Line('material', 'تكلفة المادة', 'Material', ($w / 100) * ($h / 100) * $wood),

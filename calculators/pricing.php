@@ -30,6 +30,7 @@ function calculatorContext(PDO $pdo, string $kind): array
         'kind' => $kind,
         'pricing' => loadPricingData($pdo, DESIGN_KINDS[$kind]['section']),
         'options' => $options,
+        'saved' => designSavedPricing($pdo),
         'limits' => designLimits($options, $kind, getDoorDimensionLimits($pdo)),
         'defaults' => $options['defaults'][$kind] ?? [],
         'show' => calculatorVisibility($pdo, $options),
@@ -231,7 +232,7 @@ function calculatorPrice(array $context, array $in): array
         }
         return ['key' => $key] + $items[$key];
     };
-    $many = static function (string $field) use ($context, $in, &$errors): array {
+    $many = static function (string $field) use ($context, $in, &$errors, &$drawn): array {
         $items = calculatorItems($context, $field);
         $keys = [];
         $sum = 0.0;
@@ -241,11 +242,20 @@ function calculatorPrice(array $context, array $in): array
                 $errors[$field] = ['أحد الخيارات لم يعد متاحاً. راجع اختياراتك.', 'One option is no longer available. Review your choices.'];
             } elseif (!in_array($key, $keys, true)) {
                 $keys[] = $key;
-                $sum += $items[$key]['price'];
+                // The drawing already has this one, and its own line pays for it.
+                $sum += isset($drawn[$field][$key]) ? 0 : $items[$key]['price'];
             }
         }
         return ['keys' => $keys, 'sum' => $sum];
     };
+    // An attached studio drawing sends how many of each fitting it has.
+    $fittings = designExtraLines($kind, $in['studio'] ?? null, $context['options'], $context['saved']);
+    $drawn = [];
+    foreach ($fittings as $row) {
+        if (count($row['link']) === 3) {
+            $drawn[$row['link'][0]][$row['link'][1]] = true;
+        }
+    }
     $among = static function (string $field, array $values, array $message) use ($text, &$errors): string {
         $value = $text($field);
         if (!in_array($value, $values, true)) {
@@ -281,6 +291,15 @@ function calculatorPrice(array $context, array $in): array
         $material = $one('material');
         $extras = $many('accessories');
     }
+    $extra = 0.0;
+    $fitted = static function () use ($fittings, $show, $line, &$extra) {
+        foreach ($fittings as $row) {
+            if ($row['state'] === 'priced') {
+                $extra += $row['amount'];
+                $line('fit_' . $row['key'], $row['ar'], $row['en'], $row['amount'], $show[$row['show']]);
+            }
+        }
+    };
     if ($kind === 'kitchen') {
         $worktop = $one('countertop');
         $appliances = $many('appliances');
@@ -292,6 +311,7 @@ function calculatorPrice(array $context, array $in): array
         $line('island', 'تكلفة الجزيرة', 'Island cost', $il * $iw * $material['price'] * 2, $show['finish']);
         $line('accessories', 'تكلفة الإكسسوارات', 'Accessories cost', $extras['sum'], $show['accessories']);
         $line('appliances', 'تكلفة الأجهزة', 'Appliances cost', $appliances['sum'], $show['appliances']);
+        $fitted();
         $sum = array_sum(array_column($lines, 'amount'));
         $details = [
             'kitchen_shape' => $shape, 'kitchen_length' => $length, 'kitchen_height' => $height, 'kitchen_depth' => $depthText,
@@ -320,7 +340,8 @@ function calculatorPrice(array $context, array $in): array
         $line('material', 'تكلفة الخشب', 'Material cost', $wood, $show['material']);
         $line('finish', 'تكلفة الطلاء', 'Finish cost', $paint, $show['finish']);
         $line('accessories', 'تكلفة الإكسسوارات', 'Accessories cost', $extras['sum'], $show['accessories']);
-        $sum = $show['total'] ? $wood + $paint + $extras['sum'] + $panes : $panes + $wood + $paint + $extras['sum'];
+        $fitted();
+        $sum = ($show['total'] ? $wood + $paint + $extras['sum'] + $panes : $panes + $wood + $paint + $extras['sum']) + $extra;
         $details = [
             'closet_shape' => $shape, 'closet_length' => $length, 'closet_height' => $height, 'closet_depth' => $depthText,
             'closet_length2' => $length2, 'closet_length3' => $length3, '_dimensions_unit' => 'meters',
@@ -379,12 +400,39 @@ function calculatorPrice(array $context, array $in): array
                 'door_features' => $features['keys'],
             ];
         }
+        $fitted();
         $sum = array_sum(array_column($lines, 'amount'));
     }
     if ($errors) {
         throw new CalculatorInvalid($errors);
     }
-    return ['lines' => $lines, 'total' => $show['total'] ? calculatorRound((float) $sum) : (float) $sum, 'details' => $details];
+    if ($fittings) {
+        // The drawing lists its fittings one by one, so an empty line for the optional extras would read as if they were free.
+        $lines = array_values(array_filter($lines, static function (array $row): bool {
+            return !in_array($row['key'], ['accessories', 'appliances', 'features'], true) || $row['amount'] > 0;
+        }));
+    }
+    return ['lines' => $lines, 'total' => $show['total'] ? calculatorRound((float) $sum) : (float) $sum, 'details' => $details, 'fittings' => $fittings];
+}
+
+/** The fittings without an amount of their own to show: one row of names for each reason. */
+function calculatorNotes(array $context, array $price): array
+{
+    $rows = [];
+    foreach ([
+        ['hidden', 'تجهيزات محسوبة في العرض', 'Fittings counted in the quote', '', ''],
+        ['included', 'تجهيزات ضمن السعر الأساسي', 'Fittings in the main price', 'ضمن السعر', 'Included'],
+        ['open', 'تجهيزات يُحدد سعرها بعد المراجعة', 'Fittings we price after review', 'بعد المراجعة', 'After review'],
+    ] as list($state, $ar, $en, $noteAr, $noteEn)) {
+        $list = array_filter($price['fittings'], static function (array $row) use ($state, $context): bool {
+            return $row['state'] === 'priced' ? $state === 'hidden' && !$context['show'][$row['show']] : $row['state'] === $state;
+        });
+        if ($list) {
+            list($namesAr, $namesEn) = designExtraNames($list);
+            $rows[] = ['state' => $state, 'ar' => $ar, 'en' => $en, 'amount' => null, 'names' => [$namesAr, $namesEn], 'note' => [$noteAr, $noteEn]];
+        }
+    }
+    return $rows;
 }
 
 /** The part of a price the customer may see. Hidden amounts are left out, not sent as hidden. */
@@ -396,6 +444,7 @@ function calculatorVisible(array $context, array $price): array
             $lines[] = ['ar' => $line['ar'], 'en' => $line['en'], 'amount' => calculatorRound($line['amount'])];
         }
     }
+    $lines = array_merge($lines, calculatorNotes($context, $price));
     return ['lines' => $lines, 'total' => $context['show']['total'] ? $price['total'] : null];
 }
 
@@ -416,7 +465,8 @@ function calculatorSaved(PDO $pdo, array $post, array $details): array
         throw new Exception('Invalid quotation data');
     }
     try {
-        $price = calculatorPrice(calculatorContext($pdo, $kind), $input);
+        $context = calculatorContext($pdo, $kind);
+        $price = calculatorPrice($context, $input);
     } catch (CalculatorInvalid $error) {
         throw new Exception(reset($error->errors)[($post['lang'] ?? 'ar') === 'en' ? 1 : 0]);
     }
@@ -424,6 +474,12 @@ function calculatorSaved(PDO $pdo, array $post, array $details): array
     $lines = [];
     foreach ($price['lines'] as $line) {
         $lines[] = ['item' => $en ? $line['en'] : $line['ar'], 'details' => '', 'cost' => $line['saved']];
+    }
+    foreach (calculatorNotes($context, $price) as $row) {
+        // Every line above already has a name and amount, also the ones the page hides.
+        if ($row['state'] !== 'hidden') {
+            $lines[] = ['item' => $en ? $row['en'] : $row['ar'], 'details' => $row['names'][$en ? 1 : 0], 'cost' => 0];
+        }
     }
     // Only the attached studio drawing is taken from the browser.
     $studio = isset($details['_studio']) ? ['_studio' => $details['_studio']] : [];

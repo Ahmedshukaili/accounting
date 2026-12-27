@@ -37,4 +37,6 @@ $same($doors(['shape' => 'L']), [[0, 0, 0], [0, 0]]);
 // Too short for that corner: the runs give up only the depth and the filler.
 $same($doors(['shape' => 'L', 'w2' => 130]), [[0, 0, 0, 0], [0, 0]]);
 $same(array_map('count', $doors(['shape' => 'U', 'door' => 'glass', 'glass' => 7])), [2, 2, 3]);
+$same(studioRequestDesign('exterior-door', ['w' => 100, 'custom16' => ['thick' => 1]])['thick'], 1);
+$same(studioRequestDesign('interior-door', ['w' => 100, 'custom16' => ['thick' => 1], 'extras18' => ['lock' => 1]])['extras'], ['lock' => 1]);
 echo "Passed: $checks request PDF checks\n";

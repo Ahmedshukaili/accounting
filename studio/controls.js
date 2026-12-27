@@ -264,7 +264,7 @@ function installStudio(catalogs) {
       if(length>5900)break;
       summary+=ch;
     }
-    return quote(product,{...data,summary,options16:activeOptions(product)},views);
+    return quote(product,{...data,summary,options16:activeOptions(product),extras:window.Extras18.count(design)},views);
   };
   const spec=q('#spec15');
   if(spec)new MutationObserver(summary).observe(spec,{childList:true});

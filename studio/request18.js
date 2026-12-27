@@ -9,6 +9,7 @@
   async function payload() {
     const data=context(),state=JSON.parse(sessionStorage.getItem(keys[data.k])||'null');
     if(!state)throw Error('storage');
+    state.extras18=window.Extras18.count(data.design);
     const views=[];
     for(const [i,[label,svg]] of data.views.entries())
       views.push([label,await window.ksImage(prepare(svg,'r'+i,data.design,admin))]);

@@ -3,7 +3,11 @@
 #atelier.studio17 .bottom17 .admin18 summary {display:flex;gap:10px;justify-content:space-between;cursor:pointer;padding:0;font-size:14px;color:#7d5522;min-height:24px;align-items:center}
 #atelier.studio17 .bottom17 .admin18 dl {margin:8px 0 0;color:#6b5846;max-height:22dvh;overflow:auto}
 #atelier.studio17 .bottom17 .admin18 dl div {display:flex;justify-content:space-between;gap:10px;padding:3px 0}
-#atelier.studio17 .bottom17 .admin18 dd {margin:0}
+#atelier.studio17 .bottom17 .admin18 dd {margin:0;white-space:nowrap}
+#atelier.studio17 .bottom17 .admin18 .open18 {color:#8d2b18}
+#atelier.studio17 .bottom17 .admin18 .again18 {margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:#6b5846}
+#atelier.studio17 .bottom17 .admin18 .again18[hidden] {display:none}
+#atelier.studio17 .bottom17 .admin18 .again18 :is(a,button) {font:600 14px Tajawal,Arial,sans-serif;color:#7d5522;background:none;border:0;padding:6px 0;min-height:36px;text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center}
 #atelier.studio17 .bar17 button.admin18 {border:1px dashed #7d552280;color:#7d5522}
 #compare18 {width:min(1180px,96vw);max-height:94dvh;margin:auto;padding:0;border:0;border-radius:2px;background:#f6f2ea;color:#342218;font:400 15px/1.5 Tajawal,Arial,sans-serif}
 #compare18::backdrop {background:#1d120bd9}

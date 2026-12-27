@@ -178,7 +178,7 @@ $stmt->execute([$quote['request_id']]);
 $latest = !$draft && (int) $stmt->fetchColumn() === (int) $quote['version'];
 $row = static function (array $line) use ($e, $money): string {
     return '<tr><td><textarea rows="1" name="item[]" maxlength="160" aria-label="البند">' . $e($line['item']) . '</textarea></td>'
-        . '<td><textarea rows="1" name="details[]" maxlength="300" aria-label="التفاصيل" placeholder="التفاصيل">' . $e($line['details']) . '</textarea></td>'
+        . '<td><textarea rows="1" name="details[]" maxlength="' . STUDIO_QUOTE_DETAILS . '" aria-label="التفاصيل" placeholder="التفاصيل">' . $e($line['details']) . '</textarea></td>'
         . '<td><input name="amount[]" inputmode="decimal" dir="ltr" autocomplete="off" aria-label="السعر" placeholder="السعر" value="' . $e($money($line['amount'])) . '"></td>'
         . '<td><button type="button" class="x" data-remove aria-label="احذف البند">×</button></td></tr>';
 };

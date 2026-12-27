@@ -10,7 +10,8 @@ if (!defined('SINDIAN_STUDIO_REQUESTS') || SINDIAN_STUDIO_REQUESTS !== true
 
 // The keys the quote PDF and the settings page already use.
 const STUDIO_QUOTE_WORK = ['closet' => 'cabinet', 'kitchen' => 'kitchen', 'interior-door' => 'interior_door', 'exterior-door' => 'exterior_door'];
-const STUDIO_QUOTE_LINES = 40;
+const STUDIO_QUOTE_LINES = 80;
+const STUDIO_QUOTE_DETAILS = 1200;
 const STUDIO_QUOTE_MAX = 9999999.0;
 
 function studioQuoteTables(PDO $pdo): void
@@ -66,13 +67,28 @@ function studioQuoteAmount($value): ?float
     return round((float) $text, 2);
 }
 
-/** @return list<array{item: string, details: string, amount: float|null}> */
+/**
+ * Fittings without a saved price share one line, so management fills in one amount for them.
+ *
+ * @return list<array{item: string, details: string, amount: float|null}>
+ */
 function studioQuoteLines(array $estimate): array
 {
     $lines = [];
+    $open = null;
     foreach ($estimate as $line) {
         $priced = substr($line['key'], -11) !== '_not_priced';
-        $lines[] = ['item' => $line['ar'], 'details' => (string) ($line['details'] ?? ''), 'amount' => $priced ? round((float) $line['amount'], 2) : null];
+        if (!$priced && strpos($line['key'], 'fit_') === 0) {
+            if ($open === null) {
+                $open = count($lines);
+                $lines[] = ['item' => 'تجهيزات إضافية', 'details' => $line['ar'], 'amount' => null];
+            } else {
+                $lines[$open]['details'] .= '، ' . $line['ar'];
+            }
+            continue;
+        }
+        $lines[] = ['item' => $line['ar'], 'details' => (string) ($line['details'] ?? ''), 'amount' => $priced ? round((float) $line['amount'], 2) : null]
+            + ($line['key'] === 'fittings_included' ? ['included' => true] : []);
     }
     return $lines;
 }
@@ -88,7 +104,7 @@ function studioQuoteForm(array $post): array
         throw new StudioRequestInvalid('lines');
     }
     foreach ($items as $i => $item) {
-        $line = ['item' => studioRequestText($item, 160), 'details' => studioRequestText($details[$i] ?? null, 300),
+        $line = ['item' => studioRequestText($item, 160), 'details' => studioRequestText($details[$i] ?? null, STUDIO_QUOTE_DETAILS),
             'amount' => studioQuoteAmount($amounts[$i] ?? null)];
         if ($line['item'] !== '' || $line['details'] !== '' || $line['amount'] !== null) {
             $lines[] = $line;
