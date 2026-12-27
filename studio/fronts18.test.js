@@ -75,6 +75,7 @@ test('the summary names every door by its sheet code',()=>{
   F.set(d,0,1,1);F.set(d,0,3,2);
   assert.equal(F.choice(d),'mixed');
   assert.deepEqual(plain(F.summary(d)),['Door fronts: AF1 Wood · AF2 Mirror · AF3 Wood · AF4 Glass frosted']);
+  assert.deepEqual(plain(F.summary(d,true)),['Door fronts: Door 1: Wood · Door 2: Mirror · Door 3: Wood · Door 4: Glass frosted'],'a customer copy has no codes');
   assert.equal(F.label(d),'Mixed doors: Wood 2, Mirror 1, Glass frosted 1');
   assert.deepEqual(plain(F.handoff(d)),{door:'glass',glass:1});
   assert.deepEqual(plain(F.handoff(design())),{door:'regular',glass:4});

@@ -1,6 +1,6 @@
 <?php
 // Deploys to /acounting/woodwork/includes/studio_request_pdf18.php. One PDF for
-// management: the calculator's price for a requested design, then its drawings.
+// management: the calculator's price for a requested design, its drawings and parts.
 // Load it after studio_requests18.php, studio_estimate18.php and studio_quotes18.php.
 // PHP 7.1 syntax, like the other files.
 declare(strict_types=1);
@@ -326,5 +326,20 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
         $pdf->WriteHTML('<h2 style="margin:0 0 3mm">' . $e($view['label'] ?: 'لوحة ' . ($i + 1)) . '</h2>'
             . '<div style="text-align:center"><img src="var:drawing' . $i . '" style="' . $size . '"></div>');
     }
+    $pdf->AddPage('P');
+    $parts = studioRequestParts($pdo, (int) $request['id']);
+    $table = '<h2 style="margin:0 0 3mm">جدول القطع · للإدارة فقط</h2>';
+    if (!$parts) {
+        $table .= '<div class="box">لم يُحفظ جدول القطع مع هذا الطلب. افتح التصميم في استوديو الإدارة لتراه.</div>';
+    } else {
+        $table .= '<p class="note">المقاس بالسنتيمتر: العرض × الارتفاع × العمق. الرموز مطابقة للوحات في هذا الملف، ولا تظهر في نسخة العميل.</p>'
+            . '<table class="cost"><thead><tr><th style="width:15mm">الرمز</th><th>القطعة</th><th style="width:36mm">المقاس</th><th>التشطيب</th><th>التجهيز</th></tr></thead><tbody>';
+        foreach ($parts as $part) {
+            $table .= '<tr><td><b>' . $e($part[0]) . '</b></td><td>' . $e($part[1]) . '</td><td><bdo dir="ltr">' . $e($part[2]) . '</bdo></td><td>'
+                . $e($part[3]) . '</td><td>' . $e($part[4]) . '</td></tr>';
+        }
+        $table .= '</tbody></table>';
+    }
+    $pdf->WriteHTML($table);
     return $pdf->Output('', 'S');
 }

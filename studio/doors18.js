@@ -281,7 +281,7 @@ window.Doors18=(()=>{
       out+=line([[x,a],[x,b]])+line([[x-4,a],[x+4,a]])+line([[x-4,b],[x+4,b]])+text(Math.max(x+8,24),b+17,`${wall} cm`,{size:14,ltr:1,halo:1});
     }
     out+=text(244,20,t('الداخل','Inside'),{color:'#6d6459'})+text(244,412,t('الخارج · منها تُرى الواجهة','Outside · front elevation is seen from here'),{color:'#6d6459'});
-    return `<g>${out}${notes(d,g,{travel,limit,clear,bad})}</g>`;
+    return `<g>${out}<g data-workshop>${notes(d,g,{travel,limit,clear,bad})}</g></g>`;
   }
   const need18=(g,l)=>l.size+SPARE-Math.abs((l.sign>0?g.left:g.right)-l.hinge);
 

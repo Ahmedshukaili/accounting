@@ -21,6 +21,10 @@ $same($clean['summary'], "سطر\nسطر");
 $state = json_decode($clean['state'], true);
 $same($state['custom16'], ['note' => 'ملاحظة img src=x', 'paint' => '#21493e']);
 $same($state['runs'], [[['layout' => 1]], [], []]);
+$same($clean['parts'], []);
+$same(studioRequestInput($good + ['parts' => [['A1', 'رفوف <b>', '60 × 240', 'بلوط', '4'], ['', 'x', '', '', ''], 'x', ['B1', 'باب']]])['parts'],
+    [['A1', 'رفوف b', '60 × 240', 'بلوط', '4'], ['B1', 'باب', '', '', '']]);
+$same(count(studioRequestPartRows(array_fill(0, 500, ['A1', 'x', '', '', '']))), 200);
 $moved = $good;
 $moved['state'] = array_reverse($good['state'], true);
 $same(studioRequestInput($moved)['state'], $clean['state']);

@@ -86,12 +86,12 @@ function installStudio(catalogs) {
     const item=palette.find(([hex])=>hex===c);
     return item?t(item[1],item[2]):t('لون مخصص','Custom');
   };
-  function lines() {
+  function lines(plain) {
     const k=kind(), d=activeOptions(k), list=[];
     if(!catalogs[k]) return list;
     for(const [id,a,b] of paintKeys(k)) if(valid(d[id]))
       list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
-    if(k==='closet') list.push(...window.Fronts18.summary(current()));
+    if(k==='closet') list.push(...window.Fronts18.summary(current(),plain));
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
     for(const [id,a,b,ar,english] of options(k)) {
@@ -101,9 +101,10 @@ function installStudio(catalogs) {
       list.push(t(a,b)+': '+t(ar,english)[d[id]||0]);
     }
     if(d.note) list.push(t('ملاحظة: ','Note: ')+d.note);
-    return list.concat(window.studio18Planning(current()));
+    return list.concat(window.studio18Planning(current(),plain));
   }
-  window.studio18Planning=d=>({closet:window.Closet18,kitchen:window.Kitchen18}[d?.kind||'closet']||window.Doors18)?.summary(d)||[];
+  // plain: a customer's document, so no part codes and no workshop notes.
+  window.studio18Planning=(d,plain=false)=>({closet:window.Closet18,kitchen:window.Kitchen18}[d?.kind||'closet']||window.Doors18)?.summary(d,plain)||[];
   function summary() {
     const spec=q('#spec15');
     if(!spec) return;
@@ -224,17 +225,17 @@ function installStudio(catalogs) {
     }
     syncPaint();summary();
   }
-  window.studio16Summary=()=>[t('خيارات التخصيص','Custom options'),...lines()].join('\n');
+  window.studio16Summary=(plain=false)=>[t('خيارات التخصيص','Custom options'),...lines(plain)].join('\n');
   const quote=window.ksQuote;
   window.ksQuote=(product,data,views)=>{
     const design=current();
-    // The quote keeps a limited length, so optional planning details go last.
-    const planning=window.studio18Planning(design),options=lines().filter(line=>!planning.includes(line));
-    const text=[...options,data.summary||'',Parts18.legend(design),...planning].filter(Boolean).join('\n');
+    // The customer receives this quote. It keeps a limited length, so optional planning details go last.
+    const planning=window.studio18Planning(design,true),options=lines(true).filter(line=>!planning.includes(line));
+    const text=[...options,Parts18.tidy(data.summary||''),...planning].filter(Boolean).join('\n');
     for(const [i,[,svg]] of views.entries()) {
       if(product==='closet')svg.dataset.run=Math.floor(i/2);
       svg.querySelectorAll('[data-handle],[data-door]').forEach(el=>el.remove());
-      Parts18.measured(svg,el=>Parts18.annotate(el,design));
+      Parts18.measured(svg,el=>Parts18.annotate(el,design,true));
     }
     const encoder=new TextEncoder();
     let length=0,summary='';

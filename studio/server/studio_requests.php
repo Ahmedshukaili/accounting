@@ -170,7 +170,7 @@ foreach ($requests as $row) {
     } ?></div>
 <div class="act">
 <button class="main" type="button" data-open="<?= (int) $row['id'] ?>">افتح في الاستوديو لتجهيز العرض</button>
-<a href="?pdf=<?= (int) $row['id'] ?>" target="_blank" rel="noopener">ملف PDF: السعر واللوحات</a>
+<a href="?pdf=<?= (int) $row['id'] ?>" target="_blank" rel="noopener">ملف PDF: السعر واللوحات والقطع</a>
 <?php foreach (['draft' => 'مسودة عرض السعر', 'approved' => 'عرض السعر المرسل'] as $key => $name) {
         if (isset($quotes[$row['id']][$key])) {
             echo '<a href="studio_quote.php?id=' . $quotes[$row['id']][$key] . '">' . $name . '</a>';

@@ -123,7 +123,10 @@ window.Parts18 = (() => {
     if(frame.top)marks+=mark('T1',0,-frame.f-frame.top,d.w,frame.top);
     return s.replace(/<\/g>$/,marks+'</g>');
   };
-  function annotate(svg,d) {
+  // Customers get the drawing without part codes or installation figures. Mirror and glass doors keep their
+  // tag, because the drawing alone does not tell them apart.
+  function annotate(svg,d,plain=false) {
+    if(plain)svg.querySelectorAll('[data-workshop]').forEach(el=>el.remove());
     const root=svg.getScreenCTM().inverse(),k=kindOf(d);
     const targets=[];
     const point=(el,fy=.5)=>{
@@ -153,8 +156,9 @@ window.Parts18 = (() => {
     const ns='http://www.w3.org/2000/svg',layer=document.createElementNS(ns,'g');
     layer.setAttribute('class','balloons18');
     for(const [code,p,tag] of targets) {
+      if(plain&&!tag)continue;
       const wide=code.length*6.2+7;
-      layer.insertAdjacentHTML('beforeend',`<rect x="${p.x-wide/2}" y="${p.y-8}" width="${wide}" height="16" rx="8" fill="#fffdf7" stroke="#17352e" stroke-width="1"/><text x="${p.x}" y="${p.y+3.6}" text-anchor="middle" direction="ltr" font-family="Arial" font-weight="bold" font-size="10" fill="#17352e">${code}</text>`
+      layer.insertAdjacentHTML('beforeend',(plain?'':`<rect x="${p.x-wide/2}" y="${p.y-8}" width="${wide}" height="16" rx="8" fill="#fffdf7" stroke="#17352e" stroke-width="1"/><text x="${p.x}" y="${p.y+3.6}" text-anchor="middle" direction="ltr" font-family="Arial" font-weight="bold" font-size="10" fill="#17352e">${code}</text>`)
         +(tag?`<rect x="${p.x-17}" y="${p.y+9.5}" width="34" height="14" rx="3" fill="#17352e"/><text x="${p.x}" y="${p.y+20}" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="9.5" fill="#fffdf7">${tag}</text>`:''));
     }
     svg.append(layer);
@@ -177,5 +181,8 @@ window.Parts18 = (() => {
     const names=kindOf(d)==='kitchen'?i=>Editor8.name(i):i=>t('ضلع ','Run ')+(i+1);
     return t('رموز القطع: ','Part codes: ')+d.lengths.map((_,i)=>`${run(i)} = ${names(i)}`).join(' · ');
   }
-  return {list,size,annotate,measured,legend,net,widths,fronts,pulls,toe,finish,doorLeaves,doorFrame,run,round};
+  // The corner allowance and the net run are for the workshop, not for the customer.
+  const tidy=text=>text.replace(/ · (?:حجز لكل ضلع|Reserved per run) [^\n]*? · (?:الصافي|Net) [\d. +]+ cm(?: · (?:عرض الواجهة النظري|Nominal front) [\d.]+ cm)?/g,'');
+  const rows=d=>list(d).map(p=>[p.code,p.name,size(p),p.finish,p.detail||'—']);
+  return {rows,tidy,list,size,annotate,measured,legend,net,widths,fronts,pulls,toe,finish,doorLeaves,doorFrame,run,round};
 })();

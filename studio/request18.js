@@ -1,19 +1,22 @@
-// A customer who asks for the drawing set also sends it to management. The
-// admin studio opens the same sheets without sending anything.
+// A customer who asks for the drawing set also sends management the workshop copy,
+// with part codes and the parts schedule. The admin studio sends nothing here: its
+// payload starts the customer's quote, so it stays plain.
 (() => {
   const {t,kind,design}=window.Studio18;
   const {context,prepare,node}=window.Sheets18;
   const keys={closet:'ks-wardrobe-v3',kitchen:'ks8-kitchen','interior-door':'door7-interior-door','exterior-door':'door7-exterior-door'};
+  const admin=document.querySelector('#room11').dataset.mode==='admin';
   async function payload() {
     const data=context(),state=JSON.parse(sessionStorage.getItem(keys[data.k])||'null');
     if(!state)throw Error('storage');
     const views=[];
     for(const [i,[label,svg]] of data.views.entries())
-      views.push([label,await window.ksImage(prepare(svg,'r'+i,data.design))]);
+      views.push([label,await window.ksImage(prepare(svg,'r'+i,data.design,admin))]);
     return {kind:data.k,title:data.settings.project||'',size:data.size,state,views,
-      summary:[...window.studio16Summary().split('\n').slice(1),Parts18.legend(data.design)].filter(Boolean).join('\n')};
+      summary:[...window.studio16Summary(admin).split('\n').slice(1),admin?'':Parts18.legend(data.design)].filter(Boolean).join('\n'),
+      ...admin?{}:{parts:Parts18.rows(data.design)}};
   }
-  if(document.querySelector('#room11').dataset.mode==='admin'){window.studioPayload18=payload;return}
+  if(admin){window.studioPayload18=payload;return}
   const dialog=document.querySelector('#sheet15');
   const sent=new Map();
   const box=document.createElement('div');

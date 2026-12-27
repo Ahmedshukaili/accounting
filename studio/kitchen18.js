@@ -1293,7 +1293,7 @@ window.Kitchen18 = (() => {
     m.pos=clamp(Math.round(drag.start+by),0,Math.max(0,W.len-(m.w||0)));
   }
 
-  function summary(d) {
+  function summary(d,plain) {
     if(!d?.room18?.on||!d.units?.[0]?.length)return [];
     const geo=geometry(d),{room}=geo,o=d.room18,cm=t('سم','cm'),out=[];
     out.push(`${t('مقاس الغرفة','Room size')}: ${room.w} × ${room.d} × ${room.h} ${cm}`);
@@ -1305,7 +1305,7 @@ window.Kitchen18 = (() => {
     const free=aisles(d,geo);
     if(free.length)out.push(`${t('ممرات الجزيرة','Island aisles')}: `+free.map(a=>`${a.name} ${a.cm} ${cm}`).join(t('، ',', ')));
     const checks=conflicts(d,geo).filter(c=>!c.open);
-    if(checks.length)out.push(`${t('للمراجعة قبل التنفيذ','To review before production')}: `+checks.slice(0,4).map(c=>c.text).join(' | ')+(checks.length>4?` (+${checks.length-4})`:''));
+    if(checks.length&&!plain)out.push(`${t('للمراجعة قبل التنفيذ','To review before production')}: `+checks.slice(0,4).map(c=>c.text).join(' | ')+(checks.length>4?` (+${checks.length-4})`:''));
     return out;
   }
   const island=d=>geometry(d).island;

@@ -58,8 +58,9 @@ window.Fronts18=(()=>{
     const each=all(d).flat();
     return t('أبواب مختلطة: ','Mixed doors: ')+[0,1,2].filter(k=>each.includes(k)).map(k=>`${name(d,k)} ${each.filter(v=>v===k).length}`).join(t('، ',', '));
   }
-  const summary=d=>choice(d)==='mixed'||d.front18
-    ?[t('واجهات الأبواب','Door fronts')+': '+all(d).flatMap((run,i)=>run.map((k,j)=>`${code(i,j)} ${name(d,k)}`)).join(' · ')]:[];
+  const place=(d,i,j)=>(runs(d).length>1?t('ضلع ','Run ')+(i+1)+' ':'')+t('باب ','Door ')+(j+1)+':';
+  const summary=(d,plain)=>choice(d)==='mixed'||d.front18
+    ?[t('واجهات الأبواب','Door fronts')+': '+all(d).flatMap((run,i)=>run.map((k,j)=>`${plain?place(d,i,j):code(i,j)} ${name(d,k)}`)).join(' · ')]:[];
   // The calculator prices glass doors by their number and knows no other door type.
   const handoff=d=>{
     const n=all(d).flat().filter(k=>k===2).length;

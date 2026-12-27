@@ -193,5 +193,9 @@ test('drawings are finite for every use and shape',()=>{
     assert.ok(C.handles(d,0,2,1.2).match(/data-handle/g).length>10);
     assert.doesNotMatch(C.planOverlay(d,0,0,1.2)+C.notes(d,0,1.2),/data-handle/);
   }
-  assert.ok(C.summary(design({runs:[uses,[bay()],[bay()]]})).every(line=>line.includes(': ')&&!/undefined|NaN/.test(line)));
+  const d=design({runs:[uses,[bay()],[bay()]]});
+  assert.ok(C.summary(d).every(line=>line.includes(': ')&&!/undefined|NaN/.test(line)));
+  assert.match(C.summary(d).join(),/\b[ABC]\d/);
+  assert.doesNotMatch(C.summary(d,true).join(),/\b[ABC]\d|undefined|NaN/);
+  assert.equal(C.summary(d,true).length,C.summary(d).length);
 });

@@ -13,13 +13,16 @@
   };
   // The SVGs in a set start with identical gradient and texture IDs. Namespace
   // each sheet so it renders independently of the canvas zoom and other pages.
-  function prepare(svg,index,design) {
+  // The admin studio prints the full set. A customer's copy shows the design, its
+  // sizes and the chosen options, and leaves out what only the workshop needs.
+  const plain=()=>q('#room11').dataset.mode!=='admin';
+  function prepare(svg,index,design,simple=false) {
     svg.removeAttribute('id');
     svg.removeAttribute('class');
     svg.setAttribute('viewBox','0 0 640 434');
     svg.setAttribute('preserveAspectRatio','xMidYMid meet');
     svg.querySelectorAll('[data-handle],[data-door]').forEach(el=>el.remove());
-    Parts18.measured(svg,el=>Parts18.annotate(el,design));
+    Parts18.measured(svg,el=>Parts18.annotate(el,design,simple));
     svg.querySelectorAll('[data-unit],[data-bay],[data-zone][fill="transparent"]').forEach(el=>el.remove());
     const ids=new Map();
     for(const el of svg.querySelectorAll('[id]')) {
@@ -92,8 +95,8 @@
   }
   const chunks=(rows,size)=>Array.from({length:Math.ceil(rows.length/size)},(_,i)=>rows.slice(i*size,(i+1)*size));
   // A short list stays with the specification; a long one gets pages of its own.
-  function planningPages(design) {
-    const lines=window.studio18Planning(design);
+  function planningPages(design,simple) {
+    const lines=window.studio18Planning(design,simple);
     if(lines.join('').length<220)return [];
     const pages=[];let room=0;
     for(const line of lines) {
@@ -109,10 +112,10 @@
   function build() {
     const data=context();
     if(!data)return;
-    const {closet,design,views,k,settings,product}=data;
-    const details=q(closet?'#printspec':'#detail4').textContent;
-    const parts=chunks(Parts18.list(design),ROWS);
-    const planning=planningPages(design);
+    const {closet,design,views,k,settings,product}=data,simple=plain();
+    const text=q(closet?'#printspec':'#detail4').textContent,details=simple?Parts18.tidy(text):text;
+    const parts=simple?[]:chunks(Parts18.rows(design),ROWS);
+    const planning=planningPages(design,simple);
     const {book,page}=newBook(data,views.length+parts.length+planning.length+1);
     function footer(paper) {
       n('footer',paper,null,t('الأبعاد بالسنتيمتر · رسم توضيحي غير مقياسي. تُراجع المقاسات وعيّنات التشطيب قبل التنفيذ.',
@@ -126,7 +129,7 @@
     for(const [i,[label,svg]] of views.entries()) {
       const paper=page(label);
       svg.setAttribute('aria-label',`${product} · ${label}`);
-      paper.append(prepare(svg,i,design));
+      paper.append(prepare(svg,i,design,simple));
       const chips=n('div',paper,'chips17');
       const chip=(label,color,value)=>{
         const item=n('div',chips);
@@ -149,7 +152,7 @@
           const doors=n('div',paper,'unitStrip17');
           for(const [j,kind] of kinds.entries()) {
             const item=n('div',doors);
-            n('bdi',item,null,window.Fronts18.code(run,j)).dir='ltr';
+            n('bdi',item,null,simple?j+1:window.Fronts18.code(run,j)).dir='ltr';
             n('span',item,null,window.Fronts18.name(design,kind));
             n('bdi',item,null,`${Parts18.round(Parts18.net(design)[run]/kinds.length)} cm`).dir='ltr';
           }
@@ -162,7 +165,7 @@
           const units=n('div',paper,'unitStrip17');
           for(const [j,unit] of design.units[i].entries()) {
             const item=n('div',units);
-            n('bdi',item,null,Parts18.run(i)+(j+1)).dir='ltr';
+            n('bdi',item,null,simple?j+1:Parts18.run(i)+(j+1)).dir='ltr';
             n('span',item,null,t(['أدراج','ضلفة','حوض','موقد','غسالة','رفوف'],
               ['Drawers','Cabinet','Sink','Hob','Dishwasher','Shelves'])[unit.b]);
             n('bdi',item,null,`${unit.w} cm`).dir='ltr';
@@ -174,7 +177,7 @@
     for(const rows of parts) {
       const paper=page(t('جدول القطع','Parts schedule'));
       table(paper,[t('الرمز','Code'),t('القطعة','Part'),t('المقاس · سم','Size · cm'),t('التشطيب','Finish'),t('التجهيز','Fittings')],
-        rows.map(p=>[p.code,p.name,Parts18.size(p),p.finish,p.detail||'—']));
+        rows);
       n('p',paper,'note18',[Parts18.legend(design),t('المقاس: العرض × الارتفاع × العمق. الأرقام مطابقة للرموز على الرسومات.','Size: width × height × depth. Codes match the drawings.')].filter(Boolean).join(' — '));
       footer(paper);
     }
@@ -183,10 +186,10 @@
       table(paper,[t('البند','Item'),t('التفصيل','Detail')],rows,'plan18');
       footer(paper);
     }
-    const inline=planning.length?window.studio18Planning(design):[];
+    const inline=planning.length?window.studio18Planning(design,simple):[];
     const spec=page(t('جدول المواصفات','Specification schedule'));
     const list=n('dl',spec,'schedule17');
-    for(const line of window.studio16Summary().split('\n').slice(1)) {
+    for(const line of window.studio16Summary(simple).split('\n').slice(1)) {
       const pos=line.indexOf(': ');
       if(pos<0||inline.includes(line))continue;
       const pair=n('div',list);

@@ -889,10 +889,11 @@ window.Closet18=(()=>{
     ui.swing.textContent=t(`افتراضات تخطيطية: ضلف بمفصلات تُفتح ٩٠°، سحب الدرج ${pullOut(d)} سم، وبروز الواجهة والمقبض ${FRONT+(d.handles===2?0:PULL)} سم. الضلف مقسومة بالتساوي على الضلع وقد لا تطابق فواصل الأقسام. يظهر في المسقط سحب أدراج القسم المختار.`,
       `Planning assumptions: hinged doors open 90°, drawers pull out ${pullOut(d)} cm, fronts and pulls project ${FRONT+(d.handles===2?0:PULL)} cm. Doors divide the run equally and may not line up with the bays. The plan shows drawers pulled out for the selected bay.`);
   }
-  function summary(d) {
+  function summary(d,plain) {
     const out=[],net=lengths(d),names18=names(),sep=t('، ',', ');
     if(!d?.runs||net.some(l=>!(l>0)))return out;
-    const each=read=>net.flatMap((_,i)=>d.runs[i].map((bay,j)=>{const v=read(bay,i,j);return v?`${code(i,j)} ${v}`:''})).filter(Boolean);
+    const place=(i,j)=>plain?(net.length>1?t('ضلع ','Run ')+(i+1)+' ':'')+t('قسم ','Bay ')+(j+1)+':':code(i,j);
+    const each=read=>net.flatMap((_,i)=>d.runs[i].map((bay,j)=>{const v=read(bay,i,j);return v?`${place(i,j)} ${v}`:''})).filter(Boolean);
     // A code before each number keeps the order readable in both text directions.
     const custom=each((bay,i,j)=>bay.w18&&widths(d,i)[j]);
     if(custom.length)out.push(t('عرض الأقسام · سم','Bay widths · cm')+': '+custom.join(' · '));

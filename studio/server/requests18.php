@@ -50,6 +50,36 @@ function studioRequestTables(PDO $pdo): void
         image MEDIUMTEXT NOT NULL,
         PRIMARY KEY (request_id, position)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS studio_request_parts (
+        request_id INT NOT NULL PRIMARY KEY,
+        parts MEDIUMTEXT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
+
+/**
+ * The parts schedule, for management only: code, part, size, finish, fittings.
+ * A page opened before this existed sends none.
+ */
+function studioRequestPartRows($value): array
+{
+    $rows = [];
+    foreach (is_array($value) ? array_slice(array_values($value), 0, 200) : [] as $part) {
+        $row = [];
+        foreach ([12, 60, 40, 120, 160] as $i => $length) {
+            $row[] = is_array($part) ? studioRequestText($part[$i] ?? null, $length) : '';
+        }
+        if ($row[0] !== '' && $row[1] !== '') {
+            $rows[] = $row;
+        }
+    }
+    return $rows;
+}
+
+function studioRequestParts(PDO $pdo, int $id): array
+{
+    $stmt = $pdo->prepare('SELECT parts FROM studio_request_parts WHERE request_id = ?');
+    $stmt->execute([$id]);
+    return studioRequestPartRows(json_decode((string) $stmt->fetchColumn(), true));
 }
 
 /** Plain text only. The live connection uses 3-byte utf8, so drop anything wider. */
@@ -97,7 +127,7 @@ function studioRequestState($value, string $key = '', int $depth = 0)
     return $clean;
 }
 
-/** @return array{kind: string, title: string, size: string, summary: string, state: string, views: array} */
+/** @return array{kind: string, title: string, size: string, summary: string, state: string, views: array, parts: array} */
 function studioRequestInput($input): array
 {
     if (!is_array($input) || !is_string($input['kind'] ?? null) || !isset(STUDIO_REQUEST_KINDS[$input['kind']])
@@ -129,6 +159,7 @@ function studioRequestInput($input): array
         'summary' => studioRequestText($input['summary'] ?? null, 6000),
         'state' => (string) json_encode($state, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION),
         'views' => $views,
+        'parts' => studioRequestPartRows($input['parts'] ?? null),
     ];
 }
 
@@ -139,6 +170,12 @@ function studioRequestSave(PDO $pdo, array $customer, array $request): array
     $id = (int) $customer['id'];
     $lock = 'studio-request-' . $id;
     $hash = hash('sha256', $request['kind'] . '|' . $request['state']);
+    $keepParts = static function (int $request_id) use ($pdo, $request) {
+        if (!empty($request['parts'])) {
+            $pdo->prepare('INSERT IGNORE INTO studio_request_parts (request_id, parts) VALUES (?, ?)')
+                ->execute([$request_id, json_encode($request['parts'], JSON_UNESCAPED_UNICODE)]);
+        }
+    };
     $ask = $pdo->prepare('SELECT GET_LOCK(?, 8)');
     $ask->execute([$lock]);
     if ((int) $ask->fetchColumn() !== 1) {
@@ -153,6 +190,7 @@ function studioRequestSave(PDO $pdo, array $customer, array $request): array
         $row = $same->fetch(PDO::FETCH_ASSOC);
         $same->closeCursor();
         if ($row) {
+            $keepParts((int) $row['id']);
             return ['id' => (int) $row['id'], 'reference' => $row['reference'], 'created' => false, 'notify' => false];
         }
         $recent = $pdo->prepare('SELECT COUNT(*), COALESCE(SUM(emailed = 1 AND created_at > UTC_TIMESTAMP() - INTERVAL 30 MINUTE), 0)
@@ -176,6 +214,7 @@ function studioRequestSave(PDO $pdo, array $customer, array $request): array
             foreach ($request['views'] as $i => $view) {
                 $add->execute([$requestId, $i, $view[0], $view[1]]);
             }
+            $keepParts($requestId);
             $pdo->commit();
         } catch (Throwable $error) {
             $pdo->rollBack();
@@ -241,7 +280,7 @@ function studioRequestNotify(PDO $pdo, int $id, callable $pdf): bool
     }
     $sent = studioRequestMail($pdo, $emails, 'طلب لوحات جديد ' . $row['reference'],
         'طلب عميل لوحات تصميمه من الاستوديو وينتظر التواصل معه. ' . ($file
-            ? 'ملف PDF المرفق يضم سعر الحاسبة واللوحات.' : 'تعذّر إرفاق ملف PDF، ويمكنك تنزيله من صفحة الطلب.'),
+            ? 'ملف PDF المرفق يضم سعر الحاسبة واللوحات' . (studioRequestParts($pdo, $id) ? ' وجدول القطع.' : '.') : 'تعذّر إرفاق ملف PDF، ويمكنك تنزيله من صفحة الطلب.'),
         $rows, $link, 'افتح الطلب واللوحات', 'يتطلب الرابط تسجيل الدخول بحساب الإدارة.', $file);
     if ($sent) {
         $pdo->prepare('UPDATE studio_requests SET emailed = 1 WHERE id = ?')->execute([$id]);

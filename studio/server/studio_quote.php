@@ -64,6 +64,10 @@ if ($json) {
             $rates = studioEstimate18Rates($pdo);
             $estimate = studioEstimate18($design['kind'], is_array($input['design'] ?? null) ? $input['design'] : [], $rates);
             $lines = studioQuoteLines($estimate['lines']) ?: $lines;
+            // Door codes belong to the workshop. The customer receives these lines.
+            foreach ($lines as $i => $line) {
+                $lines[$i]['details'] = (string) preg_replace('/^[ABC]F\d+(?: [ABC]F\d+)*$/D', '', $line['details']);
+            }
         } catch (StudioEstimateUnavailable $error) {
             $code = substr($error->getMessage(), 0, 80);
         }
