@@ -142,9 +142,43 @@
         if(push)fit(code,t('فتح بالضغط','Push-to-open latch'),leaves);
         else if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),leaves);
       };
+      // The appliance fills its niche, so the cabinet is a lower part and a separate box above it.
+      const cold=(code,unit,w,front)=>{
+        const niche=mm(Cold18.TOP),rest=mm(d.h)-niche,inside=depth-o.back,inner=w-2*o.board,name=Tall18.kitName(unit);
+        // The box above closes the opening. Without one, longer sides hold a shelf over it.
+        const high=niche+(rest>=250?0:o.board);
+        if(unit.show) {
+          cut(code,t('جانب من الأرض','Side, from the floor'),2,high,inside,o.front,front,one);
+          fit(code,`${name} · ${t('جهاز ظاهر','standing appliance')}`,1,`${Tall18.finish(unit)} · ${t('الفتحة','opening')} ${w-2*o.front} × ${niche} mm`);
+          checks.push(`${code}: ${t('الجهاز يقف على الأرض: أوقف الوزرة عند جانبيه، وخذ مقاسه مع فراغ التهوية من الكتيّب.','The appliance stands on the floor: stop the plinth at its sides, and take its size with ventilation gaps from the manual.')}`);
+        } else {
+          cut(code,side,2,high-toe,inside,o.board,board,one);cut(code,t('قاع','Bottom'),1,inner,inside,o.board,board,one);
+          for(const a of Cold18.doors(unit,Parts18.toe(d))) {
+            cut(code,a.role==='freezer'?t('ضلفة الفريزر','Freezer front'):t('ضلفة الثلاجة','Fridge front'),1,mm(a.to-a.from)-o.gap,mm(a.w)-o.gap,o.front,front,all);
+            if(d.pull!==3&&c.handle!==3)fit(code,t('مقبض','Handle'),1);
+          }
+          fit(code,`${name} · ${t('جهاز مدمج','built-in appliance')}`,1,`${t('الفتحة','opening')} ${inner} × ${niche-toe-o.board} mm`);
+          fit(code,t('طقم ربط الضلفة بباب الجهاز','Door-to-appliance mounting set'),Cold18.doors(unit).length);
+          fit(code,t('شبكة تهوية في الوزرة','Plinth ventilation grille'),1);
+          fit(code,t('قدم قابلة للضبط','Adjustable leg'),w>900?6:4,`${toe} mm`);
+          checks.push(`${code}: ${t('اعتمد مقاس الفتحة وتقسيم الضلف من كتيّب الجهاز المدمج قبل القص، واترك الظهر مفتوحًا للتهوية.','Take the opening and door split from the built-in appliance manual before cutting, and leave the back open for ventilation.')}`);
+          if(w>600)checks.push(`${code}: ${t('الدولاب أعرض من ٦٠ سم. تأكد من وجود جهاز مدمج بهذا العرض أو استخدم جهازين متجاورين.','The cabinet is wider than 60 cm. Confirm a built-in appliance of this width, or use two side by side.')}`);
+        }
+        if(rest>=250) {
+          const box=carcass(code,w,rest,depth),shelves=Math.max(1,Math.ceil(rest/350)-1);
+          cut(code,shelf,shelves,box.inner-2,box.inside-20,o.board,board,one);fit(code,t('مسند رف','Shelf pin'),shelves*4);
+          door(code,w,rest,front);
+        } else {
+          cut(code,fixed,1,inner,inside,o.board,board,one);
+          cut(code,t('لوح إغلاق علوي','Top cover panel'),1,rest,w,o.front,front,all);
+        }
+        fit(code,t('تثبيت بالجدار ضد الانقلاب','Wall fixing against tipping'),2);
+        checks.push(`${code}: ${t('جهّز للجهاز نقطة كهرباء مستقلة يمكن الوصول إليها.','Provide a separate electrical point that stays within reach.')}`);
+      };
       // A side longer than the board becomes two boxes, joined at the underside of the wall cabinets.
       const tall=(code,unit,w)=>{
         const front=Parts18.finish(d,unit.skin?'upperPaint':'paint'),whole=mm(d.h)-toe,lower=1480-toe;
+        if(Tall18.cold(unit)){cold(code,unit,w,front);return}
         const boxes=whole>o.sheetL-2*o.trim?[lower,mm(d.h)-1480]:[whole],zones=Tall18.zones(d,unit,Parts18.toe(d));
         let inner,inside;
         for(const height of boxes)({inner,inside}=carcass(code,w,height,depth));

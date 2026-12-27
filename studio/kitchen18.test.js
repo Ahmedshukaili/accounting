@@ -16,7 +16,7 @@ const Corner9={geom(d){
 const context=vm.createContext({Corner9,JSON,document:{documentElement:{lang:'en'}},Mat6:{woods:[['','','#986443']],stones:[]}});
 context.window=context;
 context.StudioFinish={paint:(c,f)=>c||f};
-for(const file of ['kitchen18','tall18','cook18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
+for(const file of ['kitchen18','tall18','cook18','cold18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
 const K=context.Kitchen18;
 const plain=v=>JSON.parse(JSON.stringify(v));
 

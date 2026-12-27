@@ -141,16 +141,18 @@ window.Kitchen18 = (() => {
   // Swept plan area of an open base unit. Allowances: drawer 45–50, oven 50, dishwasher 65 cm.
   function openShapes(d,unit) {
     const {m,a,f}=unit,T=d.depth,w=m.w;
+    const leaf=(from,sign,r)=>{
+      const pivot=at(f,from,T),shut=f.u.map(n=>n*sign);
+      return {kind:'leaf',pivot,shut,open:f.v,r,p:sector(pivot,shut,f.v,r)};
+    };
+    // Fridge and freezer doors above one another sweep the same floor.
+    if(window.Tall18?.cold(m))return Cold18.doors(m).filter((b,i,all)=>all.findIndex(c=>c.x===b.x)===i).map(b=>leaf(a+b.x+(b.right?b.w:0),b.right?-1:1,b.w));
     // The appliance door drops over the drawers, so the longer of the two counts.
     const tall=m.b===6?Math.max(FLAP[6][m.kit||0],m.low&&m.kit!==2?0:clamp(T-12,45,50)):0;
     const pulls=m.b===0||Cook18.drawers(d,m),flap=tall||(m.b===4?FLAP[4]:Cook18.oven(d,m)?FLAP[3]:pulls?clamp(T-12,45,50):0);
     if(m.b===5)return [];
     const drop=flap?[{kind:pulls?'drawer':'flap',reach:flap,p:[at(f,a,T),at(f,a+w,T),at(f,a+w,T+flap),at(f,a,T+flap)]}]:[];
     if(flap&&!(tall&&m.low&&m.kit!==2))return drop;
-    const leaf=(from,sign,r)=>{
-      const pivot=at(f,from,T),shut=f.u.map(n=>n*sign);
-      return {kind:'leaf',pivot,shut,open:f.v,r,p:sector(pivot,shut,f.v,r)};
-    };
     return [...drop,...w>60?[leaf(a,1,w/2),leaf(a+w,-1,w/2)]:[leaf(a,1,w)]];
   }
   const isOpen=(d,run,i)=>!!d.room18?.open.includes(run+'-'+i)&&d.units?.[run]?.[i]?.b!==5;

@@ -11,12 +11,11 @@
 #atelier.studio17 :is(#editor8,#opts16) .tall18 button[aria-pressed=true] {background:#342218;border-color:#342218;color:#fff}
 #atelier.studio17 :is(#editor8,#opts16) .tall18 button:disabled {opacity:.45;cursor:default}
 #atelier.studio17 :is(#editor8,#opts16) .tall18 .pick18 button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:74px;padding:6px 5px}
-#atelier.studio17 .tall18 .pick18 svg {width:17px;height:60px;flex:none}
+#atelier.studio17 .tall18 .pick18 svg {width:18px;height:60px;flex:none}
 #atelier.studio17 .tall18 .pick18 span {min-width:0;text-align:start}
 #atelier.studio17 .tall18 .said18 {padding:8px 10px;border-inline-start:2px solid #c4a35a;background:#f6f2ea;font-size:13px;line-height:1.55}
 #atelier.studio17 .tall18 .set18 {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 #atelier.studio17 .tall18 .set18 small {flex:1 0 100%;margin:0;color:#6b5846;font-size:13px}
 #atelier.studio17 .tall18 .line18 {justify-self:start}
-#atelier.studio17 #tallFit18 {min-width:0}
-#atelier.studio17 #tallFit18 .tall18+.tall18 {border-top:1px solid #3422182e;padding-top:12px}
+#atelier.studio17 .tall18 .two18 {grid-template-columns:repeat(2,minmax(0,1fr))}
 [dir=rtl] #atelier.studio17 :is(#editor8,#opts16) small:not(button small) {direction:rtl;text-align:start}

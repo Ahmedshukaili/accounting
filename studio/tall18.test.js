@@ -11,8 +11,8 @@ const Corner9={geom(d){
 const woods=[['بلوط','Oak','#986443'],['جوز','Walnut','#5b3a22']];
 const context=vm.createContext({Corner9,JSON,document:{documentElement:{lang:'en'}},Mat6:{woods,stones:[['','White','#f3eee7']],lang:()=>1},Doors:{woods}});
 context.window=context;
-for(const file of ['finishes','kitchen18','tall18','cook18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
-const {Cook18:C,Tall18:T,Kitchen18:K,Parts18:P,StudioFinish:fx}=context;
+for(const file of ['finishes','kitchen18','tall18','cook18','cold18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
+const {Cook18:C,Cold18:F,Tall18:T,Kitchen18:K,Parts18:P,StudioFinish:fx}=context;
 const plain=v=>JSON.parse(JSON.stringify(v));
 
 const row=(...list)=>list.map(([w,b,u=0])=>({w,b,u,drawers:3}));
@@ -62,23 +62,6 @@ test('unknown settings are dropped and other units carry none',()=>{
   assert.deepEqual(plain(d.units[0][1]),{w:60,b:2,u:0,drawers:3});
   T.remove(d,0,0);
   assert.deepEqual(plain(d.units[0][0]),{w:60,b:0,u:0,drawers:3});
-});
-
-test('the suggested place is a free end, away from the hob, the corner and windows',()=>{
-  const d=straight();
-  assert.deepEqual(plain(T.place(d,0)),{run:0,i:0});
-  T.convert(d,0,0,0);
-  assert.notEqual(T.place(d,1),null);
-  const windowed=straight();
-  Object.assign(windowed.room18,{on:1,w:460,d:400,h:270,openings:[{type:'window',wall:0,pos:5,w:50,h:110,sill:100,swing:0}]});
-  assert.notEqual(T.place(windowed,0).i,0);
-  for(const returnSide of [0,1]) {
-    const L=design([row([60,1],[60,2],[60,1],[60,1]),row([60,1],[60,3,4],[60,1],[60,1])],{returnSide}),spot=T.place(L,0);
-    assert.ok(T.ends(L,spot.run).free.includes(spot.i));
-  }
-  const U=design([row([60,1],[60,2],[60,1],[60,1]),row([60,1],[60,3,4],[60,1]),row([60,1],[60,1],[60,1])]);
-  assert.deepEqual(plain(T.place(U,0)),{run:2,i:2});
-  assert.equal(T.place(design([row([60,2],[60,4],[60,3,4])]),0),null);
 });
 
 test('zones fill the height, level with the base fronts and the wall cabinets',()=>{
@@ -177,4 +160,76 @@ test('a tall cabinet never stays narrower than the appliance',()=>{
   assert.equal(wide[0].w,80,'a width chosen by the customer is kept');
   T.refit(wide,true);
   assert.equal(wide[0].w,60);assert.equal(total(wide),190);
+});
+
+test('a fridge cabinet has its own settings and drops them when the appliance changes',()=>{
+  const d=straight(),m=d.units[0][0];
+  T.convert(d,0,0,3);
+  assert.deepEqual(plain(m),{w:60,b:6,u:3,drawers:3,low:0,skin:0,steel:1,kit:3,show:0,wide:0});
+  assert.equal(C.kind(d,d.units[0][4]),0,'a fridge takes no oven');
+  Object.assign(m,{show:7,wide:'9',steel:2});T.clean(d);
+  assert.deepEqual([m.show,m.wide,m.steel],[0,0,2]);
+  T.setWide(d,m,2);
+  assert.equal(m.w,90);
+  T.setKit(d,m,1);
+  assert.deepEqual(plain(m),{w:60,b:6,u:3,drawers:3,low:0,skin:0,steel:0,kit:1});
+});
+
+test('a wide fridge keeps the run length and its width after a rebuild',()=>{
+  const d=straight(),length=total(d.units[0]);
+  T.convert(d,0,5,5);T.setWide(d,d.units[0][5],2);
+  assert.equal(total(d.units[0]),length);
+  assert.ok(d.units[0].every(m=>m.w>=35&&m.w<=100&&([2,3,4].includes(m.b)?m.w>=60:true)));
+  const row18=row([72,1],[72,0],[72,6,3],[72,1]);Object.assign(row18[2],{kit:3,show:1,wide:2});
+  T.refit(row18,true);
+  assert.equal(row18[2].w,90);assert.equal(total(row18),288);
+});
+
+test('fridge doors cover the front exactly, whatever the width',()=>{
+  for(const kit of [3,4,5])for(const show of [0,1])for(const w of [60,65,70,75,80,90,100]) {
+    const m={b:6,kit,show,w},list=F.doors(m,10);
+    const area=list.reduce((n,a)=>n+a.w*(a.to-a.from),0);
+    assert.ok(Math.abs(area-w*(F.TOP-10))<1e-6);
+    assert.deepEqual([...new Set(list.map(a=>a.role))].sort().join(),['fridge','freezer','freezer,fridge'][kit-3]);
+    if(!show)assert.ok(list.every(a=>a.w<=60));
+    for(const a of F.shown(m))assert.ok(a.x>=2&&a.x+a.w<=w-2+1e-6&&a.from>=4&&a.to<=F.TOP-5);
+  }
+});
+
+test('every fridge draws closed, open and in plan, at every height',()=>{
+  for(const h of [200,214,216,250,320])for(const kit of [3,4,5])for(const show of [0,1])for(const wide of [0,1,2])for(const look of [0,1,2]) {
+    const d=straight();d.h=h;d.look=look;
+    T.convert(d,0,5,kit);const m=d.units[0][5];
+    Object.assign(m,{show,steel:look,skin:look%2});T.setWide(d,m,wide);
+    const z=plain(T.zones(d,m,10));
+    assert.equal(z.at(-1).to,h);assert.equal(z[1].type,h-190<25?'cover':'upper');
+    const art=fx.kitchen(d,0,d.w,fx.rect,()=>'',()=>'')+T.opened(d,m,300,10,'#abc')+fx.planUnit(300,m.w,60,m,d.custom16,d)+F.icon(m);
+    assert.doesNotMatch(art,/undefined|NaN|(?:width|height)="-/);
+    const part=P.list(d).find(p=>p.type==='tall');
+    assert.ok(part.detail&&!/ · $/.test(part.detail));
+  }
+});
+
+test('open fridge doors sweep their own width, once per column',()=>{
+  const d=straight();T.convert(d,0,5,5);const m=d.units[0][5],sweep=()=>plain(K.openShapes(d,K.geometry(d).units[5]).map(s=>[s.kind,Math.round(s.r)]));
+  assert.deepEqual(sweep(),[['leaf',60]]);
+  T.setWide(d,m,2);
+  assert.deepEqual(sweep(),[['leaf',38],['leaf',52]]);
+});
+
+test('a fridge beside a tall oven or the hob gets advice',()=>{
+  const d=design([row([60,1],[60,2],[60,0],[60,3,4],[60,1],[60,1])]);
+  T.convert(d,0,5,3);T.convert(d,0,4,1);
+  const kinds=()=>plain(K.conflicts(d).map(c=>c.kind));
+  assert.deepEqual(kinds(),['tallHob']);
+  T.setKit(d,d.units[0][4],0);
+  assert.deepEqual(kinds(),['tallHob','tallHeat']);
+});
+
+test('a tall cabinet in the corner of a U kitchen gets advice',()=>{
+  const d=design([row([90,0],[60,1],[60,1],[60,3,4],[90,1]),row([60,1],[60,1]),row([60,1],[60,1])],{shape:2});
+  T.convert(d,0,0,3);
+  assert.ok(plain(K.conflicts(d).map(c=>c.kind)).includes('tallCorner'));
+  T.remove(d,0,0);T.convert(d,1,0,3);
+  assert.ok(!plain(K.conflicts(d).map(c=>c.kind)).includes('tallCorner'));
 });

@@ -18,6 +18,7 @@ function installStudio(catalogs) {
     kitchen:[row('tile','نمط الكسوة الخلفية','Tile pattern','لوح متصل|طوب عريض|طوب رفيع','Slab|Wide brick|Slim brick'),light,glass],
     'interior-door':[glass], 'exterior-door':[]
   };
+  const fridges=()=>current().units.slice(0,current().shape+1).flat().filter(m=>Tall18.cold(m));
   const cooking=new Set(['hob','oven','hood']);
   const specs=new Set(['soft','bin','cutlery','fridge','runner','thick','arch']);
   // The host's catalogue ends at four hoods. A saved number past the list would be dropped.
@@ -100,6 +101,10 @@ function installStudio(catalogs) {
     if(k==='kitchen')list.push(...Cook18.lines(current(),d,options(k)));
     for(const [id,a,b,ar,english] of options(k)) {
       if(k==='kitchen'&&cooking.has(id))continue;
+      if(k==='kitchen'&&id==='fridge'&&fridges().length) {
+        for(const m of fridges())list.push(`${t('التبريد','Cooling')}: ${Tall18.kitName(m)} · ${Tall18.detail(m)}`);
+        continue;
+      }
       if(['tint','glassType','tile','ledTone','strip'].includes(id) && !(id in d))continue;
       // Mirror doors are listed by number above, so "none" would contradict them.
       if(id==='mirror'&&k==='closet'&&!d.mirror&&window.Fronts18.has(current(),1))continue;
@@ -191,7 +196,6 @@ function installStudio(catalogs) {
     paintBox(fold(t('ألوان سادة','Solid colours'),'paint',true),k);
     const cook=k==='kitchen'&&fold(t('الموقد والفرن والشفاط','Hob, oven and hood'),'cook',true);
     if(cook)node('div',cook).id='cookFit18';
-    if(k==='kitchen')node('div',fold(t('الفرن والميكروويف في دولاب طولي','Oven and microwave in a tall cabinet'),'tall',true)).id='tallFit18';
     const visual=fold(t('تفاصيل المعاينة','Preview details'),'fittings',true);
     const production=fold(t('مواصفات التنفيذ','Production details'),'production');
     const info=node('small',visual,t('تظهر التفاصيل في الرسم حسب نوع الوحدة. القطع المخفية لا تظهر في الواجهة.','Visible fittings appear on compatible units. Concealed hardware is not shown.'));
@@ -234,8 +238,10 @@ function installStudio(catalogs) {
       if(field.value!==value) field.value=value;
     }
     if(k==='kitchen') {
-      Tall18.fittings(q('#tallFit18'));Cook18.fittings(q('#cookFit18'));
+      Cook18.fittings(q('#cookFit18'));
       for(const id of ['hob','oven'])panel.querySelector(`[data-opt=${id}]`).parentElement.hidden=!Cook18.uses(current(),id);
+      // A fridge is now a tall cabinet. The old choice stays only where a saved design uses it.
+      panel.querySelector('[data-opt=fridge]').parentElement.hidden=!d.fridge||fridges().length>0;
     }
     syncPaint();summary();
   }

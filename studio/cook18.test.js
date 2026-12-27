@@ -11,7 +11,7 @@ const Corner9={geom(d){
 const woods=[['بلوط','Oak','#986443'],['جوز','Walnut','#5b3a22']];
 const context=vm.createContext({Corner9,JSON,document:{documentElement:{lang:'en'}},Mat6:{woods,stones:[['','White','#f3eee7']],lang:()=>1},Doors:{woods}});
 context.window=context;
-for(const file of ['finishes','kitchen18','tall18','cook18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
+for(const file of ['finishes','kitchen18','tall18','cook18','cold18','parts18'])vm.runInContext(fs.readFileSync(path.join(__dirname,file+'.js'),'utf8'),context);
 const {Cook18:C,Tall18:T,Kitchen18:K,Parts18:P,StudioFinish:fx}=context;
 const plain=v=>JSON.parse(JSON.stringify(v));
 const row=(...list)=>list.map(([w,b,u=0])=>({w,b,u,drawers:3}));

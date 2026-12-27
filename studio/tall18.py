@@ -8,13 +8,12 @@ def editor(s, replace):
     """The unit editor. It loads before pro16.js, so every use of Tall18 is optional."""
     s = replace(s, "'رفوف مفتوحة|Open shelves'];", "'رفوف مفتوحة|Open shelves','دولاب طولي|Tall cabinet'];")
     # Resizing a run rebuilds its units, so carry the cabinet's own settings over.
-    s = replace(s, " return {drawers:old[j]?.drawers||3,", " return {...(b===6?{kit:old[j].kit,low:old[j].low,skin:old[j].skin,steel:old[j].steel}:{}),drawers:old[j]?.drawers||3,")
+    s = replace(s, " return {drawers:old[j]?.drawers||3,", " return {...(b===6?{kit:old[j].kit,low:old[j].low,skin:old[j].skin,steel:old[j].steel,show:old[j].show,wide:old[j].wide}:{}),drawers:old[j]?.drawers||3,")
     s = replace(s, "u:old[j]?.u??(b===3?4:0)}\n })\n }", "u:old[j]?.u??(b===3?4:0)}\n });\n window.Tall18?.refit(d.units[i],!same)\n }\n window.Tall18?.clean(d);")
     s = replace(s, "(j+1)+'. '+m.w+' '+tr(base[m.b])+(m.b===0?' ×'+(m.drawers||3):'')+' / '+tr(upper[m.u])",
                 "(j+1)+'. '+m.w+' '+(m.b===6&&window.Tall18?Tall18.label(m)+' / '+Tall18.full():(m.b===3&&d.custom16?.oven===0?tr('موقد|Hob'):tr(base[m.b]))+(m.b===0?' ×'+(m.drawers||3):'')+' / '+tr(upper[m.u]))")
     s = replace(s, "sum=m.w+next.w;", "sum=m.w+next.w,floor=(a,b)=>a.b===6&&sum-60>=(b.b===6?60:35)?60:35;")
     s = replace(s, "input.min=Math.max(35,sum-100);input.max=Math.min(100,sum-35);", "input.min=Math.max(floor(m,next),sum-100);input.max=Math.min(100,sum-floor(next,m));")
-    s = replace(s, " const group=row(wrap,'strip8');", " window.Tall18?.quick(wrap,d);\n const group=row(wrap,'strip8');")
     s = replace(s, "b.title=tr(base[a.b]);", "b.title=a.b===6&&window.Tall18?Tall18.name(a):tr(base[a.b]);if(a.b===6)b.dataset.tall='';")
     s = replace(s, " wrap.append(el('small',tr(title)));const choices", """ if(key==='u'&&m.b===6){wrap.append(el('small',tr('الدولاب الطولي يغطي مكان الخزانة العلوية أيضًا.|The tall cabinet also fills the wall unit\\'s place.')));continue}
  wrap.append(el('small',tr(title)));const choices""")
@@ -48,6 +47,7 @@ def orbit(s, replace, section):
     s = replace(s, "const leaves18=()=>{", "const leaves18=(z18=z)=>{")
     s = replace(s, "w(L+2,47,2,k-4,2,tt-9,z,!0);", "w(L+2,47,2,k-4,2,tt-9,z18,!0);")
     s = replace(s, "tt=0;$(9,78,-3,z);rt(80);[L,k,tt]=keep;", "tt=0;$(9,78,-3,z18);rt(80);[L,k,tt]=keep;")
-    return replace(s, " if(open18&&(B.b===1||B.b===2||", """ if(B.b===6){Tall18.model({d:R,m:B,x:L,T:tt,open:open18,colours:[z,it],box:w,front:$,pull:rt,part:part18,leaves:leaves18});continue}
+    return replace(s, " if(open18&&(B.b===1||B.b===2||", """ if(B.b===6){Tall18.model({d:R,m:B,x:L,T:tt,open:open18,colours:[z,it],box:w,front:$,pull:rt,part:part18,leaves:leaves18,
+  zone:(x18,w18,t18,draw18)=>{const keep=[L,k,tt];L=x18;k=w18;tt=t18;draw18();[L,k,tt]=keep}});continue}
  if(B.b===3&&!open18&&options16.oven===0){$(9,78,tt-3,z);rt(80);w(L+2,91,4,k-4,1,tt-8,x);continue}
  if(open18&&(B.b===1||B.b===2||""")

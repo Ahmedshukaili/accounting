@@ -77,7 +77,7 @@ window.Parts18 = (() => {
     for(const i of d.lengths.keys())for(const [j,unit] of d.units[i].entries()) {
       const code=run(i)+(j+1);
       if(Tall18.is(unit)) {
-        parts.push({code,run:i,index:j,type:'tall',unit,name:Tall18.name(unit),size:[unit.w,d.h-toe(d),d.depth],finish:finish(d,unit.skin?'upperPaint':'paint'),detail:`${Tall18.below(unit)} · ${Tall18.finish(unit)}`});
+        parts.push({code,run:i,index:j,type:'tall',unit,name:Tall18.name(unit),size:[unit.w,d.h-toe(d),d.depth],finish:finish(d,unit.skin?'upperPaint':'paint'),detail:Tall18.detail(unit)});
         continue;
       }
       parts.push({code,run:i,index:j,type:'base',unit,name:unit.b===3?Cook18.unitName(d,unit):bases[unit.b],size:[unit.w,87-toe(d),d.depth],finish:unit.b===4?'—':finish(d),

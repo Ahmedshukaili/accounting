@@ -4,7 +4,7 @@
 def editor(s, replace):
     """The unit editor. It loads before pro16.js, so every use of Cook18 is optional."""
     s = replace(s, "'فرن وموقد|Oven & hob'", "'موقد أو فرن|Hob or oven'")
-    s = replace(s, "steel:old[j].steel}:{}),", "steel:old[j].steel}:b===3&&old[j]?{cook:old[j].cook,under:old[j].under,back:old[j].back}:{}),")
+    s = replace(s, "wide:old[j].wide}:{}),", "wide:old[j].wide}:b===3&&old[j]?{cook:old[j].cook,under:old[j].under,back:old[j].back}:{}),")
     s = replace(s, " window.Tall18?.clean(d);", " window.Tall18?.clean(d);window.Cook18?.clean(d);")
     s = replace(s, "(m.b===3&&d.custom16?.oven===0?tr('موقد|Hob'):tr(base[m.b]))", "(m.b===3&&window.Cook18?Cook18.label(d,m):tr(base[m.b]))")
     s = replace(s, "?Tall18.name(a):tr(base[a.b]);", "?Tall18.name(a):a.b===3&&window.Cook18?Cook18.name(d,a):tr(base[a.b]);")

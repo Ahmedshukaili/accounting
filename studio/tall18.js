@@ -1,11 +1,12 @@
-// Full-height cabinet with a built-in oven, microwave or both. It stands in for
+// Full-height cabinet with an oven, a microwave, both, or a fridge or freezer (Cold18). It stands in for
 // the base and the wall unit of its place, so base type 6 always has upper type 3.
 // Heights are centimetres from the floor and follow the neighbouring units:
 // 87 is the top of the base fronts, 148 the underside of the wall cabinets.
 window.Tall18 = (() => {
   const t=(ar,en)=>document.documentElement.lang==='en'?en:ar;
   const TYPE=6, SIZE=60, BASE=87, WALL=148, LEAST=35, MOST=100;
-  const kits=[['فرن','Oven'],['ميكروويف','Microwave'],['فرن وميكروويف','Oven and microwave']];
+  const kits=[['فرن','Oven'],['ميكروويف','Microwave'],['فرن وميكروويف','Oven and microwave'],
+    ['ثلاجة','Fridge'],['فريزر','Freezer'],['ثلاجة وفريزر','Fridge and freezer']];
   const choices={
     kit:['الجهاز','Appliance',kits],
     low:['أسفل الجهاز','Below the appliance',[['درجان عميقان','Two deep drawers'],['ضلفة','Door']]],
@@ -13,7 +14,10 @@ window.Tall18 = (() => {
     steel:['واجهة الجهاز','Appliance front',[['زجاج أسود','Black glass'],['ستانلس','Stainless steel']]]
   };
   const is=m=>m?.b===TYPE;
-  const oven=m=>is(m)&&m.kit!==1;
+  const cold=m=>is(m)&&Cold18.is(m);
+  const oven=m=>is(m)&&(m.kit||0)%2===0&&!cold(m);
+  // The width the appliance asks for.
+  const need=m=>cold(m)?Cold18.need(m):SIZE;
   const appliance=m=>[2,3,4,TYPE].includes(m.b);
   const least=m=>appliance(m)?SIZE:LEAST;
   const runs=d=>d.units.slice(0,d.shape+1);
@@ -22,7 +26,11 @@ window.Tall18 = (() => {
     for(const run of d.units||[])for(const m of run) {
       for(const [key,[,,list]] of Object.entries(choices)) {
         if(!is(m))delete m[key];
-        else if(!Number.isInteger(m[key])||!list[m[key]])m[key]=0;
+        else if(!Number.isInteger(m[key])||!(key==='steel'&&cold(m)?Cold18.finishes:list)[m[key]])m[key]=0;
+      }
+      for(const [key,count] of [['show',2],['wide',Cold18.WIDE.length]]) {
+        if(!cold(m))delete m[key];
+        else if(!Number.isInteger(m[key])||m[key]<0||m[key]>=count)m[key]=0;
       }
       if(is(m))m.u=3;
     }
@@ -30,15 +38,15 @@ window.Tall18 = (() => {
 
   /* Widths: a built-in appliance needs 60 cm. Plain neighbours give or take the difference. */
   const spare=(run,i)=>run.reduce((n,m,j)=>n+(j===i?0:Math.max(0,m.w-least(m))),0);
-  const fits=(run,i)=>run[i].w+spare(run,i)>=SIZE;
+  const fits=(run,i,size=SIZE)=>run[i].w+spare(run,i)>=size;
   function fit(run,i) {
-    const m=run[i],near=run.map((a,j)=>({a,far:Math.abs(j-i)+(appliance(a)?run.length:0)})).filter(({a})=>a!==m).sort((a,b)=>a.far-b.far);
+    const m=run[i],size=need(m),near=run.map((a,j)=>({a,far:Math.abs(j-i)+(appliance(a)?run.length:0)})).filter(({a})=>a!==m).sort((a,b)=>a.far-b.far);
     for(const {a} of near) {
-      const move=m.w<SIZE?Math.min(SIZE-m.w,Math.max(0,a.w-least(a))):-Math.min(m.w-SIZE,Math.max(0,MOST-a.w));
+      const move=m.w<size?Math.min(size-m.w,Math.max(0,a.w-least(a))):-Math.min(m.w-size,Math.max(0,MOST-a.w));
       m.w+=move;a.w-=move;
     }
   }
-  // After a rebuild every tall cabinet returns to 60 cm; later only one that became too narrow does.
+  // After a rebuild every tall cabinet returns to its appliance's width; later only one that became too narrow does.
   const refit=(run,rebuilt)=>run.forEach((m,i)=>{if(is(m)&&(rebuilt||m.w<SIZE))fit(run,i)});
   function convert(d,run,i,kit=0) {
     const units=d.units[run],m=units[i];
@@ -54,7 +62,15 @@ window.Tall18 = (() => {
     change();
     if(has()!==had){if(had)Cook18.giveBack(d);else Cook18.lend(d)}
   }
-  const setKit=(d,m,kit)=>swap(d,()=>{m.kit=kit});
+  const refresh=(d,m)=>{const run=d.units.find(r=>r.includes(m));if(run)fit(run,run.indexOf(m))};
+  const setKit=(d,m,kit)=>swap(d,()=>{
+    const was=cold(m);
+    m.kit=kit;
+    if(cold(m)!==was)Object.assign(m,was?{steel:0,show:undefined,wide:undefined}:{steel:1,show:0,wide:0});
+    clean(d);
+    if(cold(m)!==was)refresh(d,m);
+  });
+  const setWide=(d,m,wide)=>{m.wide=wide;refresh(d,m)};
   const underHob=d=>runs(d).flat().some(m=>Cook18.kind(d,m)===0);
   function remove(d,run,i) {
     swap(d,()=>Object.assign(d.units[run][i],{b:0,u:0,drawers:3}));
@@ -69,31 +85,16 @@ window.Tall18 = (() => {
     const start=(run===0)===!!Corner9.geom(d)?.right;
     return {free:[start?0:last],corner:[start?last:0]};
   }
-  const problems=d=>(window.Kitchen18?.conflicts(d)||[]).filter(c=>c.kind.startsWith('tall'));
   function candidates(d) {
     return runs(d).flatMap((units,run)=>units.map((m,i)=>({m,run,i})).filter(({m,i})=>
       [0,1,5].includes(m.b)&&fits(units,i)&&!(d.shape===2&&!run&&ends(d,run).corner.includes(i))));
   }
-  // Best practice puts tall cabinets together at a free end, so the worktop stays in one piece.
-  function place(d,kit) {
-    let best=null;
-    for(const {m,run,i} of candidates(d)) {
-      const units=d.units[run],trial=JSON.parse(JSON.stringify(d)),{free,corner}=ends(d,run);
-      convert(trial,run,i,kit);
-      const near=[units[i-1],units[i+1]];
-      const score=problems(trial).length*200+(free.includes(i)?0:corner.includes(i)?90:50)-(near.some(is)?60:0)
-        +units.filter(a=>[2,3,4].includes(a.b)).length*8+(near.some(a=>a?.b===2)?15:0)+(m.b===0?6:0)
-        +Math.max(0,SIZE-m.w)*.5-units.reduce((n,a)=>n+a.w,0)/100;
-      if(!best||score<best.score)best={score,run,i};
-    }
-    return best&&{run:best.run,i:best.i};
-  }
-
   // Front height of the appliance itself. Each zone also holds the fixed shelf above it, so a
   // 60 cm oven and a 45 cm microwave keep a standard opening with an 18 mm board.
   const HIGH={oven:60,micro:46};
   /* What stands where, from the floor up */
   function zones(d,m,toe) {
+    if(cold(m))return Cold18.zones(d,m,toe);
     const split=(from,to,n)=>Array.from({length:n},(_,j)=>({type:'drawer',from:from+(to-from)*j/n,to:from+(to-from)*(j+1)/n}));
     const top={type:'upper',from:WALL,to:d.h};
     if(m.kit===2)return [...split(toe,39,1),{type:'oven',from:39,to:101},{type:'micro',from:101,to:WALL},top];
@@ -114,9 +115,10 @@ window.Tall18 = (() => {
 
   const kitName=m=>t(...kits[m.kit||0]);
   const name=m=>`${t('دولاب طولي','Tall cabinet')} · ${kitName(m)}`;
-  const below=m=>m.kit===2?t('درج أسفله','one drawer below'):m.kit?m.low?t('درج وضلفة أسفله','a drawer and a door below'):t('ثلاثة أدراج أسفله','three drawers below'):m.low?t('ضلفة أسفله','door below'):t('درجان أسفله','two drawers below');
-  const finish=m=>t(...choices.steel[2][m.steel||0]);
-  const label=m=>[name(m),below(m),finish(m),...(m.skin?[t('بلون العلويات','wall unit colour')]:[])].join(' · ');
+  const below=m=>cold(m)?Cold18.face(m):m.kit===2?t('درج أسفله','one drawer below'):m.kit?m.low?t('درج وضلفة أسفله','a drawer and a door below'):t('ثلاثة أدراج أسفله','three drawers below'):m.low?t('ضلفة أسفله','door below'):t('درجان أسفله','two drawers below');
+  const finish=m=>cold(m)?Cold18.finish(m):t(...choices.steel[2][m.steel||0]);
+  const detail=m=>[below(m),finish(m)].filter(Boolean).join(' · ');
+  const label=m=>[name(m),detail(m),...(m.skin?[t('بلون العلويات','wall unit colour')]:[])].join(' · ');
   const full=()=>t('كامل الارتفاع','full height');
 
   /* Front drawing. x and y are the elevation's own: y runs down from the top of the cabinets. */
@@ -144,6 +146,8 @@ window.Tall18 = (() => {
     const c=colours[m.skin||0];
     return zones(d,m,toe).map(({type,from,to})=>{
       const y=d.h-to,h=to-from;
+      if(type==='cold')return Cold18.front(d,m,x,toe,{handle,panel,colour:c,style});
+      if(type==='cover')return panel(x,y,m.w,h,c,-1);
       if(type==='upper')return leaves(y,h,c,y+h-7);
       if(type==='door')return leaves(y,h,c,y+5);
       // A framed front needs height; a shallow drawer stays plain.
@@ -152,11 +156,13 @@ window.Tall18 = (() => {
     }).join('');
   }
   function plan(x,u,t,m,colour) {
+    if(cold(m))return Cold18.plan(x,u,t,m,colour);
     const a=x+(u-SIZE)/2;
     return rect(x,0,u,t,colour,ink,1.4)+`<path d="M${x} 0L${x+u} ${t}M${x+u} 0L${x} ${t}" stroke="${ink}" stroke-width=".7" opacity=".55"/>`
       +rect(a+1,t-4,SIZE-2,4,tint(m).body,ink,.7);
   }
   function opened(d,m,x,toe,wood) {
+    if(cold(m))return Cold18.opened(d,m,x,toe,wood);
     const w=m.w,a=x+(w-SIZE)/2,door=tint(m).body;
     let s='';
     for(const {type,from,to} of zones(d,m,toe)) {
@@ -180,14 +186,20 @@ window.Tall18 = (() => {
   }
 
   /* 3D. box, front, pull, part and leaves come from the model and use its unit position. */
-  function model({d,m,x,T,open,colours,box,front,pull,part,leaves}) {
+  function model({d,m,x,T,open,colours,box,front,pull,part,leaves,zone}) {
     const w=m.w,H=d.h,c=colours[m.skin||0],a=x+(w-SIZE)/2,g=tint(m);
     for(const at of [x,x+w-2])box(at,BASE,0,2,H-BASE,T-3,c,true);
     box(x,BASE,0,w,H-BASE,2,c,true);box(x,H-2,0,w,2,T-3,c,true);
     let depth=0;
     for(const {type,from,to} of zones(d,m,9)) {
       const h=to-from;
-      if(type==='upper'){front(from,h,T-3,c);pull(from+5);continue}
+      if(type==='cold'){Cold18.model({m,x,T,open,colour:c,box,part,front,pull,zone,from,to});continue}
+      if(type==='cover'){box(x,from,T-3,w,h,2.5,c,true);continue}
+      if(type==='upper') {
+        const n=w>SIZE?2:1;
+        for(let j=0;j<n;j++)zone(x+w*j/n,w/n,T,()=>{front(from,h,T-3,c);pull(from+5)});
+        continue;
+      }
       if(type==='door'){if(open)leaves(c);else{front(from,h,T-3,c);pull(to-7)}continue}
       if(type==='drawer') {
         const draw=()=>{front(from,h-1,T-3,c);pull(to-7)};
@@ -231,14 +243,14 @@ window.Tall18 = (() => {
     for(const u of geo.units.filter(u=>is(u.m))) {
       const row=d.units[u.run],at=test=>row.flatMap((m,i)=>test(m)?[i]:[]),between=at(m=>m.b===2).some(s=>at(m=>Cook18.hob(d,m)).some(h=>(s-u.i)*(h-u.i)<0));
       if(Cook18.hob(d,row[u.i-1])||Cook18.hob(d,row[u.i+1]))list.push({kind:'tallHob',unit:u,text:t('ملاصق للموقد. اترك بينهما ٣٠ سم من سطح العمل على الأقل.','is right beside the hob. Leave at least 30 cm of worktop between them.')});
+      if(d.shape===2&&!u.run&&ends(d,0).corner.includes(u.i))list.push({kind:'tallCorner',unit:u,text:t('في الزاوية، والضلع المجاور يحجب بابه. انقله إلى موضع آخر.','is in the corner, where the next run blocks its door. Move it to another place.')});
+      if(cold(u.m)&&(oven(row[u.i-1])||oven(row[u.i+1])))list.push({kind:'tallHeat',unit:u,text:t('ملاصق لفرن. ضع بينهما خزانة، أو لوح عزل حراري حسب كتيّب الجهاز.','is right beside an oven. Put a cabinet between them, or an insulation panel as the appliance manual asks.')});
       if(between)list.push({kind:'tallSplit',unit:u,text:t('يقطع سطح العمل بين الحوض والموقد. مكانه الأفضل طرف الضلع.','splits the worktop between the sink and the hob. The end of the run suits it better.')});
     }
     return list;
   }
 
   /* Controls */
-  let said=null;
-  const design=()=>window.ksOther?.kind==='kitchen'?window.ksOther:null;
   function node(tag,parent,text,cls) {
     const e=document.createElement(tag);
     if(text!==undefined)e.textContent=text;
@@ -258,78 +270,52 @@ window.Tall18 = (() => {
     const art=zones(d,m,toe).map(({type,from,to})=>type==='oven'||type==='micro'?plain(0,d.h-to,SIZE,to-from)+glass(m,type,0,d.h-from-HIGH[type],HIGH[type]):plain(0,d.h-to,SIZE,to-from)).join('');
     return `<svg viewBox="-3 -3 66 232" aria-hidden="true">${art}</svg>`;
   };
-  function add(kit) {
-    const d=design(),spot=d&&place(d,kit);
-    if(!spot)return;
-    const before=underHob(d);
-    edited(x=>{
-      convert(x,spot.run,spot.i,kit);
-      Editor8.select(spot.run,spot.i);
-      said={...spot,off:before&&!underHob(x)};
-    },{plan:false});
-  }
   const edited=(fn,opt)=>window.editRoom18?.(fn,opt);
-  function quick(parent,d) {
-    const box=node('div',parent,undefined,'tall18');
-    node('strong',box,t('أضف دولابًا طوليًا','Add a tall cabinet'));
-    const row=node('div',box,undefined,'pick18'),can=candidates(d).length>0;
-    kits.forEach((label,kit)=>{
-      const b=button(row,'',()=>add(kit));
-      b.innerHTML=icon(kit);node('span',b,t(...label));
-      b.disabled=!can;b.dataset.kit=kit;
-    });
-    const hint=node('small',box,can?t('يحل محل وحدة سفلية وعلوية بكامل الارتفاع، ونضعه في أنسب مكان. يمكنك نقله بعد ذلك.','It replaces a base and a wall unit at full height, in the most suitable place. You can move it afterwards.'):
-      t('لا توجد وحدة يمكن استبدالها بعرض ٦٠ سم. أضف وحدة أو زد طول الضلع.','No unit can be replaced at 60 cm wide. Add a unit or lengthen the run.'));
-    hint.className='note18';
-    if(said&&is(d.units[said.run]?.[said.i])) {
-      const status=node('div',box,undefined,'said18');status.setAttribute('role','status');
-      node('span',status,`${t('أُضيف في','Added to the')} ${Kitchen18.runFull(d,said.run)}${t('، الوحدة ',', unit ')}${said.i+1}.`);
-      if(said.off&&!underHob(d))node('span',status,t(' أُلغي الفرن تحت الموقد ليبقى فرن واحد، ومكانه درجان عميقان.',' The oven under the hob was removed, so there is one oven. Two deep drawers take its place.'));
-    }
-    if(Cook18.lent(d))
-      button(box,t('أعد الفرن تحت الموقد','Put the oven back under the hob'),()=>edited(x=>Cook18.giveBack(x))).className='line18';
-    return box;
-  }
+  // Shown under the base unit choices, once a unit is a tall cabinet.
   function options(parent,d,run,i) {
-    const m=d.units[run][i],box=node('div',parent,undefined,'tall18');
+    const m=d.units[run][i],row=d.units[run],box=node('div',parent,undefined,'tall18');
+    const change=fn=>edited(x=>{fn(x,x.units[run][i]);clean(x)});
+    const group=(label,cls)=>{
+      const g=node('div',box,undefined,cls);
+      g.setAttribute('role','group');g.setAttribute('aria-label',label);
+      if(cls==='set18')node('small',g,label);
+      return g;
+    };
+    const pick=(label,list,key,art,to)=>{
+      const g=group(label,'pick18');
+      list.forEach((text,j)=>{
+        const b=button(g,'',()=>change((x,unit)=>to(x,unit,j)),(m[key]||0)===j);
+        b.innerHTML=art(j);node('span',b,t(...text));b.dataset.set=key+j;
+      });
+      return g;
+    };
+    pick(t('الجهاز','Appliance'),kits,'kit',j=>j>2?Cold18.icon({kit:j,show:1}):icon(j),setKit);
+    if(cold(m)) {
+      pick(t('شكل الجهاز','Appliance look'),[['مخفي خلف ضلف','Hidden behind doors'],['ظاهر','Visible']],'show',j=>Cold18.icon({kit:m.kit,show:j,steel:j?m.steel:1}),(x,unit,j)=>{
+        unit.show=j;
+        // A standing 60 cm fridge needs more than a 60 cm cabinet.
+        if(j&&unit.w<65&&fits(x.units[run],i,Cold18.WIDE[1]))setWide(x,unit,1);
+      }).classList.add('two18');
+      const wide=group(t('عرض الدولاب','Cabinet width'),'set18');
+      Cold18.WIDE.forEach((n,j)=>{
+        const b=button(wide,`${n} ${t('سم','cm')}`,()=>change((x,unit)=>setWide(x,unit,j)),(m.wide||0)===j&&m.w===n);
+        b.dataset.set='wide'+j;b.disabled=!fits(row,i,n);
+      });
+      if(m.show&&m.w<65)node('small',box,t('الثلاجة الظاهرة بعرض ٦٠ سم لا تدخل في دولاب ٦٠. اختر ٧٠ سم أو جهازًا أضيق.','A visible fridge 60 cm wide does not fit a 60 cm cabinet. Choose 70 cm or a narrower appliance.'),'note18');
+    }
     for(const [key,[ar,en,list]] of Object.entries(choices)) {
-      if(key==='low'&&m.kit===2)continue;
-      const group=node('div',box,undefined,'set18');
-      group.setAttribute('role','group');group.setAttribute('aria-label',t(ar,en));
-      node('small',group,t(ar,en));
-      list.forEach((label,j)=>{
-        const b=button(group,t(...label),()=>edited(x=>{
-          const unit=x.units[run][i];
-          if(key==='kit')setKit(x,unit,j);else unit[key]=j;
-        }),(m[key]||0)===j);
-        b.dataset.set=key+j;
+      if(key==='kit'||key==='low'&&(m.kit===2||cold(m))||key==='steel'&&cold(m)&&!m.show)continue;
+      const g=group(t(ar,en),'set18');
+      (key==='steel'&&cold(m)?Cold18.finishes:list).forEach((text,j)=>{
+        button(g,t(...text),()=>change((x,unit)=>{unit[key]=j}),(m[key]||0)===j).dataset.set=key+j;
       });
     }
+    if(Cook18.lent(d)) {
+      node('small',box,t('أُلغي الفرن تحت الموقد ليبقى فرن واحد، ومكانه درجان عميقان.','The oven under the hob was removed, so there is one oven. Two deep drawers take its place.'),'note18');
+      const back=button(box,t('أعد الفرن تحت الموقد','Put the oven back under the hob'),()=>edited(x=>Cook18.giveBack(x)));
+      back.className='line18';back.dataset.set='back';
+    }
     return box;
   }
-  // The fittings tab edits the selected tall cabinet, or the first one.
-  function fittings(box) {
-    const d=design();
-    if(!d?.units?.[0]?.length)return;
-    const all=runs(d).flatMap((units,run)=>units.flatMap((m,i)=>is(m)?[{run,i,m}]:[]));
-    const now=all.find(a=>a.run===Editor8.arm&&a.i===Editor8.pos)||all[0];
-    const sign=JSON.stringify([document.documentElement.lang,d.units,d.custom16?.oven,said,now]);
-    if(box.dataset.sign===sign)return;
-    const focus=box.contains(document.activeElement)&&(document.activeElement.dataset.set?`[data-set=${document.activeElement.dataset.set}]`:document.activeElement.dataset.kit?`[data-kit="${document.activeElement.dataset.kit}"]`:'');
-    box.dataset.sign=sign;box.replaceChildren();
-    quick(box,d);
-    if(now) {
-      const list=node('div',box,undefined,'tall18');
-      if(all.length>1) {
-        const row=node('div',list,undefined,'set18');
-        for(const a of all)button(row,`${Editor8.name(a.run)} ${a.i+1}`,()=>edited(()=>Editor8.select(a.run,a.i),{record:false}),a===now);
-      }
-      node('strong',list,`${name(now.m)} · ${Editor8.name(now.run)} ${now.i+1}`);
-      options(list,d,now.run,now.i);
-      button(list,t('أزل الدولاب الطولي','Remove the tall cabinet'),()=>edited(x=>remove(x,now.run,now.i))).className='line18';
-    }
-    if(focus)box.querySelector(focus)?.focus({preventScroll:true});
-  }
-  return {ui:{node,button},candidates,fit,TYPE,SIZE,BASE,WALL,is,oven,clean,convert,remove,setKit,fits,refit,place,ends,zones,tops,name,label,below,finish,full,front,plan,opened,model,notes,
-    quick,options,fittings,underHob};
+  return {ui:{node,button},candidates,fit,TYPE,SIZE,BASE,WALL,is,oven,cold,kitName,clean,convert,remove,setKit,setWide,fits,refit,ends,zones,tops,name,label,detail,below,finish,full,front,plan,opened,model,notes,options,underHob};
 })();

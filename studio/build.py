@@ -200,7 +200,7 @@ def controls(s):
     finishes = (here / 'finishes.js').read_text()
     if hasattr(doors18, 'finishes'):
         finishes = doors18.finishes(finishes, replace, section)
-    parts = [(here / name).read_text() for name in ['mark18.js', 'wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'parts18.js']]
+    parts = [(here / name).read_text() for name in ['mark18.js', 'wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'cold18.js', 'parts18.js']]
     return '\n'.join([finishes, *parts]) + f"""
 installStudio({catalog});
 """ + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js','request18.js'])
