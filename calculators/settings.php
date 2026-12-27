@@ -1,0 +1,564 @@
+<?php
+// Deploys to /acounting/woodwork/design_settings.php. Admin only.
+// The one place for the options, rates, sizes and defaults that the design
+// studio and the four calculators read.
+declare(strict_types=1);
+require_once __DIR__ . '/../config/db_connect.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+header('Cache-Control: private, no-store, max-age=0');
+header('X-Robots-Tag: noindex, nofollow');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
+$post = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+
+function settingsReply(int $status, array $body): void
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode($body, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+final class SettingsInvalid extends RuntimeException
+{
+}
+
+if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    if ($post) {
+        settingsReply(403, ['success' => false, 'message' => 'انتهت الجلسة. سجّل الدخول في نافذة أخرى ثم أعد الحفظ.']);
+    }
+    header('Location: ../index.php');
+    exit;
+}
+if (empty($_SESSION['design_settings_token'])) {
+    $_SESSION['design_settings_token'] = bin2hex(random_bytes(16));
+}
+$token = (string) $_SESSION['design_settings_token'];
+session_write_close();
+
+define('ADMIN_SETTINGS', true);
+require_once dirname(__DIR__, 2) . '/woodwork/includes/calculator_pricing.php';
+require_once dirname(__DIR__, 2) . '/woodwork/admin/functions/pricing_functions.php';
+
+const SETTINGS_SWITCHES = ['option_prices', 'material_price', 'finish_price', 'accessories_price', 'appliances_price', 'total_in_result'];
+
+/** @return array<string, string> the rows this page reads and writes */
+function settingsRows(PDO $pdo, bool $lock = false): array
+{
+    $sql = "SELECT setting_key, setting_value FROM woodwork_settings WHERE setting_key IN ('pricing_all', 'woodwork_pricing', 'design_options')"
+        . " OR setting_key LIKE 'calculator_show_%' OR setting_key LIKE 'door_%' ORDER BY setting_key";
+    return $pdo->query($sql . ($lock ? ' FOR UPDATE' : ''))->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+function settingsStamp(array $rows): string
+{
+    return hash('sha256', json_encode($rows, JSON_UNESCAPED_UNICODE));
+}
+
+/**
+ * Editable lists as customers get them. getPricingSettings() replaces a group that
+ * was never saved with a built-in one, so those are shown too, marked as unsaved.
+ */
+function settingsLists(PDO $pdo, array $saved): array
+{
+    $shown = [];
+    foreach (DESIGN_KINDS as $kind => $info) {
+        $section = $info['section'];
+        $live = loadPricingData($pdo, $section);
+        foreach (calculatorGroups($kind) as $field => $group) {
+            $list = [];
+            foreach ((array) ($saved[$section][$group['from']] ?? $live[$group['from']] ?? []) as $key => $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $key = (string) $key;
+                $prices = array_filter((array) ($item['thickness_prices'] ?? []), 'is_numeric');
+                $list[] = ['key' => $key, 'name' => (string) ($item['name'] ?? $key), 'description' => is_string($item['description'] ?? null) ? $item['description'] : '',
+                    'price' => is_numeric($item['price'] ?? null) ? (string) $item['price'] : '', 'hidden' => !empty($item['hidden'])]
+                    + ($prices && !is_numeric($item['price'] ?? null) ? ['lowest' => (string) min($prices)] : [])
+                    + ($field === 'size' ? ['width' => settingsCm($item['width'] ?? null), 'height' => settingsCm($item['height'] ?? null)] : []);
+            }
+            $shown[$kind][$field] = $list;
+        }
+    }
+    return $shown;
+}
+
+function settingsCm($metres): string
+{
+    return is_numeric($metres) && $metres > 0 ? (string) round((float) $metres * 100, 3) : '';
+}
+
+function settingsAmount($value, string $what, bool $empty = false): ?string
+{
+    $text = is_scalar($value) ? trim((string) $value) : '';
+    if ($text === '' && $empty) {
+        return null;
+    }
+    if (!preg_match('/^\d{1,6}(\.\d{1,3})?$/', $text)) {
+        throw new SettingsInvalid("اكتب السعر بالأرقام فقط: $what");
+    }
+    return $text;
+}
+
+function settingsText($value, int $max): string
+{
+    return is_string($value) ? mb_substr(trim($value), 0, $max) : '';
+}
+
+/** Puts one posted list into the saved settings, and keeps every field this page does not show. */
+function settingsApplyList(array $old, array $posted, string $field, array &$newKeys): array
+{
+    $list = [];
+    foreach (array_slice(array_values($posted), 0, 200) as $row) {
+        $name = settingsText($row['name'] ?? '', 120);
+        if ($name === '') {
+            throw new SettingsInvalid('يوجد خيار بلا اسم. اكتب اسمه أو احذفه.');
+        }
+        $key = is_string($row['key'] ?? null) ? $row['key'] : '';
+        if (!isset($old[$key])) {
+            $temporary = $key;
+            $key = $field . '_' . bin2hex(random_bytes(7));
+            $newKeys[$temporary] = $key;
+        }
+        if (isset($list[$key])) {
+            throw new SettingsInvalid('تكرر أحد الخيارات. أعد تحميل الصفحة.');
+        }
+        $item = is_array($old[$key] ?? null) ? $old[$key] : [];
+        $item['name'] = $name === ($item['name'] ?? $key) ? $item['name'] ?? $name : $name;
+        $description = settingsText($row['description'] ?? '', 500);
+        if ($description !== (is_string($item['description'] ?? null) ? $item['description'] : '')) {
+            $item['description'] = $description;
+        }
+        // A size without a price adds nothing. A wood with prices by thickness may have no price of its own.
+        $price = settingsAmount($row['price'] ?? '', $name, $field === 'size' || !empty($item['thickness_prices']));
+        if ($price === null) {
+            unset($item['price']);
+        } elseif (!is_numeric($item['price'] ?? null) || (float) $item['price'] !== (float) $price) {
+            $item['price'] = $price + 0;
+        }
+        $hidden = !empty($row['hidden']);
+        if ($hidden !== !empty($item['hidden'])) {
+            if ($hidden) {
+                $item['hidden'] = true;
+            } else {
+                unset($item['hidden']);
+            }
+        }
+        if ($field === 'size' && $key !== 'custom') {
+            foreach (['width', 'height'] as $side) {
+                $typed = is_scalar($row[$side] ?? null) ? trim((string) $row[$side]) : '';
+                if ($typed !== '' && (!is_numeric($typed) || $typed < 10 || $typed > 2000)) {
+                    throw new SettingsInvalid("مقاس غير صحيح: $name");
+                }
+                if ($typed !== settingsCm($item[$side] ?? null)) {
+                    if ($typed === '') {
+                        unset($item[$side]);
+                    } else {
+                        $item[$side] = round($typed / 100, 5);
+                    }
+                }
+            }
+        }
+        $list[$key] = $item;
+    }
+    return $list;
+}
+
+function settingsSave(PDO $pdo, array $in, array $files): void
+{
+    require_once __DIR__ . '/admin/functions/image_functions.php';
+    $pdo->beginTransaction();
+    $rows = settingsRows($pdo, true);
+    if (!hash_equals(settingsStamp($rows), is_string($in['stamp'] ?? null) ? $in['stamp'] : '')) {
+        throw new SettingsInvalid('تغيّرت الإعدادات من صفحة أخرى بعد فتح هذه الصفحة، فلم يُحفظ شيء. أعد تحميل الصفحة ثم كرّر تعديلك.');
+    }
+    $saved = designSavedPricing($pdo);
+    $shown = settingsLists($pdo, $saved);
+    $before = designOptions($pdo);
+    $pricing = $saved;
+    $newKeys = [];
+    foreach (DESIGN_KINDS as $kind => $info) {
+        $section = $info['section'];
+        $live = loadPricingData($pdo, $section);
+        foreach (calculatorGroups($kind) as $field => $group) {
+            $posted = $in['lists'][$kind][$field] ?? null;
+            if (!is_array($posted)) {
+                throw new SettingsInvalid('لم تصل البيانات كاملة. أعد تحميل الصفحة ثم كرّر تعديلك.');
+            }
+            $comparable = array_map(static function ($row) {
+                unset($row['lowest'], $row['photo']);
+                return $row;
+            }, $posted);
+            $current = array_map(static function (array $row): array {
+                unset($row['lowest']);
+                return $row;
+            }, $shown[$kind][$field]);
+            // An untouched list is not rewritten, so built-in values never get saved by accident.
+            if ($comparable != $current) {
+                $pricing[$section][$group['from']] = settingsApplyList((array) ($saved[$section][$group['from']] ?? $live[$group['from']] ?? []), $posted, $field, $newKeys);
+            }
+        }
+    }
+    foreach (['base_price' => 'سعر الأساس للخزائن', 'mirror_door_price' => 'سعر باب المرآة'] as $name => $label) {
+        $amount = settingsAmount($in['cabinet'][$name] ?? '', $label, true);
+        $now = $pricing['cabinet'][$name] ?? null;
+        if ($amount === null) {
+            unset($pricing['cabinet'][$name]);
+        } elseif (!is_numeric($now) || (float) $now !== (float) $amount) {
+            $pricing['cabinet'][$name] = $amount + 0;
+        }
+    }
+
+    $wanted = is_array($in['options'] ?? null) ? $in['options'] : [];
+    foreach (['under_2', 'from_2'] as $band) {
+        $wanted['sliding'][$band] = settingsAmount($wanted['sliding'][$band] ?? '', 'إضافة الباب السحّاب') + 0;
+    }
+    $doors = getDoorDimensionLimits($pdo);
+    foreach (['interior-door', 'exterior-door'] as $kind) {
+        // Door limits stay in the older rows until someone changes them here.
+        if ($before['limits'][$kind]['calculator'] === null && ($wanted['limits'][$kind]['calculator'] ?? null) == designCalculatorLimits($before, $kind, $doors)) {
+            $wanted['limits'][$kind]['calculator'] = null;
+        }
+    }
+    array_walk_recursive($wanted, static function (&$value) use ($newKeys) {
+        if (is_string($value) && isset($newKeys[$value])) {
+            $value = $newKeys[$value];
+        }
+    });
+    $options = designClean($wanted);
+    // designClean() quietly repairs bad values for visitors. Here the admin must hear about them.
+    if ($options['limits'] != ($wanted['limits'] ?? null)) {
+        throw new SettingsInvalid('راجع المقاسات: يجب أن يكون الحد الأدنى أقل من الأعلى، وحدود الاستوديو أرقام صحيحة ضمن المدى المذكور.');
+    }
+    foreach (DESIGN_KINDS as $kind => $info) {
+        foreach (designMapGroups($kind) as $field => $from) {
+            $list = $pricing[$info['section']][$from] ?? loadPricingData($pdo, $info['section'])[$from] ?? [];
+            $old = (array) $before['map'][$kind][$field];
+            foreach ((array) $options['map'][$kind][$field] as $i => $key) {
+                // A link that was already broken may stay; a new one must point to a real option.
+                if ($key !== '' && !isset($list[$key]) && (!in_array($key, $old, true) || isset($shown[$kind]) && settingsHad($shown[$kind], $from, $key, $kind))) {
+                    throw new SettingsInvalid('خيار محذوف ما زال مرتبطاً بلون أو تصميم في الاستوديو (' . $info['ar'] . '). غيّر الربط أولاً، أو أخفِ الخيار بدل حذفه.');
+                }
+            }
+        }
+    }
+    foreach (['woods', 'stones', 'doors'] as $list) {
+        if (count($options['hidden'][$list]) >= count(designCatalogue()[$list])) {
+            throw new SettingsInvalid('أبقِ لوناً واحداً ظاهراً على الأقل في كل قائمة.');
+        }
+    }
+
+    $write = static function (string $key, string $value) use ($pdo, $rows): void {
+        $sql = isset($rows[$key]) ? 'UPDATE woodwork_settings SET setting_value = ? WHERE setting_key = ?' : 'INSERT INTO woodwork_settings (setting_value, setting_key) VALUES (?, ?)';
+        $pdo->prepare($sql)->execute([$value, $key]);
+    };
+    if ($pricing != $saved || json_encode($pricing) !== json_encode($saved)) {
+        $write('pricing_all', json_encode($pricing, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+    if (json_encode($options) !== json_encode($before)) {
+        $write(DESIGN_OPTIONS_KEY, json_encode($options, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+    $on = settingsSwitches($rows);
+    foreach (SETTINGS_SWITCHES as $name) {
+        $value = !empty($in['switches'][$name]);
+        if ($value !== $on[$name]) {
+            $write('calculator_show_' . $name, $value ? '1' : '0');
+        }
+    }
+    $photos = [];
+    foreach ((array) ($files['photo']['name'] ?? []) as $slot => $name) {
+        if (($files['photo']['error'][$slot] ?? 0) === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+        $file = ['name' => $name, 'tmp_name' => $files['photo']['tmp_name'][$slot], 'error' => $files['photo']['error'][$slot], 'size' => $files['photo']['size'][$slot]];
+        $parts = explode('|', (string) $slot, 3);
+        $group = count($parts) === 3 && isset(DESIGN_KINDS[$parts[0]]) ? calculatorGroups($parts[0])[$parts[1]] ?? null : null;
+        $key = $newKeys[$parts[2] ?? ''] ?? $parts[2] ?? '';
+        $exists = $group && isset($pricing[DESIGN_KINDS[$parts[0]]['section']][$group['from']][$key])
+            || $group && in_array($key, array_column($shown[$parts[0]][$parts[1]], 'key'), true);
+        if (!$exists || $group['photo'] === '' || !preg_match('/^[\p{L}\p{N}_\-]{1,120}$/u', $key)) {
+            throw new SettingsInvalid('تعذّر ربط الصورة بخيارها.');
+        }
+        $info = $file['error'] === UPLOAD_ERR_OK && $file['size'] <= 5 * 1024 * 1024 ? @getimagesize($file['tmp_name']) : false;
+        $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png'];
+        if (!$info || !isset($types[$info[2]])) {
+            throw new SettingsInvalid('الصورة يجب أن تكون JPG أو PNG وأصغر من 5 ميغابايت.');
+        }
+        $file['name'] = 'photo.' . $types[$info[2]];
+        $file['type'] = $info['mime'];
+        $photos[] = [$file, $group['photo'], $key];
+    }
+    $pdo->commit();
+    foreach ($photos as list($file, $type, $key)) {
+        if (!saveUploadedImage($file, $type, $key)) {
+            throw new SettingsInvalid('حُفظت الإعدادات، لكن تعذّر حفظ صورة. أعد تحميل الصفحة ثم ارفعها من جديد.');
+        }
+    }
+}
+
+/** Whether the option was there before this save. */
+function settingsHad(array $lists, string $from, string $key, string $kind): bool
+{
+    foreach (calculatorGroups($kind) as $field => $group) {
+        if ($group['from'] === $from) {
+            return in_array($key, array_column($lists[$field], 'key'), true);
+        }
+    }
+    return false;
+}
+
+function settingsSwitches(array $rows): array
+{
+    $on = [];
+    foreach (SETTINGS_SWITCHES as $name) {
+        $on[$name] = in_array(trim((string) ($rows['calculator_show_' . $name] ?? '1')), ['1', 'on', 'yes'], true);
+    }
+    return $on;
+}
+
+if ($post) {
+    if (!hash_equals($token, (string) ($_SERVER['HTTP_X_SETTINGS_TOKEN'] ?? '')) || ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin') !== 'same-origin') {
+        settingsReply(403, ['success' => false, 'message' => 'انتهت الجلسة. أعد تحميل الصفحة.']);
+    }
+    $in = json_decode(is_string($_POST['settings'] ?? null) ? $_POST['settings'] : '', true);
+    if (!is_array($in)) {
+        settingsReply(422, ['success' => false, 'message' => 'لم تصل البيانات. إن أرفقت صوراً كبيرة فصغّرها ثم أعد المحاولة.']);
+    }
+    try {
+        settingsSave($pdo, $in, $_FILES);
+    } catch (SettingsInvalid $error) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        settingsReply(422, ['success' => false, 'message' => $error->getMessage()]);
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('design_settings: ' . get_class($error) . ' line ' . $error->getLine());
+        settingsReply(503, ['success' => false, 'message' => 'تعذّر الحفظ الآن. لم يتغير شيء. حاول مرة أخرى.']);
+    }
+    settingsReply(200, ['success' => true]);
+}
+
+$rows = settingsRows($pdo);
+$saved = designSavedPricing($pdo);
+$options = designOptions($pdo);
+$lists = settingsLists($pdo, $saved);
+$groups = [];
+$unsaved = [];
+foreach (DESIGN_KINDS as $kind => $info) {
+    foreach (calculatorGroups($kind) as $field => $group) {
+        $groups[$kind][$field] = ['ar' => $group['ar'], 'unit' => $group['unit'], 'photo' => $group['photo'] !== '', 'from' => $group['from']];
+        if (!isset($saved[$info['section']][$group['from']])) {
+            $unsaved[] = $kind . '|' . $field;
+        }
+        if ($group['photo'] !== '') {
+            foreach ($lists[$kind][$field] as $i => $item) {
+                $lists[$kind][$field][$i]['photo'] = calculatorPhoto($pdo, $group['photo'], $item['key']);
+            }
+        }
+    }
+}
+$doors = getDoorDimensionLimits($pdo);
+$bounds = [];
+$sizeNames = [];
+$mapGroups = [];
+foreach (DESIGN_KINDS as $kind => $info) {
+    $options['limits'][$kind]['calculator'] = designCalculatorLimits($options, $kind, $doors);
+    $bounds[$kind] = designDefaults()['limits'][$kind]['studio'];
+    $sizeNames[$kind] = array_map(static function (array $pair): string {
+        return $pair[0];
+    }, calculatorSizeNames($kind));
+    foreach (designMapGroups($kind) as $field => $from) {
+        foreach ($groups[$kind] as $name => $group) {
+            if ($group['from'] === $from) {
+                $mapGroups[$kind][$field] = $name;
+            }
+        }
+    }
+}
+$options['names'] = array_map(static function (array $names) {
+    return (object) $names;
+}, $options['names']);
+$data = [
+    'token' => $token, 'stamp' => settingsStamp($rows), 'kinds' => DESIGN_KINDS, 'groups' => $groups, 'lists' => $lists, 'unsaved' => $unsaved,
+    'cabinet' => ['base_price' => (string) ($saved['cabinet']['base_price'] ?? ''), 'mirror_door_price' => (string) ($saved['cabinet']['mirror_door_price'] ?? '')],
+    'options' => $options, 'bounds' => $bounds, 'sizes' => $sizeNames, 'maps' => $mapGroups, 'switches' => settingsSwitches($rows),
+    'catalogue' => designCatalogue(), 'depths' => DESIGN_DEPTHS,
+];
+?><!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إعدادات الاستوديو والحاسبات | خشب سنديان</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#f2efe7;color:#173e37;font:400 16px/1.55 Tajawal,Tahoma,Arial,sans-serif}
+header{background:#123832;color:#fff;padding:14px 20px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;margin:0;margin-inline-end:auto}header a{color:#edcc98}
+.tabs{position:sticky;top:0;z-index:3;background:#0b2825;display:flex;gap:4px;padding:8px 20px;overflow-x:auto}
+.tabs button{flex:none;min-height:42px;padding:6px 16px;border:0;border-radius:8px;background:none;color:#bad0c9;font:500 15px Tajawal,Tahoma,sans-serif;cursor:pointer}
+.tabs [aria-selected=true]{background:#edcc98;color:#142723;font-weight:700}
+main{max-width:1180px;margin:auto;padding:18px 20px 110px}
+section{background:#fff;border:1px solid #d4ddd9;border-radius:12px;padding:18px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 4px}.hint{color:#52665f;font-size:14px;margin:0 0 14px;max-width:80ch}
+table{width:100%;border-collapse:collapse}th{text-align:start;font-size:14px;font-weight:500;color:#52665f;padding:4px 6px}
+td{padding:6px;vertical-align:middle;border-top:1px solid #e6ebe8}
+input,select,textarea{font:inherit;color:inherit;border:1px solid #b7c6c1;border-radius:8px;background:#fff;padding:7px 10px;min-height:42px;width:100%}
+input[inputmode]{direction:ltr;text-align:end}input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:#173e37;margin:0}
+.options tr.off input:not([type]),.options tr.off .thumb{opacity:.5}
+.options td:nth-child(1){width:76px}.options td:nth-child(2){width:64px}.options .money{width:120px}.options .mid{width:76px;text-align:center}.options .size{width:92px}
+.move{display:flex;gap:2px}.move button,.x{width:34px;height:38px;border:1px solid #d4ddd9;border-radius:7px;background:#fff;cursor:pointer;color:inherit;font-size:15px}
+.move button:disabled{opacity:.3}.x{border:0;color:#8d2b18;font-size:22px}
+.thumb{position:relative;display:grid;place-items:center;width:52px;height:46px;border:1px dashed #8ea39c;border-radius:8px;overflow:hidden;cursor:pointer;font-size:12px;color:#52665f}
+.thumb img{width:100%;height:100%;object-fit:cover}.thumb input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.tag{display:inline-block;font-size:12.5px;color:#7a5312;background:#f8e8cb;border-radius:6px;padding:1px 8px;margin-top:4px}
+.add{margin-top:12px;min-height:42px;padding:6px 16px;border:1px solid #173e37;border-radius:8px;background:#fff;color:#173e37;font:500 15px Tajawal,sans-serif;cursor:pointer}
+.finishes{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px 20px}
+.finishes label,.finishes .row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}
+.finishes .row{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 84px}.names{grid-template-columns:repeat(auto-fill,minmax(480px,1fr))}
+.finishes i{width:28px;height:28px;border-radius:7px;border:1px solid #0003}
+.broken{border-color:#b4482f;background:#fdf3f0}
+.fields{display:flex;gap:14px 20px;flex-wrap:wrap}.fields label{display:grid;gap:4px;width:220px;font-size:15px}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 20px}.check{display:flex;gap:10px;align-items:center;min-height:42px;cursor:pointer}
+.save{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid #d4ddd9;padding:12px 20px;display:flex;gap:14px;align-items:center;justify-content:center;z-index:4}
+.save button{min-height:46px;padding:8px 30px;border:0;border-radius:8px;background:#173e37;color:#fff;font:700 16px Tajawal,sans-serif;cursor:pointer}.save button:disabled{opacity:.45;cursor:default}
+.save p{margin:0}.save .bad{color:#8d2b18}.save .good{color:#1c6a4c}
+:focus-visible{outline:3px solid #c79a5b;outline-offset:1px}
+@media(max-width:760px){main{padding:12px 10px 130px}section{padding:14px 12px}.tabs{padding:8px 10px}
+.options thead{display:none}.options tr{display:grid;grid-template-columns:76px 60px minmax(0,1fr) 40px;gap:8px;padding:12px 0;border-top:1px solid #d4ddd9}
+.options td{border:0;padding:0;width:auto!important}.options .name{grid-column:3/5}.options .about{grid-column:1/-1}.options .money{grid-column:1/3}.options .size{grid-column:span 2}.options .mid{text-align:start;grid-column:3}.options .mid:last-child{grid-column:4;align-self:end}
+.options td[data-label]::before{content:attr(data-label);display:block;font-size:13px;color:#52665f}
+.limits th,.limits td{padding:4px 3px;font-size:14px}.limits input{padding:6px 5px}.finishes,.names{grid-template-columns:minmax(0,1fr)}.finishes .row{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 62px}.fields label{width:100%}
+.save{flex-wrap:wrap;gap:6px 14px;padding:10px}}
+</style></head><body>
+<header><h1>إعدادات الاستوديو والحاسبات</h1><a href="studio.php">الاستوديو</a><a href="admin_settings.php">إعدادات النجارة</a></header>
+<div class="tabs" role="tablist" id="tabs"></div>
+<main id="page"></main>
+<div class="save"><p id="status" role="status">كل تعديل هنا يظهر في الاستوديو والحاسبات بعد الحفظ.</p><button type="button" id="save" disabled>احفظ</button></div>
+<script type="application/json" id="data"><?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+<script>
+const data = JSON.parse(document.getElementById('data').textContent), { kinds, groups, lists, options, catalogue } = data;
+const page = document.getElementById('page'), saveButton = document.getElementById('save'), status = document.getElementById('status');
+const files = new Map();
+let tab = 'kitchen', dirty = false, made = 0;
+const h = (tag, props = {}, ...children) => {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) key in el && key !== 'list' ? el[key] = value : el.setAttribute(key, value);
+  el.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
+  return el;
+};
+const digits = text => text.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace('٫', '.').trim();
+const touch = () => { dirty = true; saveButton.disabled = false; status.className = ''; status.textContent = 'لديك تعديلات لم تُحفظ.'; };
+const text = (value, set, props = {}) => h('input', { value: value ?? '', oninput: e => { set(props.inputMode ? digits(e.target.value) : e.target.value); touch(); }, ...props });
+const number = (value, set, label) => text(value, set, { inputMode: 'decimal', autocomplete: 'off', ariaLabel: label });
+const tick = (on, set, label) => h('input', { type: 'checkbox', checked: on, ariaLabel: label, onchange: e => { set(e.target.checked); touch(); } });
+const pickList = (choices, value, set, label) => h('select', { ariaLabel: label, onchange: e => { set(e.target.value); touch(); } }, choices.map(([key, name]) => h('option', { value: key, selected: String(key) === String(value) }, name)));
+const card = (title, hint, ...body) => h('section', {}, h('h2', {}, title), hint && h('p', { className: 'hint' }, hint), ...body);
+const units = { area: 'ر.ع للمتر المربع', door: 'ر.ع للباب', each: 'ر.ع' };
+const linked = (kind, field, key) => Object.entries(data.maps[kind]).some(([map, group]) => group === field && [].concat(options.map[kind][map]).includes(key));
+
+function optionTable(kind, field) {
+  const group = groups[kind][field], rows = lists[kind][field], sized = field === 'size', body = h('tbody');
+  const fill = () => body.replaceChildren(...rows.map((item, i) => {
+    const slot = kind + '|' + field + '|' + item.key, picked = files.get(slot);
+    const move = by => { rows.splice(i + by, 0, rows.splice(i, 1)[0]); touch(); fill(); };
+    const src = picked ? URL.createObjectURL(picked) : item.photo;
+    const thumb = group.photo && h('label', { className: 'thumb', title: 'اختر صورة' }, src ? h('img', { src, alt: '', onerror: e => { if (/\.jpg$/.test(e.target.src)) e.target.src = e.target.src.replace(/\.jpg$/, '.png'); else e.target.replaceWith('صورة'); } }) : 'صورة',
+      h('input', { type: 'file', accept: 'image/jpeg,image/png', ariaLabel: 'صورة ' + item.name, onchange: e => { if (e.target.files[0]) { files.set(slot, e.target.files[0]); touch(); fill(); } } }));
+    const remove = () => {
+      if (linked(kind, field, item.key)) { alert('هذا الخيار مرتبط بألوان أو تصاميم في الاستوديو. غيّر الربط أسفل الصفحة أولاً، أو أخفِه.'); return; }
+      if (confirm('حذف «' + item.name + '»؟ العروض المحفوظة سابقاً لا تتغير.')) { rows.splice(i, 1); files.delete(slot); touch(); fill(); }
+    };
+    return h('tr', { className: item.hidden ? 'off' : '' },
+      h('td', {}, h('div', { className: 'move' }, h('button', { type: 'button', title: 'أعلى', ariaLabel: 'انقل ' + item.name + ' لأعلى', disabled: !i, onclick: () => move(-1) }, '↑'), h('button', { type: 'button', title: 'أسفل', ariaLabel: 'انقل ' + item.name + ' لأسفل', disabled: i === rows.length - 1, onclick: () => move(1) }, '↓'))),
+      h('td', {}, thumb || ''),
+      h('td', { className: 'name' }, text(item.name, v => item.name = v, { ariaLabel: 'الاسم', placeholder: 'الاسم' }), Object.values(data.maps[kind]).includes(field) && field !== 'finish' && field !== 'features' && field !== 'thickness' && !linked(kind, field, item.key) && h('span', { className: 'tag' }, 'لا يوصل إليه أي لون في الاستوديو')),
+      sized ? null : h('td', { className: 'about' }, text(item.description, v => item.description = v, { ariaLabel: 'الوصف', placeholder: 'وصف قصير' })),
+      sized && ['width', 'height'].map(side => h('td', { className: 'size', 'data-label': side === 'width' ? 'العرض سم' : 'الارتفاع سم' }, item.key === 'custom' ? '–' : number(item[side], v => item[side] = v, side === 'width' ? 'العرض' : 'الارتفاع'))),
+      h('td', { className: 'money', 'data-label': units[group.unit] }, h('input', { value: item.price, inputMode: 'decimal', autocomplete: 'off', ariaLabel: 'سعر ' + item.name, placeholder: item.lowest ? 'أقل سعر ' + item.lowest : '', oninput: e => { item.price = digits(e.target.value); touch(); } })),
+      h('td', { className: 'mid', 'data-label': 'ظاهر' }, tick(!item.hidden, on => { item.hidden = !on; fill(); }, 'ظاهر للعميل')),
+      h('td', { className: 'mid' }, h('button', { type: 'button', className: 'x', title: 'احذف', ariaLabel: 'احذف ' + item.name, onclick: remove }, '×')));
+  }));
+  fill();
+  const heads = ['الترتيب', '', 'الاسم', ...(sized ? ['العرض سم', 'الارتفاع سم'] : ['الوصف']), units[group.unit], 'ظاهر', ''];
+  return card(group.ar, data.unsaved.includes(kind + '|' + field) ? 'هذه قيم مبدئية من البرنامج لم تُحفظ بعد. تُحفظ عندما تعدّل فيها.' : '',
+    h('table', { className: 'options' }, h('thead', {}, h('tr', {}, heads.map(name => h('th', {}, name)))), body),
+    h('button', { type: 'button', className: 'add', onclick: () => { rows.push({ key: 'new' + ++made, name: '', description: '', price: '', hidden: false, ...(sized ? { width: '', height: '' } : {}) }); touch(); fill(); body.lastChild.querySelector('.name input').focus(); } }, 'أضف خياراً'));
+}
+function limitTable(kind) {
+  const calc = options.limits[kind].calculator, studio = options.limits[kind].studio, bounds = data.bounds[kind];
+  const pair = (from, name, label) => [0, 1].map(i => h('td', {}, number(from[name][i], v => from[name][i] = v !== '' && !isNaN(v) ? +v : v, label + (i ? ' إلى' : ' من'))));
+  return card('المقاسات بالسنتيمتر', 'تقبل الحاسبة كل مقاس بين حدودها. حدود الاستوديو لا تتجاوز المدى المكتوب لأن الرسم مبني عليه.',
+    h('table', { className: 'limits' }, h('thead', {}, h('tr', {}, ['', 'الحاسبة من', 'إلى', 'الاستوديو من', 'إلى', 'مدى الرسم'].map(name => h('th', {}, name)))),
+      h('tbody', {}, Object.keys(calc).map(name => h('tr', {}, h('td', {}, data.sizes[kind][name]), pair(calc, name, 'الحاسبة ' + data.sizes[kind][name]), pair(studio, name, 'الاستوديو ' + data.sizes[kind][name]), h('td', {}, h('bdi', { dir: 'ltr' }, bounds[name].join(' - '))))))));
+}
+function defaultFields(kind) {
+  const from = options.defaults[kind];
+  if (!from) return null;
+  const shapes = [['straight', 'مستقيم'], ['L', 'L'], ['U', 'U']], depths = data.depths.map(depth => [depth, depth + ' سم']);
+  return card('ما يظهر عند فتح الصفحة', 'للتصميم الجديد فقط. التصاميم المحفوظة لا تتغير.', h('div', { className: 'fields' }, [['calculator', 'الحاسبة'], ['studio', 'الاستوديو']].map(([side, name]) => [
+    h('label', {}, name + ': المخطط', pickList(shapes, from[side].shape, v => from[side].shape = v)), h('label', {}, name + ': العمق', pickList(depths, from[side].depth, v => from[side].depth = +v))])));
+}
+function finishName(list, i) { return options.names[list][i]?.[0] || catalogue[list][i][0]; }
+function mapFields(kind) {
+  const map = options.map[kind], door = kind.endsWith('door'), wood = door ? 'doors' : 'woods';
+  const choices = (field, value, none) => {
+    const rows = lists[kind][data.maps[kind][field]].map(item => [item.key, item.name + (item.hidden ? ' (مخفي)' : '')]);
+    if (none) rows.unshift(['', 'بلا إضافة']);
+    if (!rows.some(([key]) => key === value)) rows.unshift([value, 'غير موجود في الأسعار']);
+    return rows;
+  };
+  const link = (field, i, name, colour) => {
+    const value = i === null ? map[field] : map[field][i], rows = choices(field, value, kind === 'interior-door' && field === 'look');
+    const select = pickList(rows, value, v => { i === null ? map[field] = v : map[field][i] = v; select.classList.toggle('broken', !lists[kind][data.maps[kind][field]].some(item => item.key === v) && v !== ''); }, name);
+    select.classList.toggle('broken', value !== '' && !lists[kind][data.maps[kind][field]].some(item => item.key === value));
+    return h('label', {}, h('i', { style: 'background:' + (colour || '#e6ebe8') }), h('span', {}, name), select);
+  };
+  const block = (title, rows) => [h('h2', { style: 'font-size:16px;margin:16px 0 8px' }, title), h('div', { className: 'finishes' }, rows)];
+  const parts = [block(door ? 'أنواع الخشب' : 'ألوان الخشب', [...catalogue[wood].map((row, i) => link('tone', i, finishName(wood, i), row[2])), link('custom', null, 'لون يضيفه العميل')])];
+  if (map.stone) parts.push(block('سطح العمل', catalogue.stones.map((row, i) => link('stone', i, finishName('stones', i), row[2]))));
+  if (map.look) parts.push(block('التصميم', catalogue.patterns.map((row, i) => link('look', i, row[0]))));
+  if (map.tint) parts.push(block('الزجاج', catalogue.tints.map((row, i) => link('tint', i, row[0]))));
+  const rest = [map.finish && link('finish', null, 'الطلاء'), map.thickness && link('thickness', null, 'السماكة')].filter(Boolean);
+  if (rest.length) parts.push(block('يُحسب دائماً مع تصميم الاستوديو', rest));
+  return card('أي سعر يستخدمه كل لون في الاستوديو', 'يحسب الاستوديو تقديره للإدارة بهذا الربط، وتختاره الحاسبة عندما ينقل العميل تصميمه. اللون يختفي من الاستوديو إذا أخفيت خياره.', ...parts.flat());
+}
+function general() {
+  const switches = [['option_prices', 'أسعار الخيارات (المفتاح الرئيسي)'], ['material_price', 'سعر الخشب والمقاس'], ['finish_price', 'سعر الطلاء والسطح والتصميم والسماكة'], ['accessories_price', 'سعر الإكسسوارات والمميزات'], ['appliances_price', 'سعر الأجهزة'], ['total_in_result', 'الإجمالي في النتيجة']];
+  const names = (list, title) => [h('h2', { style: 'font-size:16px;margin:16px 0 8px' }, title), h('div', { className: 'finishes names' }, catalogue[list].map((row, i) => {
+    const set = (j, value) => { const pair = [0, 1].map(k => options.names[list][i]?.[k] ?? row[k]); pair[j] = value; pair.every((v, k) => v === row[k]) ? delete options.names[list][i] : options.names[list][i] = pair; };
+    return h('div', { className: 'row' }, h('i', { style: 'background:' + row[2] }), text(finishName(list, i), v => set(0, v), { ariaLabel: 'الاسم بالعربية' }), text(options.names[list][i]?.[1] || row[1], v => set(1, v), { ariaLabel: 'الاسم بالإنجليزية', dir: 'ltr' }),
+      h('label', { className: 'check', style: 'display:flex' }, tick(!options.hidden[list].includes(i), on => { options.hidden[list] = options.hidden[list].filter(j => j !== i); if (!on) options.hidden[list].push(i); }, 'ظاهر ' + row[0]), 'ظاهر'));
+  }))];
+  return [card('ما يراه العميل من الأسعار في الحاسبات', 'السعر المطفأ لا يُرسل إلى صفحة العميل. أسعار الاستوديو للإدارة فقط دائماً.',
+    h('div', { className: 'checks' }, switches.map(([key, name]) => h('label', { className: 'check' }, tick(data.switches[key], on => data.switches[key] = on), name)),
+      h('label', { className: 'check' }, tick(options.show.glass, on => options.show.glass = on), 'سعر الأبواب الزجاجية للخزائن'), h('label', { className: 'check' }, tick(options.show.sliding, on => options.show.sliding = on), 'إضافة الباب السحّاب'))),
+  card('ألوان الاستوديو', 'غيّر الاسم أو أخفِ لوناً من الاستوديو. إخفاء اللون لا يغيّر التصاميم المحفوظة.', ...names('woods', 'خشب المطابخ والخزائن'), ...names('stones', 'أسطح العمل'), ...names('doors', 'خشب الأبواب'))];
+}
+function draw() {
+  const tabs = [...Object.entries(kinds).map(([key, info]) => [key, info.ar]), ['general', 'الأسعار الظاهرة وألوان الاستوديو']];
+  document.getElementById('tabs').replaceChildren(...tabs.map(([key, name]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(key === tab), onclick: () => { tab = key; draw(); scrollTo(0, 0); } }, name)));
+  if (tab === 'general') { page.replaceChildren(...general()); return; }
+  const extra = tab === 'closet' ? card('أسعار إضافية', 'سعر الأساس يُضاف إلى سعر الخشب لكل متر مربع. باب المرآة يُحسب في الاستوديو فقط، واتركه فارغاً إن لم يكن له سعر.', h('div', { className: 'fields' }, h('label', {}, 'سعر الأساس، ر.ع للمتر المربع', number(data.cabinet.base_price, v => data.cabinet.base_price = v)), h('label', {}, 'باب المرآة، ر.ع للباب', number(data.cabinet.mirror_door_price, v => data.cabinet.mirror_door_price = v))))
+    : tab === 'interior-door' ? card('إضافة الباب السحّاب', 'تُضاف مرة واحدة في الاستوديو والحاسبة.', h('div', { className: 'fields' }, h('label', {}, 'عرض أقل من 200 سم، ر.ع', number(options.sliding.under_2, v => options.sliding.under_2 = v)), h('label', {}, 'عرض 200 سم أو أكثر، ر.ع', number(options.sliding.from_2, v => options.sliding.from_2 = v)))) : null;
+  page.replaceChildren(...[...Object.keys(groups[tab]).map(field => optionTable(tab, field)), extra, limitTable(tab), defaultFields(tab), mapFields(tab)].filter(Boolean));
+}
+saveButton.onclick = async () => {
+  saveButton.disabled = true; status.className = ''; status.textContent = 'جارٍ الحفظ…';
+  const body = new FormData();
+  body.append('settings', JSON.stringify({ stamp: data.stamp, lists, cabinet: data.cabinet, options, switches: data.switches }));
+  for (const [slot, file] of files) body.append('photo[' + slot + ']', file);
+  let reply;
+  try { reply = await (await fetch(location.pathname, { method: 'POST', headers: { 'X-Settings-Token': data.token }, body })).json(); } catch { reply = { message: 'تعذّر الاتصال. لم يُحفظ شيء. حاول مرة أخرى.' }; }
+  if (reply.success) { dirty = false; try { sessionStorage.setItem('design-settings-tab', tab); } catch {} location.reload(); return; }
+  saveButton.disabled = false; status.className = 'bad'; status.textContent = reply.message;
+};
+addEventListener('beforeunload', event => { if (dirty) event.preventDefault(); });
+try { const back = sessionStorage.getItem('design-settings-tab'); if (back) { tab = back; sessionStorage.removeItem('design-settings-tab'); status.className = 'good'; status.textContent = 'حُفظت التعديلات، وتظهر الآن في الاستوديو والحاسبات.'; } } catch {}
+draw();
+</script></body></html>

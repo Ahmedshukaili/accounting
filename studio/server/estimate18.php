@@ -8,8 +8,8 @@ if (!defined('SINDIAN_STUDIO_ADMIN') || SINDIAN_STUDIO_ADMIN !== true) {
 
 /**
  * Prices a studio design (window.ksCloset / window.ksOther) with the formulas of
- * woodwork/calculators/{closet,kitchen,interior-door,exterior-door}.php and the
- * choices that assets/design/transfer.js applyFinishes() makes at handoff.
+ * woodwork/includes/calculator_pricing.php and the finish links that management
+ * saves in design_settings.php. The calculators use the same links at handoff.
  *
  * $pricing must be the saved settings, not getPricingSettings(), because that
  * function fills unsaved rates with built-in defaults. Amounts are unrounded.
@@ -55,6 +55,7 @@ function studioEstimate18Closet(array $design, array $pricing): array
     if (!is_string($shape) || !isset($runs[$shape])) {
         throw new StudioEstimateUnavailable('invalid_design');
     }
+    $options = studioEstimate18Options($pricing);
     // Lengths are gross wall lengths. The handoff sends these, not the corner's net lengths.
     $run = studioEstimate18Run($design, array_fill(0, $runs[$shape], [100, 450]));
     $height = studioEstimate18Int($design, 'h', 150, 340) / 100;
@@ -68,8 +69,11 @@ function studioEstimate18Closet(array $design, array $pricing): array
     }
     $doors = studioEstimate18Fronts($design, $runs[$shape]);
 
-    $wood = studioEstimate18Rate($pricing, 'cabinet', 'materials', 'plywood');
-    $finish = studioEstimate18Rate($pricing, 'cabinet', 'finishes', 'finish_67faaa9a9c4b2');
+    // The studio saves the position in its own list, not the finish number.
+    $tone = isset($design['tone']) ? studioEstimate18Int($design, 'tone', 0, 30) : 0;
+    $wood = designClosetOrder()[$tone] ?? 99;
+    $wood = studioEstimate18Rate($pricing, 'cabinet', 'materials', designMapped($options, 'closet', 'tone', $wood));
+    $finish = studioEstimate18Rate($pricing, 'cabinet', 'finishes', $options['map']['closet']['finish']);
     $base = studioEstimate18Number($pricing['cabinet']['base_price'] ?? null, 'cabinet.base_price');
 
     $front = $run * $height;
@@ -126,11 +130,12 @@ function studioEstimate18Fronts(array $design, int $runs): array
 function studioEstimate18DoorLines(array $doors, $tint, array $pricing): array
 {
     $cabinet = $pricing['cabinet'] ?? [];
-    $glass = [['clear', 'زجاج شفاف', 'Clear glass'], ['frosted', 'زجاج مصنفر', 'Frosted glass'], ['tinted', 'زجاج ملون (برونزي)', 'Tinted glass (bronze)']];
+    $glass = [[0, 'زجاج شفاف', 'Clear glass'], [1, 'زجاج مصنفر', 'Frosted glass'], [2, 'زجاج ملون (برونزي)', 'Tinted glass (bronze)']];
     if (!is_int($tint) || !isset($glass[$tint])) {
         throw new StudioEstimateUnavailable('invalid_design');
     }
-    list($type, $ar, $en) = $glass[$tint];
+    list(, $ar, $en) = $glass[$tint];
+    $type = studioEstimate18Options($pricing)['map']['closet']['tint'][$tint];
     $lines = [];
     foreach ([['mirror', $doors[1], 'مرآة', 'Mirror', $cabinet['mirror_door_price'] ?? null],
         ['glass', $doors[2], $ar, $en, $cabinet['glass_types'][$type]['price'] ?? null]] as list($key, $codes, $nameAr, $nameEn, $rate)) {
@@ -160,10 +165,9 @@ function studioEstimate18Kitchen(array $design, array $pricing): array
     $stone = studioEstimate18Int($design, 'stone', 0, 8);
     $island = studioEstimate18Int($design, 'island', 0, 1);
 
-    // transfer.js: matte tones map to MDF, and stoneMap maps the worktops.
-    $wood = studioEstimate18Rate($pricing, 'kitchen', 'materials', in_array($tone, [3, 4, 5], true) ? 'mdf' : 'plywood');
-    $stoneKey = ['ceramic', 'granite', 'granite', 'quartz', 'quartz', 'marble', 'marble', 'ceramic', 'ceramic'][$stone];
-    $top = studioEstimate18Rate($pricing, 'kitchen', 'countertops', $stoneKey);
+    $options = studioEstimate18Options($pricing);
+    $wood = studioEstimate18Rate($pricing, 'kitchen', 'materials', designMapped($options, 'kitchen', 'tone', $tone));
+    $top = studioEstimate18Rate($pricing, 'kitchen', 'countertops', $options['map']['kitchen']['stone'][$stone]);
 
     $lines = [
         studioEstimate18Line('cabinets', 'تكلفة الخزائن', 'Cabinets', $run * $height * 2 * $wood),
@@ -189,15 +193,17 @@ function studioEstimate18InteriorDoor(array $design, array $pricing): array
     studioEstimate18Int($design, 'leaves', !$sliding && $w > 120 ? 2 : 1, $most);
 
     $area = ($w / 100) * ($h / 100);
-    $wood = studioEstimate18Rate($pricing, 'interior_door', 'materials', $tone <= 3 ? 'solid_core' : 'hollow_core');
-    $finish = studioEstimate18Rate($pricing, 'interior_door', 'finishes', 'stain');
+    $options = studioEstimate18Options($pricing);
+    $wood = studioEstimate18Rate($pricing, 'interior_door', 'materials', designMapped($options, 'interior-door', 'tone', $tone));
+    $finish = studioEstimate18Rate($pricing, 'interior_door', 'finishes', $options['map']['interior-door']['finish']);
     $lines = [
         studioEstimate18Line('size', 'تكلفة المقاس', 'Size', studioEstimate18SizePrice($pricing, $w, $h)),
         studioEstimate18Line('material', 'تكلفة الخشب', 'Material', $area * $wood),
         studioEstimate18Line('finish', 'تكلفة الطلاء', 'Finish', $area * $finish),
     ];
-    if ($look !== 8) {
-        $carved = studioEstimate18Rate($pricing, 'interior_door', 'features', 'carved_design');
+    $feature = $options['map']['interior-door']['look'][$look];
+    if ($feature !== '') {
+        $carved = studioEstimate18Rate($pricing, 'interior_door', 'features', $feature);
         $lines[] = studioEstimate18Line('carving', 'النقش', 'Carved design', $carved);
     }
     if ($sliding) {
@@ -223,11 +229,10 @@ function studioEstimate18ExteriorDoor(array $design, array $pricing): array
         throw new StudioEstimateUnavailable('invalid_design');
     }
 
-    // transfer.js exteriorWood. Custom tones (9 and up) map to oak there.
-    $woods = ['oak', 'material_69b484b37419f', 'material_69ae947b213de', 'mahogany', '______________', 'steel_wood', '______________', 'plywood', 'oak'];
-    $wood = studioEstimate18ExteriorWood($pricing, $woods[$tone] ?? 'oak');
-    $carving = studioEstimate18Rate($pricing, 'exterior_door', 'designs', $look === 8 ? 'plain' : 'carved');
-    $thickness = studioEstimate18Rate($pricing, 'exterior_door', 'thicknesses', 'two_inch');
+    $options = studioEstimate18Options($pricing);
+    $wood = studioEstimate18ExteriorWood($pricing, designMapped($options, 'exterior-door', 'tone', $tone));
+    $carving = studioEstimate18Rate($pricing, 'exterior_door', 'designs', $options['map']['exterior-door']['look'][$look]);
+    $thickness = studioEstimate18Rate($pricing, 'exterior_door', 'thicknesses', $options['map']['exterior-door']['thickness']);
 
     return [
         studioEstimate18Line('material', 'تكلفة المادة', 'Material', ($w / 100) * ($h / 100) * $wood),
@@ -237,7 +242,7 @@ function studioEstimate18ExteriorDoor(array $design, array $pricing): array
 }
 
 /**
- * exterior-door.php: a material's own price wins, otherwise the lowest of its
+ * As in the calculator: a material's own price wins, otherwise the lowest of its
  * thickness_prices applies whatever thickness is selected.
  */
 function studioEstimate18ExteriorWood(array $pricing, string $key): float
@@ -257,7 +262,7 @@ function studioEstimate18ExteriorWood(array $pricing, string $key): float
 }
 
 /**
- * interior-door.php: the first standard size with exactly these dimensions,
+ * As in the calculator: the first standard size with exactly these dimensions,
  * otherwise "custom". A size may be saved without a price, which the calculator
  * defines as no surcharge. A price that is present must be valid.
  */
@@ -290,27 +295,22 @@ function studioEstimate18SizePrice(array $pricing, int $w, int $h): float
     return array_key_exists('price', $match) ? studioEstimate18Number($match['price'], $path) : 0.0;
 }
 
-/**
- * The surcharge is hard-coded in interior-door.php, not saved in the settings.
- * Read it from that page so this file never holds a second copy of the amount.
- */
-function studioEstimate18SlidingRates(string $calculator): array
+/** The links and surcharge from design_options.php, added by studioEstimate18Rates(). */
+function studioEstimate18Options(array $pricing): array
 {
-    $rates = [];
-    foreach (['UNDER_2', '2_TO_4'] as $band) {
-        if (preg_match_all('/const\s+SLIDING_SURCHARGE_' . $band . '\s*=\s*(\d+(?:\.\d+)?)\s*;/', $calculator, $match) === 1) {
-            $rates[$band] = $match[1][0];
-        }
+    if (!is_array($pricing['design'] ?? null)) {
+        throw new StudioEstimateUnavailable('missing_settings');
     }
-    return $rates;
+    return $pricing['design'];
 }
 
 /**
  * getPricingSettings() substitutes built-in defaults and may write a migration.
  * Read the saved settings only, so a missing rate stays missing.
  */
-function studioEstimate18Rates(PDO $pdo, string $calculator): array
+function studioEstimate18Rates(PDO $pdo): array
 {
+    require_once dirname(__DIR__, 3) . '/woodwork/includes/design_options.php';
     $rows = $pdo->query("SELECT setting_key,setting_value FROM woodwork_settings WHERE setting_key IN ('pricing_all','woodwork_pricing')");
     $saved = $rows ? $rows->fetchAll(PDO::FETCH_KEY_PAIR) : [];
     $pricing = json_decode((string) ($saved['pricing_all'] ?? ''), true)
@@ -318,14 +318,14 @@ function studioEstimate18Rates(PDO $pdo, string $calculator): array
     if (!is_array($pricing)) {
         throw new StudioEstimateUnavailable('missing_settings');
     }
-    $pricing['sliding_surcharge'] = studioEstimate18SlidingRates((string) @file_get_contents($calculator));
+    $pricing['design'] = designOptions($pdo);
     return $pricing;
 }
 
 function studioEstimate18SlidingSurcharge(array $pricing, float $width): float
 {
-    $band = $width < 2 ? 'UNDER_2' : '2_TO_4';
-    return studioEstimate18Number($pricing['sliding_surcharge'][$band] ?? null, 'interior_door.sliding_surcharge');
+    $band = $width < 2 ? 'under_2' : 'from_2';
+    return studioEstimate18Number(studioEstimate18Options($pricing)['sliding'][$band] ?? null, 'interior_door.sliding_surcharge');
 }
 
 function studioEstimate18Rate(array $pricing, string $section, string $group, string $key): float

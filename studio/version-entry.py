@@ -24,6 +24,28 @@ def version_entry(entry, assets):
         )
         if count != 1:
             raise ValueError(f"Missing or ambiguous asset reference: {path}")
+    settings = '<script src="/assets/design/settings.js?v=18-%s"></script>' % sha256((assets / "design/settings.js").read_bytes()).hexdigest()[:12]
+    if "design/settings.js" in entry:
+        raise ValueError("Start from the entry released before the shared settings")
+    if "<?php" in entry:
+        # Public settings only: designStudioSettings() never returns a rate.
+        guard = "?>\n<!doctype html>"
+        if entry.count(guard) != 1:
+            raise ValueError("Unexpected studio head")
+        entry = entry.replace(guard, """require_once __DIR__ . '/includes/design_options.php';
+try {
+    $shared18 = isset($pdo) && $pdo instanceof PDO ? designStudioSettings($pdo) : null;
+} catch (Throwable $error) {
+    error_log('studio settings: ' . get_class($error));
+    $shared18 = null;
+}
+?>
+<!doctype html>""")
+        settings = '<script type="application/json" id="shared18"><?= json_encode($shared18, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>' + settings
+    plan = '<script src="/assets/desk10/plan.js'
+    if entry.count(plan) != 1:
+        raise ValueError("Unexpected studio scripts")
+    entry = entry.replace(plan, settings + plan)
     if "<?php" in entry:
         # Replace the embedded price list with the guarded admin include.
         start = entry.index("<?php if ($isManager): ?>")

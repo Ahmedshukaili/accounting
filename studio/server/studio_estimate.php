@@ -40,7 +40,7 @@ define('SINDIAN_STUDIO_ADMIN', true);
 require_once __DIR__ . '/includes/studio_estimate18.php';
 try {
     if (!isset($pdo) || !($pdo instanceof PDO)) throw new RuntimeException('No database');
-    $pricing = studioEstimate18Rates($pdo, dirname(__DIR__, 2) . '/woodwork/calculators/interior-door.php');
+    $pricing = studioEstimate18Rates($pdo);
     $result = studioEstimate18($input['kind'], $input['design'], $pricing);
 } catch (StudioEstimateUnavailable $error) {
     studioReply(422, ['success' => false, 'code' => $error->getMessage()]);

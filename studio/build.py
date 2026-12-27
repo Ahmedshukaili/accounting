@@ -43,7 +43,25 @@ def section(text, start, end, new):
     return text[:a] + new + text[b:]
 
 
+def shared_wardrobe(s):
+    # Shared18 comes from calculators/studio-settings.js: the limits, defaults and finishes management saved.
+    s = replace(s, "const initial=()=>({", """if(window.Shared18)Shared18.tones=tones.map(t=>t[3]);
+const shared18=base=>window.Shared18?.start('closet',base)||base,sizes18=()=>window.Shared18?.sizes()||['100–450','150–340'];
+const initial=()=>shared18({""")
+    s = replace(s, " applyFilter();field('finish')", " applyFilter();window.Shared18?.closet(model);field('finish')")
+    a = s.index("tr('أدخل أرقامًا صحيحة.")
+    b = s.index(");", a) + 1
+    return s[:a] + """tr('أدخل أرقامًا صحيحة. العرض '+sizes18()[0]+' والارتفاع '+sizes18()[1]+' سم.','Whole centimetres only. Width '+sizes18()[0]+', height '+sizes18()[1]+'.')""" + s[b:]
+
+
+def shared_suite(s):
+    s = replace(s, "sink:0,upper:3,led:1};", "sink:0,upper:3,led:1};d=window.Shared18?.start(kind,d)||d;")
+    s = replace(s, "const choices=Array.isArray(a);", "const choices=Array.isArray(a);if(!choices&&window.Shared18)[a,b]=Shared18.limits(kind,k,a,b,d[k]);")
+    return replace(s, "Mat6.bind(form,!K);", "Mat6.bind(form,!K);window.Shared18?.gallery(form,kind);")
+
+
 def wardrobe(s):
+    s = shared_wardrobe(s)
     s = replace(s, "model=initial();step", "model={...initial(),custom16:{}};step")
     s = replace(s, "model={...initial(),shape", "model={...initial(),custom16:{},shape")
     s = replace(s, "const lengths=()=>", """window.styleCloset16=(data,id,record)=>{
@@ -98,6 +116,7 @@ field('price').onclick=()=>{
 
 
 def suite(s):
+    s = shared_suite(s)
     s = replace(s, "const snapshot=document.createElement('button');", "window.ksImage=renderImage;\nconst snapshot=document.createElement('button');")
     s = replace(s, "states[kind]=d}", """try{d.custom16=JSON.parse(sessionStorage.getItem(key))?.custom16}catch{}
  states[kind]=d}
@@ -233,10 +252,12 @@ assets = {
     'desk10/plan.js': wardrobe, 'desk10/suite.js': suite, 'model15.js': orbit,
     'pro14.js': presentation, 'pro15.js': sheet, 'pro16.js': controls,
     'design/transfer.js': handoff,
+    'design/settings.js': None,
     'pro16.css': lambda s: s[:s.index('@media(min-width:930px)')] + '\n' + '\n'.join(
         (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES)]),
 }
-results = {path: fn((source / Path(path).name).read_text()) for path, fn in assets.items()}
+results = {path: fn((source / Path(path).name).read_text()) if fn else (here.parent / 'calculators/studio-settings.js').read_text()
+           for path, fn in assets.items()}
 results['view15.js'] = viewer((source / 'view15.js').read_text(), results['model15.js'])
 # Public files must not carry rates, an estimate or the comparison tool.
 PRIVATE = re.compile(r'studio_prices|studio_estimate|priceBook|price_all|base_price|\bOMR\b|ر\.ع|تقدير السعر|Estimate from|compare14|pin14|مقارن|\bcompar(?:e|ison)\b', re.I)

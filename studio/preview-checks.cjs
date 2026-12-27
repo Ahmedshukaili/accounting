@@ -77,7 +77,7 @@ async function check(context, product, expected, viewport, lang) {
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize(viewport);
   await page.goto(`${entry}?product=${product}`);
-  assert.equal(await page.locator('script[src*="?v=18-"],link[href*="?v=18-"]').count(),7);
+  assert.equal(await page.locator('script[src*="?v=18-"],link[href*="?v=18-"]').count(),8);
   assert.match(await page.title(),/18/);
   const inspector = page.locator('.ks-work:visible .inspector17');
   const tab = async name => {

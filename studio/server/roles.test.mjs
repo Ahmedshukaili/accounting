@@ -29,6 +29,8 @@ if(source) {
   cpSync(join(here,'estimate18.php'),join(root,'acounting/woodwork/includes/studio_estimate18.php'));
   cpSync(join(here,'studio_prices.php'),join(root,'woodwork/handlers/studio_prices.php'));
 }
+mkdirSync(join(root,'woodwork/includes'),{recursive:true});
+cpSync(join(here,'../../calculators/options.php'),join(root,'woodwork/includes/design_options.php'));
 const port=8700+Math.floor(Math.random()*70),base=`http://127.0.0.1:${port}`;
 const php=spawn('php',['-S',`127.0.0.1:${port}`,'-t',root],{stdio:'ignore'});
 const design={kind:'closet',design:{w:240,h:240,depth:60,lengths:[240],shape:'straight',door:'regular',glass:4,tone:0}};

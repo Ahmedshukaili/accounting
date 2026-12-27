@@ -10,6 +10,7 @@ if (PHP_SAPI !== 'cli') {
 
 define('SINDIAN_STUDIO_ADMIN', true);
 require __DIR__ . '/estimate18.php';
+require __DIR__ . '/../../calculators/options.php';
 
 $failures = 0;
 $checks = 0;
@@ -85,7 +86,7 @@ $pricing = [
             'quartz' => ['price' => 19], 'marble' => ['price' => '23.5'],
         ],
     ],
-    'sliding_surcharge' => ['UNDER_2' => 7, '2_TO_4' => 9],
+    'design' => ['sliding' => ['under_2' => 7, 'from_2' => 9]] + designDefaults(),
     'interior_door' => [
         'standard_sizes' => [
             'regular' => ['width' => 1, 'height' => 2.2, 'price' => 6],
@@ -173,9 +174,7 @@ prices('interior carved', 'interior-door', ['look' => 0] + $inside, $pricing, ['
 prices('interior sliding', 'interior-door', ['type' => 1] + $inside, $pricing, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'sliding_surcharge' => 7.0]);
 prices('interior two leaves', 'interior-door', ['w' => 150, 'leaves' => 2] + $inside, $pricing, ['size' => 0.0, 'material' => 120.0, 'finish' => 30.0]);
 check(studioEstimate18SlidingSurcharge($pricing, 1.99) === 7.0, 'surcharge under 2 m');
-check(studioEstimate18SlidingRates('const SLIDING_SURCHARGE_UNDER_2 = 7;' . "\n" . 'const SLIDING_SURCHARGE_2_TO_4 = 9.5;') === ['UNDER_2' => '7', '2_TO_4' => '9.5'], 'surcharge read from the calculator');
-check(studioEstimate18SlidingRates('') === [], 'no surcharge without the calculator');
-rejects('no sliding surcharge', 'interior-door', ['type' => 1] + $inside, with($pricing, 'sliding_surcharge'), 'missing_rate:interior_door.sliding_surcharge');
+rejects('no sliding surcharge', 'interior-door', ['type' => 1] + $inside, with($pricing, 'design.sliding'), 'missing_rate:interior_door.sliding_surcharge');
 check(studioEstimate18SlidingSurcharge($pricing, 2.0) === 9.0, 'surcharge from 2 m');
 
 // Exterior doors: tones 0 to 8, then a custom tone.
@@ -185,6 +184,20 @@ foreach ([70, 50, 60, 65, 75, 85, 75, 95, 70, 70] as $tone => $rate) {
 prices('exterior carved', 'exterior-door', ['look' => 4] + $outside, $pricing, ['material' => 140.0, 'design' => 21.0, 'thickness' => 4.0]);
 prices('exterior leaf and a half', 'exterior-door', ['w' => 160, 'leaves' => 1.5] + $outside, $pricing, ['material' => 224.0, 'design' => 0.0, 'thickness' => 4.0]);
 prices('exterior two leaves', 'exterior-door', ['w' => 200, 'leaves' => 2] + $outside, $pricing, ['material' => 280.0, 'design' => 0.0, 'thickness' => 4.0]);
+
+// Links saved by management replace the usual ones. A wardrobe saves its position in the list: 4 is finish 2, 3 is finish 4.
+$linked = $pricing;
+$linked['cabinet']['materials']['mdf'] = ['price' => 1];
+$linked['design']['map']['closet']['tone'][4] = 'mdf';
+prices('closet linked finish', 'closet', ['tone' => 3] + $closet, $linked, ['material' => 20.0, 'finish' => 18.4]);
+prices('closet other finish', 'closet', ['tone' => 4] + $closet, $linked, ['material' => 50.0, 'finish' => 18.4]);
+$linked['design']['map']['kitchen']['tone'][0] = 'mdf';
+$linked['design']['map']['kitchen']['stone'][0] = 'marble';
+prices('kitchen linked', 'kitchen', $kitchen, $linked, ['cabinets' => 100.0, 'countertop' => 56.4]);
+$linked['design']['map']['interior-door']['look'][8] = 'carved_design';
+prices('interior linked', 'interior-door', $inside, $linked, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'carving' => 8.0]);
+$linked['design']['map']['exterior-door']['tone'][0] = 'mahogany';
+prices('exterior linked', 'exterior-door', $outside, $linked, ['material' => 130.0, 'design' => 0.0, 'thickness' => 4.0]);
 
 // Each rate a design needs must be saved and valid.
 $sliding = ['type' => 1, 'look' => 0] + $inside;
@@ -214,8 +227,8 @@ rejects('bad thickness price', 'exterior-door', $outside, with($pricing, 'exteri
 rejects('bad size price', 'interior-door', $inside, with($pricing, 'interior_door.standard_sizes.custom.price', ''), 'missing_rate:interior_door.standard_sizes');
 rejects('no custom size', 'interior-door', $inside, with($pricing, 'interior_door.standard_sizes.custom'), 'missing_rate:interior_door.standard_sizes');
 rejects('no sizes', 'interior-door', $inside, with($pricing, 'interior_door.standard_sizes'), 'missing_rate:interior_door.standard_sizes');
-rejects('no settings', 'closet', $closet, [], 'missing_rate:cabinet.materials');
-rejects('section is text', 'closet', $closet, ['cabinet' => 'x'], 'missing_rate:cabinet.materials');
+rejects('no settings', 'closet', $closet, ['design' => designDefaults()], 'missing_rate:cabinet.materials');
+rejects('section is text', 'closet', $closet, ['cabinet' => 'x', 'design' => designDefaults()], 'missing_rate:cabinet.materials');
 rejects('total overflows', 'closet', $closet, with(with($pricing, 'cabinet.materials.plywood.price', 1e308), 'cabinet.base_price', 1e308), 'invalid_total');
 
 // Invalid designs.

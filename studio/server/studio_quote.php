@@ -61,7 +61,7 @@ if ($json) {
         $lines = [['item' => STUDIO_REQUEST_KINDS[$design['kind']][0], 'details' => '', 'amount' => null]];
         $code = '';
         try {
-            $rates = studioEstimate18Rates($pdo, dirname(__DIR__, 2) . '/woodwork/calculators/interior-door.php');
+            $rates = studioEstimate18Rates($pdo);
             $estimate = studioEstimate18($design['kind'], is_array($input['design'] ?? null) ? $input['design'] : [], $rates);
             $lines = studioQuoteLines($estimate['lines']) ?: $lines;
         } catch (StudioEstimateUnavailable $error) {
