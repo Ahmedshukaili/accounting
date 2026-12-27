@@ -1,9 +1,9 @@
 <?php
 // Deploys to /woodwork/handlers/studio_request.php. A signed-in customer asks
-// for the drawing set: save it for management and never return a cost.
+// for the drawing set: save it, email management a PDF, and never return a cost.
 declare(strict_types=1);
 
-function studioRequestReply(int $status, array $body): void
+function studioRequestReply(int $status, array $body, ?callable $after = null): void
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=UTF-8');
@@ -11,6 +11,17 @@ function studioRequestReply(int $status, array $body): void
     header('X-Content-Type-Options: nosniff');
     header('X-Robots-Tag: noindex, nofollow');
     echo json_encode($body, JSON_UNESCAPED_UNICODE);
+    if ($after) {
+        // Where the server allows it, the customer does not wait for the PDF and the mail.
+        ignore_user_abort(true);
+        foreach (['fastcgi_finish_request', 'litespeed_finish_request'] as $finish) {
+            if (function_exists($finish)) {
+                $finish();
+                break;
+            }
+        }
+        $after();
+    }
     exit;
 }
 
@@ -50,17 +61,21 @@ try {
     error_log('studio_request: ' . get_class($error) . ' ' . $error->getCode());
     studioRequestReply(503, ['success' => false, 'code' => 'unavailable']);
 }
-// The request is already saved, so a mail failure must not look like a lost one.
-if ($saved['notify']) {
-    try {
-        studioRequestNotify($pdo, $saved['id']);
-    } catch (Throwable $error) {
-        error_log('studio_request mail: ' . get_class($error));
-    }
-}
 studioRequestReply(200, [
     'success' => true,
     'reference' => $saved['reference'],
     'created' => $saved['created'],
     'phone' => substr((string) preg_replace('/\D/', '', $customer['phone']), -4),
-]);
+], !$saved['notify'] ? null : static function () use ($pdo, $saved) {
+    // The request is already saved, so a failure here must not look like a lost one.
+    try {
+        define('SINDIAN_STUDIO_ADMIN', true);
+        $includes = dirname(__DIR__, 2) . '/acounting/woodwork/includes/';
+        require_once $includes . 'studio_estimate18.php';
+        require_once $includes . 'studio_quotes18.php';
+        require_once $includes . 'studio_request_pdf18.php';
+        studioRequestNotify($pdo, $saved['id'], 'studioRequestPdf');
+    } catch (Throwable $error) {
+        error_log('studio_request mail: ' . get_class($error));
+    }
+});

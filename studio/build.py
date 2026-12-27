@@ -282,6 +282,7 @@ if private:
         'acounting/woodwork/studio_estimate.php': (here / 'server/studio_estimate.php').read_text(),
         'woodwork/handlers/studio_prices.php': (here / 'server/studio_prices.php').read_text(),
         'acounting/woodwork/includes/studio_requests18.php': (here / 'server/requests18.php').read_text(),
+        'acounting/woodwork/includes/studio_request_pdf18.php': (here / 'server/request_pdf.php').read_text(),
         'acounting/woodwork/studio_requests.php': (here / 'server/studio_requests.php').read_text(),
         'acounting/woodwork/includes/studio_quotes18.php': (here / 'server/quotes18.php').read_text(),
         'acounting/woodwork/includes/quote_access18.php': (here / 'server/quote_access18.php').read_text(),

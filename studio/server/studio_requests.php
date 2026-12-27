@@ -1,6 +1,6 @@
 <?php
 // Deploys to /acounting/woodwork/studio_requests.php. Admin list of the drawing
-// sets customers asked for. Costs stay in the admin studio, not on this page.
+// sets customers asked for. The price is in each request's PDF, not on this page.
 declare(strict_types=1);
 require_once __DIR__ . '/../config/db_connect.php';
 if (session_status() === PHP_SESSION_NONE) {
@@ -47,6 +47,27 @@ if (isset($_GET['image'])) {
     header('Content-Type: image/jpeg');
     header('Cache-Control: private, max-age=3600');
     echo $image;
+    exit;
+}
+if (isset($_GET['pdf'])) {
+    $request = studioRequestLoad($pdo, (int) $_GET['pdf']);
+    if (!$request) {
+        http_response_code(404);
+        exit;
+    }
+    require_once __DIR__ . '/includes/studio_estimate18.php';
+    require_once __DIR__ . '/includes/studio_request_pdf18.php';
+    try {
+        $bytes = studioRequestPdf($pdo, $request);
+    } catch (Throwable $error) {
+        error_log('studio_requests pdf: ' . get_class($error) . ' line ' . $error->getLine());
+        http_response_code(503);
+        exit('تعذّر تجهيز ملف PDF. حاول مرة أخرى.');
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . studioRequestPdfName($request) . '"');
+    header('Content-Length: ' . strlen($bytes));
+    echo $bytes;
     exit;
 }
 $filter = (string) ($_GET['status'] ?? 'new');
@@ -149,6 +170,7 @@ foreach ($requests as $row) {
     } ?></div>
 <div class="act">
 <button class="main" type="button" data-open="<?= (int) $row['id'] ?>">افتح في الاستوديو لتجهيز العرض</button>
+<a href="?pdf=<?= (int) $row['id'] ?>" target="_blank" rel="noopener">ملف PDF: السعر واللوحات</a>
 <?php foreach (['draft' => 'مسودة عرض السعر', 'approved' => 'عرض السعر المرسل'] as $key => $name) {
         if (isset($quotes[$row['id']][$key])) {
             echo '<a href="studio_quote.php?id=' . $quotes[$row['id']][$key] . '">' . $name . '</a>';

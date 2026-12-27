@@ -16,6 +16,7 @@ const STUDIO_REQUEST_KINDS = [
 // Only an approved quote sets 'quoted'; the list offers the other three.
 const STUDIO_REQUEST_STATUSES = ['new' => 'جديد', 'contacted' => 'تم التواصل', 'quoted' => 'أُرسل عرض السعر', 'closed' => 'مغلق'];
 const STUDIO_REQUESTS_PER_DAY = 30;
+const STUDIO_REQUEST_MAILS = 5;
 
 final class StudioRequestInvalid extends RuntimeException
 {
@@ -180,8 +181,8 @@ function studioRequestSave(PDO $pdo, array $customer, array $request): array
             $pdo->rollBack();
             throw $error;
         }
-        // Several designs in one sitting send one email; the list shows them all.
-        return ['id' => $requestId, 'reference' => $reference, 'created' => true, 'notify' => (int) $emailed === 0];
+        // Each design has its own PDF. Past this many in half an hour, the list still shows them all.
+        return ['id' => $requestId, 'reference' => $reference, 'created' => true, 'notify' => (int) $emailed < STUDIO_REQUEST_MAILS];
     } finally {
         $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$lock]);
     }
@@ -198,8 +199,18 @@ function studioRequestSetting(PDO $pdo, string $key): string
     }
 }
 
-/** The same recipients as a saved quotation. The message never contains a cost. */
-function studioRequestNotify(PDO $pdo, int $id): bool
+function studioRequestLoad(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare('SELECT * FROM studio_requests WHERE id = ?');
+    $stmt->execute([$id]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+/**
+ * The same recipients as a saved quotation, all of them management. The cost is
+ * only in the attached PDF, which $pdf builds from the request.
+ */
+function studioRequestNotify(PDO $pdo, int $id, callable $pdf): bool
 {
     $emails = [studioRequestSetting($pdo, 'admin_notification_email'), studioRequestSetting($pdo, 'company_email')];
     try {
@@ -210,9 +221,7 @@ function studioRequestNotify(PDO $pdo, int $id): bool
     $emails = array_unique(array_filter(array_map('trim', array_map('strval', $emails)), static function ($email) {
         return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
     }));
-    $stmt = $pdo->prepare('SELECT * FROM studio_requests WHERE id = ?');
-    $stmt->execute([$id]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $row = studioRequestLoad($pdo, $id);
     if (!$emails || !$row) {
         return false;
     }
@@ -223,9 +232,17 @@ function studioRequestNotify(PDO $pdo, int $id): bool
         'المرجع' => $row['reference']] as $name => $value) {
         $rows[$name] = (string) $value;
     }
+    $file = null;
+    try {
+        $file = [studioRequestPdfName($row), $pdf($pdo, $row)];
+    } catch (Throwable $error) {
+        // The request matters more than its attachment.
+        error_log('studio_request pdf: ' . get_class($error) . ' line ' . $error->getLine());
+    }
     $sent = studioRequestMail($pdo, $emails, 'طلب لوحات جديد ' . $row['reference'],
-        'طلب عميل لوحات تصميمه من الاستوديو وينتظر التواصل معه.', $rows, $link, 'افتح الطلب واللوحات',
-        'يتطلب الرابط تسجيل الدخول بحساب الإدارة.');
+        'طلب عميل لوحات تصميمه من الاستوديو وينتظر التواصل معه. ' . ($file
+            ? 'ملف PDF المرفق يضم سعر الحاسبة واللوحات.' : 'تعذّر إرفاق ملف PDF، ويمكنك تنزيله من صفحة الطلب.'),
+        $rows, $link, 'افتح الطلب واللوحات', 'يتطلب الرابط تسجيل الدخول بحساب الإدارة.', $file);
     if ($sent) {
         $pdo->prepare('UPDATE studio_requests SET emailed = 1 WHERE id = ?')->execute([$id]);
     } else {
@@ -234,8 +251,11 @@ function studioRequestNotify(PDO $pdo, int $id): bool
     return $sent;
 }
 
-/** @param array<string, string> $rows */
-function studioRequestMail(PDO $pdo, array $emails, string $subject, string $lead, array $rows, string $link, string $action, string $foot): bool
+/**
+ * @param array<string, string> $rows
+ * @param array{0: string, 1: string}|null $file a PDF's name and bytes
+ */
+function studioRequestMail(PDO $pdo, array $emails, string $subject, string $lead, array $rows, string $link, string $action, string $foot, ?array $file = null): bool
 {
     $e = static function (string $text): string {
         return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
@@ -261,11 +281,19 @@ function studioRequestMail(PDO $pdo, array $emails, string $subject, string $lea
     $encode = static function (string $text): string {
         return '=?UTF-8?B?' . base64_encode($text) . '?=';
     };
-    $headers = implode("\r\n", ['MIME-Version: 1.0', 'From: ' . $encode('خشب سنديان') . ' <' . $from . '>',
-        'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64']);
+    $type = ['Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64'];
+    $message = chunk_split(base64_encode($body));
+    if ($file) {
+        $edge = 'sindian-' . bin2hex(random_bytes(12));
+        $message = "--$edge\r\n" . implode("\r\n", $type) . "\r\n\r\n" . $message
+            . "\r\n--$edge\r\nContent-Type: application/pdf; name=\"$file[0]\"\r\nContent-Transfer-Encoding: base64\r\n"
+            . "Content-Disposition: attachment; filename=\"$file[0]\"\r\n\r\n" . chunk_split(base64_encode($file[1])) . "\r\n--$edge--\r\n";
+        $type = ["Content-Type: multipart/mixed; boundary=\"$edge\""];
+    }
+    $headers = implode("\r\n", array_merge(['MIME-Version: 1.0', 'From: ' . $encode('خشب سنديان') . ' <' . $from . '>'], $type));
     $sent = false;
     foreach ($emails as $email) {
-        $sent = @mail($email, $encode($subject), chunk_split(base64_encode($body)), $headers) || $sent;
+        $sent = @mail($email, $encode($subject), $message, $headers) || $sent;
     }
     return $sent;
 }
