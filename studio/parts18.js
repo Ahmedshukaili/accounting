@@ -12,14 +12,7 @@ window.Parts18 = (() => {
   };
   const toe=d=>[8,10,12,15][d.custom16?.plinthH??(kindOf(d)==='kitchen'?1:0)];
   const pulls=d=>[t('مقبض نحاسي','brass pull'),t('مقبض أسود','black pull'),t('بدون مقبض','handleless')][d.handles];
-  // The front view divides the whole run into equal leaves.
-  function fronts(d,i) {
-    const lengths=net(d),w=lengths[i];
-    if(d.door!=='glass')return Math.ceil(w/55);
-    const total=lengths.reduce((a,b)=>a+b,0),before=lengths.slice(0,i).reduce((a,b)=>a+b,0);
-    const extra=d.glass-lengths.length;
-    return 1+Math.floor((before+w)*extra/total)-Math.floor(before*extra/total);
-  }
+  const fronts=(d,i)=>window.Leaves18.list(d,i);
   function paint(hex) {
     const known=StudioFinish.palette.find(([c])=>c===hex);
     return [t('دهان','Paint'),known?t(known[1],known[2]):t('لون مخصص','custom colour'),hex.toUpperCase()].join(' ');
@@ -55,11 +48,15 @@ window.Parts18 = (() => {
         if(bay.layout!==2&&bay.drawers)detail.push(count(bay.drawers,'أدراج','drawers'));
         parts.push({code:run(i)+(j+1),run:i,index:j,type:'bay',name:names[bay.layout],size:[sizes[j],d.h,d.depth],finish:finish(d),detail:detail.join(' · ')});
       }
-      const n=fronts(d,i),pull=pulls(d),kinds=window.Fronts18.list(d,i);
-      for(let j=0;j<n;j++)parts.push({
-        code:`${run(i)}F${j+1}`,run:i,index:j,type:'front',front:kinds[j],name:[t('ضلفة','Door'),t('ضلفة مرآة','Mirror door'),t('ضلفة زجاجية','Glass door')][kinds[j]],
-        size:[net(d)[i]/n,d.h-toe(d),null],finish:finish(d),detail:kinds[j]?`${window.Fronts18.name(d,kinds[j])} · ${pull}`:pull
-      });
+      const pull=pulls(d),kinds=window.Fronts18.list(d,i);
+      for(const [j,leaf] of fronts(d,i).entries()) {
+        const slide=leaf.type==='slide',names=slide?[t('باب سحّاب','Sliding door'),t('باب سحّاب مرآة','Sliding mirror door'),t('باب سحّاب زجاجي','Sliding glass door')]
+          :[t('ضلفة','Door'),t('ضلفة مرآة','Mirror door'),t('ضلفة زجاجية','Glass door')];
+        parts.push({
+          code:`${run(i)}F${j+1}`,run:i,index:j,type:'front',front:kinds[j],name:names[kinds[j]],size:[leaf.w,d.h-toe(d),null],finish:finish(d),
+          detail:[kinds[j]?window.Fronts18.name(d,kinds[j]):'',pull,slide?leaf.track?t('المجرى الأمامي','front rail'):t('المجرى الخلفي','rear rail'):''].filter(Boolean).join(' · ')
+        });
+      }
     }
     return parts;
   }
@@ -116,8 +113,8 @@ window.Parts18 = (() => {
   const mark=(code,x,y,w,h)=>`<rect data-piece="${code}" x="${x}" y="${y}" width="${w}" height="${h}" fill="none"/>`;
   const front=StudioFinish.front;
   StudioFinish.front=(...args)=>{
-    const [,n,w,h]=args;
-    return front(...args)+Array.from({length:n},(_,i)=>mark('F'+(i+1),i*w/n,0,w/n,h)).join('');
+    const [,leaves,,h]=args;
+    return front(...args)+leaves.map((leaf,i)=>mark('F'+(i+1),leaf.x,0,leaf.w,h)).join('');
   };
   const drawDoor=StudioFinish.door;
   StudioFinish.door=(...args)=>{

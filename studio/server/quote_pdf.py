@@ -13,7 +13,23 @@ def replace(text, old, new):
     return text.replace(old, new)
 
 
+def marked(s):
+    """The drawing pages after the quotation carry the company's watermark."""
+    s = replace(s, "    foreach (array_slice(array_values($ksDesign['views']), 0, 20) as $ksIndex => $ksView) {\n",
+                """    require_once __DIR__ . '/../../woodwork/includes/design_options.php';
+    designMarkPdf($mpdf, designOptions($pdo)['mark']);
+    // The page still open belongs to the quotation, not to the drawings.
+    $mpdf->showWatermarkText = $mpdf->showWatermarkImage = false;
+    foreach (array_slice(array_values($ksDesign['views']), 0, 20) as $ksIndex => $ksView) {
+""")
+    return replace(s, "        $mpdf->AddPage();\n        $mpdf->WriteHTML('<div style=\"color:#805834",
+                   "        $mpdf->AddPage();\n        designMarkPage($mpdf, $ksBytes);\n        $mpdf->WriteHTML('<div style=\"color:#805834")
+
+
 def pdf(s):
+    # The page published on 26 December already has every change but the watermark.
+    if 'quoteAccessStart()' in s:
+        return marked(s)
     s = replace(s, "require_once __DIR__ . '/../vendor/autoload.php';\nsession_start();\n",
                 "require_once __DIR__ . '/../vendor/autoload.php';\n"
                 "require_once __DIR__ . '/includes/quote_access18.php';\n$quoteCustomer = quoteAccessStart();\n")
@@ -49,6 +65,7 @@ if (is_array($ksDesign) && ($ksDesign['stored'] ?? '') === 'studio_quote') {
     s = replace(s, "$savedPath = $outDir . '/quotation_' . $safeRef . '.pdf';\n", '')
     s = replace(s, "$mpdf->Output($savedPath, 'F');\n", '')
     # Output() sends "Cache-Control: public", so send the bytes with this page's own headers.
+    s = marked(s)
     return replace(s, "$mpdf->Output($downloadName, isset($_GET['download']) ? 'D' : 'I');", """$pdfBytes = $mpdf->Output('', 'S');
 header('Content-Type: application/pdf');
 header('Content-Disposition: ' . (isset($_GET['download']) ? 'attachment' : 'inline') . '; filename="' . $downloadName . '"');

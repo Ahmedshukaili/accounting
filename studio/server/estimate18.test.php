@@ -142,7 +142,7 @@ foreach ([null, '', 0, '0', 'abc', -5, true, [], INF] as $i => $value) {
 }
 $lines = studioEstimate18('closet', $mixed, $pricing);
 check(array_column($lines['lines'] ?? $lines, 'details') === ['AF2 AF4', 'AF3'], 'door numbers in cost lines');
-foreach ([[], [[]], [[0], [0]], [1 => [0]], [[0, 3]], [['1']], [[true]], [[0, 0, 0, 0, 0]], [[1 => 0]], 'x'] as $i => $value) {
+foreach ([[], [[]], [[0], [0]], [1 => [0]], [[0, 3]], [['1']], [[true]], [array_fill(0, 21, 0)], [[1 => 0]], 'x'] as $i => $value) {
     rejects("closet bad fronts #$i", 'closet', ['fronts' => $value] + $closet, $pricing, 'invalid_design');
 }
 rejects('glass closet needs door data', 'closet', ['door' => 'glass'] + $closet, $pricing, 'invalid_design');

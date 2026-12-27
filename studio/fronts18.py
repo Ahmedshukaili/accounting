@@ -24,7 +24,7 @@ def patch(s, replace, section):
     s = replace(s, "fx.front(m,doors,w,h-toe,c,glass)", "fx.front(m,doors,w,h-toe,c,glass,arm)")
     s = replace(s, " if(mode===0&&!export18&&C18)s+=C18.handles(m,arm,bay,scale);\n",
                 " if(mode===0&&!export18&&C18)s+=C18.handles(m,arm,bay,scale);\n"
-                " if(mode===1&&!export18&&window.Fronts18)s+=Fronts18.overlay(m,arm,w,h-toe,scale);\n")
+                " if(mode===1&&!export18&&window.Fronts18)s+=Fronts18.overlay(m,arm,h-toe,scale);\n")
     return replace(s, "window.ksRefresh?.();", "window.ksRefresh?.();window.Fronts18?.sync();")
 
 

@@ -6,12 +6,12 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const window={},document={documentElement:{lang:'en'},getElementById:()=>null};
 const context=vm.createContext({window,document,console});
 context.Mat6=window.Mat6={woods:[['','','#986443']],stones:[],lang:()=>1};
-for(const file of ['finishes.js','wardrobe.js','closet18.js','fronts18.js'])
+for(const file of ['finishes.js','wardrobe.js','closet18.js','leaves18.js','fronts18.js'])
   vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8').replace(/^window\.StudioFinish = /m,'var StudioFinish = window.StudioFinish = '),context);
 window.Corner9={geom:()=>null};
 const F=window.Fronts18,plain=v=>JSON.parse(JSON.stringify(v));
 const design=(more={})=>({shape:'straight',w:200,w2:160,w3:120,h:240,depth:60,door:'regular',glass:4,handles:0,tone:0,custom16:{},runs:[[{},{}],[{}],[{}]],...more});
-const draw=(d,run=0)=>window.StudioFinish.front(d,F.list(d,run).length,200,230,'#986443',d.door==='glass',run);
+const draw=(d,run=0)=>window.StudioFinish.front(d,window.Leaves18.list(d,run),200,230,'#986443',d.door==='glass',run);
 
 test('designs without door choices keep their old fronts',()=>{
   assert.deepEqual(plain(F.all(design())),[[0,0,0,0]]);

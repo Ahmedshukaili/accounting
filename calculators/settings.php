@@ -236,10 +236,15 @@ function settingsSave(PDO $pdo, array $in, array $files): void
             $value = $newKeys[$value];
         }
     });
+    $phones = is_array($wanted['mark']['phones'] ?? null) ? $wanted['mark']['phones'] : [];
+    $wanted['mark'] = ['site' => trim((string) ($wanted['mark']['site'] ?? '')), 'phones' => array_values(array_filter(array_map('trim', array_map('strval', $phones)), 'strlen'))];
     $options = designClean($wanted);
     // designClean() quietly repairs bad values for visitors. Here the admin must hear about them.
     if ($options['limits'] != ($wanted['limits'] ?? null)) {
         throw new SettingsInvalid('راجع المقاسات: يجب أن يكون الحد الأدنى أقل من الأعلى، وكل مقاس بين 10 و2000 سم.');
+    }
+    if ($options['mark'] !== $wanted['mark']) {
+        throw new SettingsInvalid('راجع العلامة المائية: اكتب الموقع مثل khashabsindian.com، ورقماً واحداً على الأقل بالأرقام فقط.');
     }
     foreach (DESIGN_KINDS as $kind => $info) {
         foreach (designMapGroups($kind) as $field => $from) {
@@ -595,6 +600,9 @@ function general() {
     h('div', { className: 'fields' }, h('label', {}, 'صلاحية العرض بالأيام', number(quotes.calculator_quote_validity_days, set('calculator_quote_validity_days')))),
     h('label', { className: 'check' }, box('calculator_require_customer_details'), 'الاسم ورقم الجوال مطلوبان قبل حفظ العرض'),
     h('div', { className: 'fields', style: 'margin-top:10px' }, area('calculator_quote_notice_ar', 'التنبيه بالعربية', 'rtl'), area('calculator_quote_notice_en', 'التنبيه بالإنجليزية', 'ltr'), area('calculator_terms_ar', 'الشروط والأحكام بالعربية', 'rtl'), area('calculator_terms_en', 'الشروط والأحكام بالإنجليزية', 'ltr'))),
+  card('العلامة المائية على اللوحات', 'تظهر مع الشعار فوق رسومات الاستوديو والصور المحفوظة واللوحات المطبوعة وملفات PDF.',
+    h('div', { className: 'fields' }, h('label', {}, 'الموقع', text(options.mark.site, v => options.mark.site = v, { dir: 'ltr', autocomplete: 'off', maxLength: 60 })),
+      [0, 1].map(i => h('label', {}, i ? 'رقم تواصل ثانٍ، اختياري' : 'رقم التواصل', text(options.mark.phones[i], v => options.mark.phones[i] = v, { inputMode: 'tel', autocomplete: 'off', maxLength: 20 }))))),
   card('البريد الذي يصل للإدارة', 'عند طلب عميل للوحات، يصل ملف PDF فيه سعر الحاسبة واللوحات إلى هذا البريد وبريد الشركة وحسابات المدير.',
     h('div', { className: 'fields' }, h('label', { style: 'width:320px;max-width:100%' }, 'بريد مسؤول الحاسبة', text(quotes.admin_notification_email, set('admin_notification_email'), { type: 'email', dir: 'ltr', autocomplete: 'off' }))),
     h('label', { className: 'check', style: 'margin-top:8px' }, box('calculator_email_admin_on_quote'), 'أرسل بريداً أيضاً عند حفظ عرض سعر جديد من الحاسبة'))];

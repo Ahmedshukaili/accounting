@@ -91,7 +91,7 @@ function installStudio(catalogs) {
     if(!catalogs[k]) return list;
     for(const [id,a,b] of paintKeys(k)) if(valid(d[id]))
       list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
-    if(k==='closet') list.push(...window.Fronts18.summary(current(),plain));
+    if(k==='closet') list.push(...window.Leaves18.summary(current()),...window.Fronts18.summary(current(),plain));
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
     for(const [id,a,b,ar,english] of options(k)) {

@@ -23,8 +23,8 @@ def feature(name):
     return module
 
 
-FEATURES = ['kitchen18', 'closet18', 'doors18', 'fronts18', 'tall18']
-kitchen18, closet18, doors18, fronts18, tall18 = map(feature, FEATURES)
+FEATURES = ['kitchen18', 'closet18', 'leaves18', 'doors18', 'fronts18', 'tall18']
+kitchen18, closet18, leaves18, doors18, fronts18, tall18 = map(feature, FEATURES)
 source, out = map(Path, sys.argv[1:3])
 private = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 if source.resolve() == out.resolve():
@@ -112,12 +112,13 @@ field('price').onclick=()=>{
  const views=window.closetViews17();
  if(!views)return;
  window.ksQuote('closet',""")
-    return fronts18.patch(closet18.patch(s, replace, section), replace, section)
+    return leaves18.patch(fronts18.patch(closet18.patch(s, replace, section), replace, section), replace, section)
 
 
 def suite(s):
     s = shared_suite(s)
     s = replace(s, "const snapshot=document.createElement('button');", "window.ksImage=renderImage;\nconst snapshot=document.createElement('button');")
+    s = replace(s, "ctx.fillRect(0,0,960,651);ctx.drawImage(img,0,0);", "ctx.fillRect(0,0,960,651);await Mark18.sign(ctx,img,0,0,960,651);")
     s = replace(s, "states[kind]=d}", """try{d.custom16=JSON.parse(sessionStorage.getItem(key))?.custom16}catch{}
  states[kind]=d}
  window.StudioFinish?.initial(kind,d);""")
@@ -188,7 +189,7 @@ def orbit(s):
  if(options16.splash)w(0,91,0,ct,options16.splash===1?10:57,1.5,v);
  if(options16.wall)w(0,0,-1,ct,Q,1,window.StudioFinish?.paint(options16.wall,"#e3dbcc")||"#e3dbcc");''')
     s = replace(s,'g?"#809ca6":z,!g),g&&Tt', 'options16.mirror===2&&$===Math.floor((k-1)/2)?"#c7dee4":g?"#809ca6":z,!g),g&&Tt')
-    for module in [kitchen18, closet18, doors18, fronts18, tall18]:
+    for module in [kitchen18, closet18, doors18, fronts18, leaves18, tall18]:
         if hasattr(module, 'orbit'):
             s = module.orbit(s, replace, section)
     return s
@@ -199,7 +200,7 @@ def controls(s):
     finishes = (here / 'finishes.js').read_text()
     if hasattr(doors18, 'finishes'):
         finishes = doors18.finishes(finishes, replace, section)
-    parts = [(here / name).read_text() for name in ['wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'parts18.js']]
+    parts = [(here / name).read_text() for name in ['mark18.js', 'wardrobe.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'parts18.js']]
     return '\n'.join([finishes, *parts]) + f"""
 installStudio({catalog});
 """ + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js','request18.js'])
@@ -240,6 +241,9 @@ def presentation(s):
     s = replace(s, 'const saved=new Map()\n', '')
     s = section(s, " button(actions,saved.has(kind())", " button(actions,t('↗ لوحة العرض'", '')
     s = replace(s, '()=>show(false)', 'show')
+    s = replace(s, "image.alt=a.name;imgs.push(image)", "image.alt=a.name;imgs.push(image);Mark18.over(box)")
+    s = replace(s, "imgs.forEach((im,j)=>{const x=1320*(list.length-1-j);ctx.drawImage(im,x+20,94,1280,868);ctx.fillText(im.previousSibling.textContent,x+660,1004)})",
+                "for(const [j,im] of imgs.entries()){const x=1320*(list.length-1-j);await Mark18.sign(ctx,im,x+20,94,1280,868);ctx.fillText(im.previousSibling.textContent,x+660,1004)}")
     s = replace(s, 'function show(pair){', 'function show(){')
     s = replace(s, 'const list=pair?[saved.get(kind()),now]:[now]', 'const list=[now]')
     s = replace(s, "(pair?(j?t('بعد','After'):t('قبل','Before')):t('الرسم الحالي','Current drawing'))", "t('الرسم الحالي','Current drawing')")
@@ -259,7 +263,7 @@ assets = {
     'design/transfer.js': handoff,
     'design/settings.js': None,
     'pro16.css': lambda s: s[:s.index('@media(min-width:930px)')] + '\n' + '\n'.join(
-        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES),'site18.css']),
+        (here / name).read_text() for name in ['controls.css','workspace.css','sheets.css', *(f'{f}.css' for f in FEATURES),'site18.css','mark18.css']),
 }
 results = {path: fn((source / Path(path).name).read_text()) if fn else (here.parent / 'calculators/studio-settings.js').read_text()
            for path, fn in assets.items()}

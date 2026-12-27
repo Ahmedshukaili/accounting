@@ -3,13 +3,14 @@
 CLEAN = """const clean18=old=>{
  const base=initial(),num=(v,lo,hi,def)=>v!=null&&v!==''&&Number.isFinite(+v)?Math.min(hi,Math.max(lo,Math.round(+v))):def,one=(v,list,def)=>list.includes(v)?v:def;
  const m={...base,shape:one(old.shape,['straight','L','U'],base.shape),door:one(old.door,['regular','glass'],base.door),depth:one(+old.depth,[40,45,50,55,60,65],base.depth),gap:one(+old.gap,[5,8,10],base.gap)};
- for(const [k,lo,hi] of [['w',100,450],['w2',100,450],['w3',100,450],['h',150,340],['glass',1,10],['handles',0,2],['tone',0,99],['led',0,1],['corner',0,3],['returnSide',0,1]])m[k]=num(old[k],lo,hi,base[k]);
- for(const k of ['custom16','needs18','open18','clear18'])if(old[k]!=null)m[k]=old[k];
+ for(const [k,lo,hi] of [['w',100,450],['w2',100,450],['w3',100,450],['h',150,340],['glass',1,60],['handles',0,2],['tone',0,99],['led',0,1],['corner',0,3],['returnSide',0,1]])m[k]=num(old[k],lo,hi,base[k]);
+ if([0,1].includes(old.fit18))m.fit18=old.fit18;else{delete m.fit18;if(window.requested18?.())m.fit18=0}
+ for(const k of ['custom16','needs18','open18','clear18','take18'])if(old[k]!=null)m[k]=old[k];
  m.runs=base.runs.map((run,i)=>{
  const bays=Array.isArray(old.runs[i])?old.runs[i].slice(0,10).filter(b=>b&&typeof b==='object'):[];
  return bays.length?bays.map(b=>{
  const bay={layout:num(b.layout,0,2,0),drawers:num(b.drawers,0,4,0),shelves:num(b.shelves,1,10,4)};
- for(const k of ['w18','shelf18','rail18','use18'])if(b[k]!=null)bay[k]=b[k];
+ for(const k of ['w18','shelf18','rail18','use18','doors18','slide18'])if(b[k]!=null)bay[k]=b[k];
  return bay}):run});
  return m
 };
@@ -43,19 +44,19 @@ def patch(s, replace, section):
     s = replace(s, "tr('حقائب','Bags'),1,1,3]", "tr('حقائب','Bags'),1,1,3,'bags']")
     s = replace(s, "tr('ملابس مطوية','Folded'),1,3,4]", "tr('ملابس مطوية','Folded'),1,3,4,'folded']")
     s = replace(s, "for(const [label,layout,drawers,shelves] of sets)item(label,()=>{run[bay]={layout,drawers,shelves}});",
-                "const own18=(to,from)=>{const {w18,...rest}=from;return {...rest,...(to.w18?{w18:to.w18}:{})}};\n"
+                "const own18=(to,from)=>{const {w18,doors18,slide18,...rest}=from;return {...rest,...window.Closet18?.own(to)}};\n"
                 " for(const [label,layout,drawers,shelves,use18] of sets)item(label,()=>{run[bay]=own18(run[bay],{layout,drawers,shelves,...(use18?{use18}:{})});window.Closet18?.fitRails(model,arm,bay)});")
     s = replace(s, "()=>{run[bay+1<run.length?bay+1:bay-1]={...run[bay]}}",
                 "()=>{const to=bay+1<run.length?bay+1:bay-1;run[to]=own18(run[to],run[bay])}")
     s = replace(s, "model.runs[arm]=a.map(()=>({...a[bay]}))",
-                "model.runs[arm]=a.map(b=>{const {w18,...rest}=a[bay];return {...rest,...(b.w18?{w18:b.w18}:{})}})")
+                "model.runs[arm]=a.map(b=>{const {w18,doors18,slide18,...rest}=a[bay];return {...rest,...window.Closet18?.own(b)}})")
     s = replace(s, "if(n!==model.runs[i].length)resize(i,n)}});",
-                "if(n!==model.runs[i].length)resize(i,n)}});\n window.Closet18?.sanitize(model);")
+                "if(n!==model.runs[i].length)resize(i,n)}});\n window.Closet18?.sanitize(model);window.Leaves18?.sanitize(model);")
     s = replace(s, "options('shelves',nums(6,2),cfg.shelves,nums(6,2))", "options('shelves',nums(10),cfg.shelves,nums(10))")
 
     # Exports never carry handles, the selected bay or open leaves over the elevations.
     s = replace(s, " step=0;\n for(arm=0;", " step=0;export18=true;\n for(arm=0;")
-    s = replace(s, "if(lengths().length>1){arm=0;mode=2;draw();", "if(lengths().length>1||model.open18){arm=0;mode=2;draw();")
+    s = replace(s, "if(lengths().length>1){arm=0;mode=2;draw();", "if(lengths().length>1||model.open18||window.Leaves18?.any(model)){arm=0;mode=2;draw();")
     s = replace(s, "}finally{[arm,mode,step]=old;draw()}", "}finally{export18=false;[arm,mode,step]=old;draw()}")
 
     s = replace(s, "run=m.runs[arm],k=w/run.length;",
@@ -88,7 +89,7 @@ def patch(s, replace, section):
     s = replace(s, "(320-g.w*scale/2)+' '+(223-g.b*scale/2)", "(320-(box18[0]+box18[2])*scale/2)+' '+(223-(box18[1]+box18[3])*scale/2)")
     s = replace(s, "const l=g.net[i],n=m.runs[i].length;", "const l=g.net[i],n=m.runs[i].length,wide=C18?.widths(m,i,l)||m.runs[i].map(()=>l/n);let at18=0;")
     s = replace(s, "for(let j=0;j<n;j++)s+=rect(j*l/n,0,l/n,d,", "for(let j=0;j<n;at18+=wide[j++])s+=rect(at18,0,wide[j],d,")
-    s = replace(s, "s+=Corner9.plot(g)+text(g.w/2,", "s+=Corner9.plot(g)+(open18?open18.planOverlay(m,arm,bay,scale):'')+text(g.w/2,")
+    s = replace(s, "s+=Corner9.plot(g)+text(g.w/2,", "s+=Corner9.plot(g)+(window.Leaves18?.plan(m,open18&&!export18)||'')+(open18?open18.planOverlay(m,arm,bay,scale):'')+text(g.w/2,")
     s = replace(s, "text(g.right?g.net[0]/2:g.reserve+g.net[0]/2,d+17/scale,", "text(g.right?g.net[0]/2:g.reserve+g.net[0]/2,open18?d/2+5/scale:d+17/scale,")
     s = replace(s, "text(g.right?g.w-d-33/scale:d+33/scale,", "text(open18?(g.right?g.w-d/2:d/2):g.right?g.w-d-33/scale:d+33/scale,")
 
@@ -101,7 +102,7 @@ def patch(s, replace, section):
                 " wide.forEach((a,j)=>{const p=i===1?l-at18-a:at18,edge=i===1?l-at18:at18;\n"
                 " if(j)s+=rect(X+(i?0:edge),y+(i?edge:0),i?d:1,i?1:d,'#35211688');\n"
                 " s+=rect(X+(i?0:p),y+(i?p:0),i?d:a,i?a:d,'transparent',(pick18&&i===arm&&j===bay?'stroke=\"#fdd684\" stroke-width=\"2\" ':'')+'data-zone=\"'+i+'\" data-part=\"'+j+'\"');at18+=a});")
-    return replace(s, "l+' cm',13/scale)\n });s+='</g>';", "l+' cm',13/scale)\n });if(open18)s+=open18.planOverlay(m,arm,bay,scale);s+='</g>';")
+    return replace(s, "l+' cm',13/scale)\n });s+='</g>';", "l+' cm',13/scale)\n });s+=window.Leaves18?.plan(m,open18&&!export18)||'';if(open18)s+=open18.planOverlay(m,arm,bay,scale);s+='</g>';")
 
 
 def orbit(s, replace, section):

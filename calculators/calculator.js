@@ -479,6 +479,16 @@ const woodAt = tone => studio.order ? studio.order[tone] ?? 99 : tone;
 const toneOf = wood => studio.order ? studio.order.indexOf(wood) : wood;
 
 /** The studio's values for the current choices, and what it cannot show. */
+/** The most doors the studio can hang on these sizes, after the corner takes its part of an L shape. Mirrors leaves18.js. */
+function glassRoom(state, values) {
+  let sides = [values.length, values.length2, values.length3].slice(0, SHAPES.indexOf(values.shape) + 1);
+  if (values.shape === 'L') {
+    const gap = [5, 8, 10].includes(state.gap) ? state.gap : 5, reserve = span => (values.depth || state.depth || 60) + span + gap;
+    const span = [0, 32, 45, 40][state.corner] ?? 32, used = reserve(Math.min(...sides) >= reserve(span) + 40 ? span : 0);
+    sides = sides.map(side => side - used);
+  }
+  return sides.reduce((sum, side) => sum + (side > 0 ? Math.max(Math.ceil(side / 60), Math.floor(side / 30)) : 0), 0) || Infinity;
+}
 function toStudio() {
   const state = store.get(STATE_KEY) || {}, values = {}, notes = [];
   const fit = (field, name) => {
@@ -515,11 +525,10 @@ function toStudio() {
     values.door = chosen('door');
     if (values.door === 'glass') {
       fit('doors');
-      // The studio draws at least one glass door on every side.
-      const sides = SHAPES.indexOf(values.shape) + 1;
-      if (values.doors < sides) {
-        notes.push(tr(`${sizeName('doors')}: الاستوديو يرسم باباً زجاجياً على كل ضلع، وسيعرض ${sides}.`, `${sizeName('doors')}: the studio draws a glass door on every side and will show ${sides}.`));
-        values.doors = sides;
+      const room = glassRoom(state, values);
+      if (values.doors > room) {
+        notes.push(tr(`${sizeName('doors')}: مقاسات الخزانة تتسع لعدد ${room} في الاستوديو، وسيعرض ${room}.`, `${sizeName('doors')}: this wardrobe has room for ${room} in the studio, which will show ${room}.`));
+        values.doors = room;
       }
       const now = state.custom16?.tint ?? 0, tint = studio.map.tint[now] === chosen('glass') ? now : studio.map.tint.indexOf(chosen('glass'));
       values.tint = tint < 0 ? now : tint;
@@ -541,18 +550,23 @@ function toStudio() {
 }
 function openStudio({ state, values }) {
   const put = (key, value) => { if (value !== undefined) state[key] = value; };
-  const before = JSON.stringify([state.shape, state.w, state.w2, state.w3, state.door, state.glass]);
+  const sizes = () => JSON.stringify([state.shape, state.w, state.w2, state.w3]), before = sizes();
   const tone = state.tone;
   if (box) put('shape', kitchen ? SHAPES.indexOf(values.shape) : values.shape);
   put('w', box ? values.length : values.width);
   put('h', values.height); put('depth', values.depth); put('tone', values.tone);
   if (kitchen) { put('b', values.length2); put('c', values.length3); put('stone', values.stone); put('island', values.island); put('il', values.island_length); put('iw', values.island_width); }
   if (closet) {
-    put('w2', values.length2); put('w3', values.length3); put('door', values.door); put('glass', values.doors);
+    put('w2', values.length2); put('w3', values.length3);
+    if (!Array.isArray(state.runs)) state.fit18 = 1;
+    // A design whose doors match its units counts its glass doors in pane18.
+    const matched = state.fit18 === 1 && Number.isInteger(state.pane18), panes = matched ? state.pane18 : state.glass;
+    const same = sizes() === before && values.door === (matched ? panes ? 'glass' : 'regular' : state.door) && (values.door !== 'glass' || values.doors === panes);
+    // Fronts chosen one by one no longer fit other sizes or another front type.
+    if (!same) { put('door', values.door); put('glass', values.doors); delete state.front18; delete state.custom16?.mirror; }
+    if (values.door === 'glass' && values.doors && (!same || !matched && !state.front18)) state.take18 = values.doors;
     state.runs = Array.isArray(state.runs) && state.runs.length === 3 ? state.runs : [[], [], []];
     state.custom16 = { ...state.custom16, ...(values.tint === undefined ? {} : { tint: values.tint }) };
-    // Fronts chosen one by one no longer fit other sizes or another front type.
-    if (JSON.stringify([state.shape, state.w, state.w2, state.w3, state.door, state.glass]) !== before) { delete state.front18; delete state.custom16.mirror; }
   }
   if (!box) { put('look', values.look); if (interior) state.type = +(values.type === 'sliding'); }
   if (state.tone !== tone && state.custom16) delete state.custom16.paint;

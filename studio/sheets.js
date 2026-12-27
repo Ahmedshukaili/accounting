@@ -68,6 +68,7 @@
       const heading=n('header',paper);
       n('b',heading,null,t('خشب سنديان','Khashab Sindian')+(name?'  ·  '+name:''));
       n('bdi',heading,null,`STUDIO     /     ${String(++number).padStart(2,'0')}   ·   ${String(total).padStart(2,'0')}`).dir='ltr';
+      window.Mark18?.page(paper,heading);
       const info=n('div',paper,'heading17');
       n('h2',info,null,title);
       n('b',info,null,label);
@@ -147,14 +148,14 @@
         else if(key!=='wall'&&tone)chip(label,tone[2],tone[Mat6.lang()]);
       }
       if(closet&&i%2&&i<2*design.lengths.length) {
-        const run=(i-1)/2,kinds=window.Fronts18.list(design,run);
-        if(kinds.some(Boolean)) {
+        const run=(i-1)/2,kinds=window.Fronts18.list(design,run),leaves=Parts18.fronts(design,run);
+        if(kinds.some(Boolean)||window.Leaves18.slides(design,run)) {
           const doors=n('div',paper,'unitStrip17');
           for(const [j,kind] of kinds.entries()) {
             const item=n('div',doors);
             n('bdi',item,null,simple?j+1:window.Fronts18.code(run,j)).dir='ltr';
-            n('span',item,null,window.Fronts18.name(design,kind));
-            n('bdi',item,null,`${Parts18.round(Parts18.net(design)[run]/kinds.length)} cm`).dir='ltr';
+            n('span',item,null,window.Fronts18.name(design,kind)+(leaves[j].type==='slide'?t(' · سحّاب',' · sliding'):''));
+            n('bdi',item,null,`${Parts18.round(leaves[j].w)} cm`).dir='ltr';
           }
         }
       }

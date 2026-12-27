@@ -49,7 +49,7 @@ test('wardrobe front and inside accessories use their own bay and reserve space'
   const m={handles:0,led:1,custom16:{shoes:2,trouser:1,accessory:2,mirror:2,front:2}};
   assert.equal(fx.storage(m,0,2,68,190).bottom,119);
   assert.equal(fx.storage(m,1,72,68,190).bottom,190);
-  const image=fx.front(m,4,210,230,fx.paint('#faf9f5'),false);
+  const image=fx.front(m,[0,1,2,3].map(k=>({x:k*52.5,w:52.5,type:'hinge',left:k%2===0})),210,230,fx.paint('#faf9f5'),false);
   assert.equal(image.match(/#b8d2d6/g).length,1);
   assert.doesNotMatch(image,/undefined|NaN|url\(#vein/);
 });

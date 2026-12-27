@@ -85,7 +85,7 @@ function designDrawn(string $kind): array
 {
     return [
         'kitchen' => ['length' => [180, 650], 'length2' => [140, 500], 'length3' => [140, 500], 'height' => [200, 320], 'island_length' => [90, 300], 'island_width' => [60, 140]],
-        'closet' => ['length' => [100, 450], 'length2' => [100, 450], 'length3' => [100, 450], 'height' => [150, 340], 'doors' => [1, 10]],
+        'closet' => ['length' => [100, 450], 'length2' => [100, 450], 'length3' => [100, 450], 'height' => [150, 340], 'doors' => [1, 40]],
         'interior-door' => ['width' => [70, 180], 'height' => [200, 340]],
         'exterior-door' => ['width' => [90, 300], 'height' => [200, 340]],
     ][$kind];
@@ -95,10 +95,12 @@ function designDrawn(string $kind): array
 function designDefaults(): array
 {
     return [
-        'version' => 2,
+        'version' => 3,
+        // The company details in the watermark on every drawing.
+        'mark' => ['site' => 'khashabsindian.com', 'phones' => ['96022880', '91100069']],
         'limits' => [
             'kitchen' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'island_length' => [50, 600], 'island_width' => [40, 250]],
-            'closet' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'doors' => [1, 10]],
+            'closet' => ['length' => [50, 2000], 'length2' => [50, 2000], 'length3' => [50, 2000], 'height' => [50, 400], 'doors' => [1, 40]],
             // null keeps the door limits saved by the former settings page.
             'interior-door' => null,
             'exterior-door' => null,
@@ -167,6 +169,10 @@ function designClean($saved): array
             }
         }
     }
+    // Before version 3 the studio could draw ten doors at most, and saving any setting stored that limit.
+    if ((int) ($saved['version'] ?? 1) < 3 && ($saved['limits']['closet']['doors'] ?? null) == [1, 10]) {
+        unset($saved['limits']['closet']['doors']);
+    }
     foreach ($base['limits'] as $kind => $fields) {
         $from = $saved['limits'][$kind] ?? null;
         if (!is_array($from)) {
@@ -188,6 +194,16 @@ function designClean($saved): array
         if ($fields !== null || count($clean) === 2) {
             $base['limits'][$kind] = $clean;
         }
+    }
+    $site = trim((string) (is_scalar($saved['mark']['site'] ?? null) ? $saved['mark']['site'] : ''));
+    if (preg_match('~^[a-z0-9][a-z0-9.\-/]{3,59}$~iD', $site)) {
+        $base['mark']['site'] = $site;
+    }
+    $phones = array_values(array_filter((array) ($saved['mark']['phones'] ?? []), static function ($phone): bool {
+        return is_string($phone) && preg_match('/^\+?[0-9][0-9 ]{5,18}$/D', $phone) === 1;
+    }));
+    if ($phones) {
+        $base['mark']['phones'] = array_slice($phones, 0, 2);
     }
     foreach ($base['defaults'] as $kind => $fields) {
         $from = $saved['defaults'][$kind] ?? [];
@@ -345,7 +361,39 @@ function designStudioSettings(PDO $pdo): array
             return (object) $names;
         }, $options['names']),
         'hidden' => designHiddenFinishes($options, designSavedPricing($pdo)),
+        'mark' => $options['mark'],
     ];
+}
+
+/** The same watermark on the PDF files the server makes. */
+function designMarkPdf(\Mpdf\Mpdf $pdf, array $mark): void
+{
+    $logo = dirname(__DIR__, 2) . '/assets/img/logo.png';
+    $pdf->SetWatermarkText($mark['site'] . '  ' . implode('  ', $mark['phones']), 0.07);
+    $pdf->watermark_font = 'dejavusanscondensed';
+    $pdf->showWatermarkText = true;
+    if (is_file($logo)) {
+        $pdf->SetWatermarkImage($logo, 0.1, 'F');
+        $pdf->showWatermarkImage = true;
+    }
+}
+
+/**
+ * Drawings saved since the watermark carry their own, ruled off by one dark line near the foot.
+ * mPDF marks a page when it ends, so call this after adding the page.
+ */
+function designMarkPage(\Mpdf\Mpdf $pdf, string $jpeg = ''): void
+{
+    $own = false;
+    $bitmap = $jpeg !== '' ? @imagecreatefromstring($jpeg) : false;
+    if ($bitmap && imagesx($bitmap) === 960 && imagesy($bitmap) === 651) {
+        $own = true;
+        foreach ([60, 200, 480, 760, 900] as $x) {
+            $own = $own && (imagecolorat($bitmap, $x, 611) >> 8 & 255) < 130;
+        }
+    }
+    $pdf->showWatermarkText = !$own;
+    $pdf->showWatermarkImage = !$own && $pdf->watermarkImage;
 }
 
 /**

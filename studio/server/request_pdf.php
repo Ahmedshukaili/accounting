@@ -11,8 +11,94 @@ if (!defined('SINDIAN_STUDIO_REQUESTS') || SINDIAN_STUDIO_REQUESTS !== true
 }
 
 /**
+ * How many doors one wardrobe run has when they match its units: all of them, and
+ * the sliding ones. Mirrors leaves18.js.
+ *
+ * @return array{0: int, 1: int}
+ */
+function studioRequestDoors(array $units, float $length): array
+{
+    $n = count($units);
+    if ($n < 1 || $n > 10 || $length <= 0) {
+        return [0, 0];
+    }
+    $wide = [];
+    foreach ($units as $unit) {
+        $wide[] = is_int($unit['w18'] ?? null) ? $unit['w18'] : 0;
+    }
+    // The studio saves whole widths that fill the run, or none at all.
+    if (min($wide) <= 0 || abs(array_sum($wide) - $length) > 0.01) {
+        $wide = array_fill(0, $n, $length / $n);
+    }
+    $groups = [];
+    foreach ($units as $j => $unit) {
+        $slide = is_array($unit) && ($unit['slide18'] ?? 0) === 1;
+        $last = count($groups) - 1;
+        if ($last >= 0 && $groups[$last]['slide'] === $slide) {
+            $groups[$last]['units'][] = $j;
+        } else {
+            $groups[] = ['slide' => $slide, 'units' => [$j]];
+        }
+    }
+    $all = 0;
+    $sliding = 0;
+    foreach ($groups as $group) {
+        $sizes = [];
+        foreach ($group['units'] as $j) {
+            $sizes[] = $wide[$j];
+        }
+        if ($group['slide'] && array_sum($sizes) >= 120 - 1e-6) {
+            $panels = studioRequestPanels($sizes);
+            $all += $panels;
+            $sliding += $panels;
+            continue;
+        }
+        foreach ($group['units'] as $j) {
+            $w = $wide[$j];
+            $asked = is_array($units[$j]) ? $units[$j]['doors18'] ?? 0 : 0;
+            $all += $w > 60 + 1e-6 ? (int) ceil($w / 60 - 1e-6) : ($w >= 45 - 1e-6 && $asked === 2 ? 2 : 1);
+        }
+    }
+    return [$all, $sliding];
+}
+
+/** Sliding panels over neighbouring units: one each when they suit it, else the count closest to 90 cm panels on the dividers. */
+function studioRequestPanels(array $sizes): int
+{
+    if (count($sizes) > 1 && min($sizes) >= 60 - 1e-6 && max($sizes) <= 120 + 1e-6 && max($sizes) - min($sizes) <= 25 + 1e-6) {
+        return count($sizes);
+    }
+    $total = array_sum($sizes);
+    $edges = [];
+    $at = 0;
+    foreach ($sizes as $size) {
+        $edges[] = $at += $size;
+    }
+    $from = max(2, (int) ceil($total / 120 - 1e-6));
+    $to = max($from, (int) floor($total / 60 + 1e-6));
+    $best = $from;
+    $price = INF;
+    for ($k = $from; $k <= $to; $k++) {
+        $miss = 0;
+        for ($n = 1; $n < $k; $n++) {
+            $met = false;
+            foreach ($edges as $edge) {
+                $met = $met || abs($edge - $n * $total / $k) < 0.6;
+            }
+            $miss += $met ? 0 : 1;
+        }
+        $cost = $miss / ($k - 1) + abs($total / $k - 90) / 60;
+        if ($cost < $price - 1e-6) {
+            $best = $k;
+            $price = $cost;
+        }
+    }
+    return $best;
+}
+
+/**
  * The estimate's input, worked out from the saved drawing alone, so a customer's
- * browser never decides what gets priced. Mirrors suite.js, plan.js and fronts18.js.
+ * browser never decides what gets priced. Mirrors suite.js, plan.js, leaves18.js and fronts18.js.
  */
 function studioRequestDesign(string $kind, array $state): array
 {
@@ -45,22 +131,33 @@ function studioRequestDesign(string $kind, array $state): array
     $glass = ($state['door'] ?? '') === 'glass';
     $total = array_sum($net);
     $mirror = ($state['custom16']['mirror'] ?? 0) === 2;
+    $fitted = ($state['fit18'] ?? 0) === 1;
     $state['fronts'] = [];
+    $state['doors18'] = [0, 0];
     $before = 0;
     foreach ($net as $i => $length) {
-        if ($glass) {
+        $sliding = 0;
+        if ($fitted) {
+            list($count, $sliding) = studioRequestDoors(is_array($state['runs'][$i] ?? null) ? array_values($state['runs'][$i]) : [], (float) $length);
+        } elseif ($glass) {
             $extra = $int('glass') - $runs;
             $count = $total > 0 ? 1 + (int) floor(($before + $length) * $extra / $total) - (int) floor($before * $extra / $total) : 0;
         } else {
             $count = (int) ceil($length / 55);
         }
         $before += $length;
+        $count = min($count, 20);
+        $state['doors18'][0] += $count - $sliding;
+        $state['doors18'][1] += $sliding;
         $state['fronts'][$i] = [];
-        for ($j = 0; $j < min($count, 10); $j++) {
+        for ($j = 0; $j < $count; $j++) {
             $own = $state['front18'][$i][$j] ?? null;
             $state['fronts'][$i][] = in_array($own, [0, 1, 2], true) ? $own
                 : ($mirror && $j === intdiv($count - 1, 2) ? 1 : ($glass ? 2 : 0));
         }
+    }
+    if ($fitted && $glass) {
+        $state['glass'] = array_sum($state['doors18']);
     }
     $state['tint'] = $state['custom16']['tint'] ?? 0;
     return $state;
@@ -172,7 +269,14 @@ function studioRequestSpecs(string $kind, array $design, array $options): array
                 $names[] = $name . ' ' . $doors[$front];
             }
         }
-        return $rows + ['اللون' => $finish('woods', designClosetOrder()[$design['tone'] ?? 0] ?? 99), 'الأبواب' => implode('، ', $names)];
+        $system = [];
+        foreach (['بمفصلات', 'سحّاب'] as $type => $name) {
+            if (!empty($design['doors18'][$type])) {
+                $system[] = $name . ' ' . $design['doors18'][$type];
+            }
+        }
+        return $rows + ['اللون' => $finish('woods', designClosetOrder()[$design['tone'] ?? 0] ?? 99),
+            'نظام الأبواب' => implode('، ', $system), 'واجهات الأبواب' => implode('، ', $names)];
     }
     return ['العرض' => $cm($design['w'] ?? ''), 'الارتفاع' => $cm($design['h'] ?? ''),
         'آلية الفتح' => ($design['type'] ?? 0) === 1 ? 'سحّاب' : 'مفصلي',
@@ -206,7 +310,8 @@ function studioRequestCompany(PDO $pdo): array
             return $company;
         }
     }
-    $company['logo'] = '';
+    $site = dirname(__DIR__, 3) . '/assets/img/logo.png';
+    $company['logo'] = is_file($site) ? $site : '';
     return $company;
 }
 
@@ -306,7 +411,10 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
     $pdf = new \Mpdf\Mpdf($config);
     $pdf->SetDirectionality('rtl');
     $pdf->SetTitle('طلب لوحات ' . $request['reference']);
-    $pdf->SetHTMLFooter('<table style="width:100%;font-size:8.5pt;color:#6b5846"><tr><td>' . $e($request['reference']) . '</td><td style="text-align:left">{PAGENO} / {nbpg}</td></tr></table>');
+    $mark = designOptions($pdo)['mark'];
+    designMarkPdf($pdf, $mark);
+    $pdf->SetHTMLFooter('<table style="width:100%;font-size:8.5pt;color:#6b5846"><tr><td style="width:30%">' . $e($request['reference']) . '</td><td style="text-align:center"><bdo dir="ltr">'
+        . $e(implode(' · ', array_merge([$mark['site']], $mark['phones']))) . '</bdo></td><td style="width:30%;text-align:left">{PAGENO} / {nbpg}</td></tr></table>');
     $pdf->WriteHTML($html);
 
     $views = $pdo->prepare('SELECT label, image FROM studio_request_views WHERE request_id = ? ORDER BY position');
@@ -323,10 +431,12 @@ table{width:100%;border-collapse:collapse}.pairs td{padding:1.7mm 2.5mm;border:0
         $scale = min(269 / imagesx($bitmap), 162 / imagesy($bitmap));
         $size = 'width:' . round(imagesx($bitmap) * $scale, 1) . 'mm;height:' . round(imagesy($bitmap) * $scale, 1) . 'mm';
         $pdf->AddPage('L');
+        designMarkPage($pdf, $pdf->imageVars['drawing' . $i]);
         $pdf->WriteHTML('<h2 style="margin:0 0 3mm">' . $e($view['label'] ?: 'لوحة ' . ($i + 1)) . '</h2>'
             . '<div style="text-align:center"><img src="var:drawing' . $i . '" style="' . $size . '"></div>');
     }
     $pdf->AddPage('P');
+    designMarkPage($pdf);
     $parts = studioRequestParts($pdo, (int) $request['id']);
     $table = '<h2 style="margin:0 0 3mm">جدول القطع · للإدارة فقط</h2>';
     if (!$parts) {

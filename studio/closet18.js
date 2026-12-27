@@ -7,6 +7,7 @@ window.Closet18=(()=>{
   const PER={long:5,short:5,folded:35,shoes:25,bags:35};
   const CLEAR={folded:30,shoes:16,bags:35};
   const HANG_DEPTH=50,FRONT=2,PULL=3,WIDE=60;
+  const doors=()=>window.Leaves18;
   const USES=['long','short','folded','shoes','bags'];
   const FITS={long:[0],short:[0,2],folded:[1],shoes:[1],bags:[1]};
   const LENGTHS={lenLong:[150,110,200],lenShort:[100,60,130]};
@@ -185,7 +186,7 @@ window.Closet18=(()=>{
   }
   function rows(d,i,j) {
     const use=useOf(d,i,j);
-    if(use==='long'||use==='short')return d.depth<HANG_DEPTH?0:drops(d,i,j).filter(v=>v>=garment(d,use)).length;
+    if(use==='long'||use==='short')return doors().depth(d,i,j)<HANG_DEPTH?0:drops(d,i,j).filter(v=>v>=garment(d,use)).length;
     return levels(d,i,j).filter(l=>l.gap>=CLEAR[use]).length;
   }
   const perRow=(use,w)=>Math.max(0,Math.floor((w-3)/PER[use]+1e-6));
@@ -307,18 +308,6 @@ window.Closet18=(()=>{
   }
 
   // Opening space -------------------------------------------------------------
-  // Same leaf count as the front view.
-  function leafCount(d,i) {
-    const list=lengths(d),w=list[i];
-    if(d.door!=='glass')return Math.ceil(w/55);
-    const total=sum(list),before=sum(list.slice(0,i)),extra=d.glass-list.length;
-    return 1+Math.floor((before+w)*extra/total)-Math.floor(before*extra/total);
-  }
-  // Pulls alternate, so even leaves hinge on the left and odd leaves on the right.
-  function leaves(d,i) {
-    const n=leafCount(d,i),w=lengths(d)[i]/n;
-    return Array.from({length:n},(_,k)=>({w,left:k%2===0,hinge:k%2?(k+1)*w:k*w}));
-  }
   // Run coordinates (along the run, out from the wall) to plan coordinates.
   function frame(d,i) {
     const g=window.Corner9?.geom(d),list=lengths(d);
@@ -335,7 +324,8 @@ window.Closet18=(()=>{
     const out=[];
     lengths(d).forEach((l,i)=>{
       const at=frame(d,i),wide=widths(d,i);
-      leaves(d,i).forEach((leaf,k)=>{
+      doors().list(d,i).forEach((leaf,k)=>{
+        if(leaf.type==='slide')return;
         const sign=leaf.left?1:-1,swing=arc(0,Math.PI/2).map(a=>at(leaf.hinge+sign*leaf.w*Math.cos(a),d.depth+leaf.w*Math.sin(a)));
         out.push({id:`leaf:${i}:${k}`,type:'leaf',run:i,index:k,w:leaf.w,at:leaf.hinge,poly:[at(leaf.hinge,d.depth),...swing]});
       });
@@ -385,6 +375,7 @@ window.Closet18=(()=>{
       const door=swing.find(l=>l.run===s.run&&l.at>s.from+1&&l.at<s.to-1);
       if(door)add('hit','drawer-hinge',{run:s.run,bay:s.index,leaf:door.index},[s.id,door.id]);
     }
+    net.forEach((_,run)=>{for(const j of doors().blocked(d,run))add('hit','drawer-slide',{run,bay:j},[`drawer:${run}:${j}`])});
     swing.forEach((a,k)=>swing.slice(k+1).forEach(b=>{
       if(a.run!==b.run&&overlap(a.poly,b.poly))add('meet','leaf-leaf',{run:a.run,leaf:a.index,other:b.run,with:b.index},[a.id,b.id]);
     }));
@@ -418,7 +409,7 @@ window.Closet18=(()=>{
     d.runs.forEach((run,i)=>{
       const live=usable&&i<net.length;
       run.forEach((bay,j)=>{
-        for(const key of Object.keys(bay))if(!['layout','drawers','shelves','w18','shelf18','rail18','use18'].includes(key))delete bay[key];
+        for(const key of Object.keys(bay))if(!['layout','drawers','shelves','w18','shelf18','rail18','use18','doors18','slide18'].includes(key))delete bay[key];
         const set=(key,value)=>{if(value===undefined||value===null)delete bay[key];else bay[key]=value};
         set('w18',int(bay.w18,1,450));
         set('use18',FITS[bay.use18]&&Object.hasOwn(FITS,bay.use18)&&FITS[bay.use18].includes(bay.layout)?bay.use18:undefined);
@@ -504,7 +495,8 @@ window.Closet18=(()=>{
   }
   function openLeaves(d,i,h,color) {
     const kinds=window.Fronts18?.list(d,i),o=d.custom16||{};
-    return `<g pointer-events="none">`+leaves(d,i).map(({w,left,hinge},k)=>{
+    return `<g pointer-events="none">`+window.StudioFinish.slides(d,i,h,color,doors().opened(d,i))+doors().list(d,i).map(({w,left,hinge,type},k)=>{
+      if(type==='slide')return '';
       const glass=kinds?kinds[k]===2:d.door==='glass',s=left?1:-1,x=hinge+s*.8,far=hinge+s*w*.24,y=5;
       const shape=`M${x} 1L${far} ${1-y}V${h+y}L${x} ${h}Z`;
       const fill=glass?['#92b4be88','#e4ecebd9','#625449b8'][o.tint||0]:color;
@@ -689,6 +681,7 @@ window.Closet18=(()=>{
         :t(`ضلفة ${list} في ضلع ${c.run+1} تصطدم بواجهة ضلع ${c.other+1} أو مقابضه. يلزم فاصل في الركن أو ضلفة أضيق.`,`Door ${list.replaceAll('،',',')} on run ${c.run+1} hits the front or pulls of run ${c.other+1}. Add a corner filler or use a narrower door.`);
       case 'drawer-run':return t(`أدراج ${bay} تصطدم بواجهة ضلع ${c.other+1} أو مقابضه.`,`Drawers in ${bay} hit the front or pulls of run ${c.other+1}.`);
       case 'drawer-hinge':return t(`أدراج ${bay} خلف مفصلة ضلفة ${c.leaf+1}، فلا تخرج كاملة. حرّك فاصل القسم أو انقل الأدراج.`,`Drawers in ${bay} sit behind the hinge of door ${c.leaf+1} and cannot pull out. Move the divider or the drawers.`);
+      case 'drawer-slide':return t(`أدراج ${bay} يبقى أمامها جزء من باب سحّاب، فلا تخرج كاملة. انقلها إلى قسم يقابل بابًا واحدًا.`,`A sliding door always covers part of the drawers in ${bay}. Move them to a unit that lines up with one door.`);
       case 'leaf-leaf':return t(`${leafName(c.run,c.leaf)} و${leafName(c.other,c.with)} يتقاطع مسارهما. افتح واحدة في كل مرة.`,`${leafName(c.run,c.leaf).replace(/^d/,'D')} and ${leafName(c.other,c.with).replace(/^C/,'c')} cross. Open one at a time.`);
       case 'wide':return t(`عرض ضلف ضلع ${c.run+1} نحو ${Math.round(c.size)} سم، أكثر من ${WIDE} سم. راجع حمل المفصلات أو زد عدد الضلف.`,`Doors on run ${c.run+1} are about ${Math.round(c.size)} cm wide, over ${WIDE} cm. Check hinge load or add doors.`);
       case 'clear-leaf':return t(`فتح ضلف ضلع ${c.run+1} يحتاج ${c.need} سم، والمتاح ${c.have} سم.`,`Doors on run ${c.run+1} need ${c.need} cm to open. You have ${c.have} cm.`);
@@ -716,6 +709,8 @@ window.Closet18=(()=>{
   const put=(input,value,force)=>{
     if((force||document.activeElement!==input)&&input.value!==String(value??''))input.value=value??'';
   };
+  // What a unit keeps when its fittings are replaced.
+  const own=bay=>Object.fromEntries(['w18','doors18','slide18'].filter(key=>bay[key]).map(key=>[key,bay[key]]));
   function setNeed(key,value) {
     const now=edit().state().model.needs18?.[key]||LENGTHS[key]?.[0]||0;
     if((value||LENGTHS[key]?.[0]||0)===now)return;
@@ -742,7 +737,12 @@ window.Closet18=(()=>{
       const {model}=edit().state(),result=suggest(model);
       if(!result?.runs)return;
       suggested=JSON.stringify(result.runs);
-      edit().change(d=>{d.runs=copy(result.runs)});
+      // The suggestion sets units and fittings; the door system stays as the customer chose it.
+      edit().change(d=>doors().keep(d,()=>{
+        const modes=lengths(d).map((_,i)=>doors().mode(d,i));
+        d.runs=copy(result.runs);
+        modes.forEach((mode,i)=>{if(mode!=='hinge')doors().setMode(d,i,mode)});
+      }));
       edit().show(0);
     });
     ui.suggest.className='main18';
@@ -761,7 +761,7 @@ window.Closet18=(()=>{
       edit().change(d=>{
         const old=d.runs[arm][bay];
         if(!use){delete old.use18;return}
-        d.runs[arm][bay]={...arrange(d,arm,bay,use),...(old.w18?{w18:old.w18}:{})};
+        d.runs[arm][bay]={...arrange(d,arm,bay,use),...own(old)};
       });
     };
     ui.width=number(pair,t('العرض · سم','Width · cm'),MIN,MAX,n=>{
@@ -830,6 +830,7 @@ window.Closet18=(()=>{
         +t('كبّر الخزانة أو قلّل الكمية.','Enlarge the wardrobe or reduce the quantity.');
     ui.fit.classList.toggle('bad18',short.length>0);
     ui.why.textContent=[
+      doors().shallow(d,arm)?t(`مجرى الباب السحّاب يأخذ ${doors().TRACK} سم من العمق، فلا تُحسب سعة التعليق خلفه بعمق ${d.depth} سم. اختر 60 سم أو أكثر.`,`The sliding rails take ${doors().TRACK} cm of depth, so hanging behind them is not counted at ${d.depth} cm. Choose 60 cm or more.`):'',
       d.depth<HANG_DEPTH?t(`العمق ${d.depth} سم لا يكفي للتعليق خلف الضلف، لذلك سعة التعليق صفر. اختر ${HANG_DEPTH} سم أو أكثر.`,`Depth ${d.depth} cm is too shallow to hang clothes behind doors, so hanging capacity is zero. Choose ${HANG_DEPTH} cm or more.`):'',
       t(`افتراضات تخطيطية: ${PER.long} سم من العلّاقة لكل قطعة، زوج أحذية كل ${PER.shoes} سم، رزمة أو حقيبة كل ${PER.folded} سم.`,`Planning assumptions: ${PER.long} cm of rail per garment, one pair of shoes per ${PER.shoes} cm, one stack or bag per ${PER.folded} cm.`),
       t(`ارتفاع خالٍ فوق الرف: ${CLEAR.shoes} سم للأحذية، ${CLEAR.folded} سم للرزم، ${CLEAR.bags} سم للحقائب. صف واحد في عمق الرف. الأدراج غير محسوبة.`,`Clear height above a shelf: ${CLEAR.shoes} cm for shoes, ${CLEAR.folded} cm for stacks, ${CLEAR.bags} cm for bags. One row per shelf depth. Drawers are not counted.`),
@@ -889,8 +890,8 @@ window.Closet18=(()=>{
     }
     ui.warnings.hidden=!found.length;
     ui.clean.textContent=found.length?'':t('لا يوجد تعارض في الفتح ضمن هذه المقاسات.','No opening conflicts at these dimensions.');
-    ui.swing.textContent=t(`افتراضات تخطيطية: ضلف بمفصلات تُفتح ٩٠°، سحب الدرج ${pullOut(d)} سم، وبروز الواجهة والمقبض ${FRONT+(d.handles===2?0:PULL)} سم. الضلف مقسومة بالتساوي على الضلع وقد لا تطابق فواصل الأقسام. يظهر في المسقط سحب أدراج القسم المختار.`,
-      `Planning assumptions: hinged doors open 90°, drawers pull out ${pullOut(d)} cm, fronts and pulls project ${FRONT+(d.handles===2?0:PULL)} cm. Doors divide the run equally and may not line up with the bays. The plan shows drawers pulled out for the selected bay.`);
+    ui.swing.textContent=t(`افتراضات تخطيطية: ضلف بمفصلات تُفتح ٩٠°، سحب الدرج ${pullOut(d)} سم، وبروز الواجهة والمقبض ${FRONT+(d.handles===2?0:PULL)} سم. ${d.fit18?'':'الضلف مقسومة بالتساوي على الضلع وقد لا تطابق فواصل الأقسام. '}يظهر في المسقط سحب أدراج القسم المختار.`,
+      `Planning assumptions: hinged doors open 90°, drawers pull out ${pullOut(d)} cm, fronts and pulls project ${FRONT+(d.handles===2?0:PULL)} cm. ${d.fit18?'':'Doors divide the run equally and may not line up with the bays. '}The plan shows drawers pulled out for the selected bay.`);
   }
   function summary(d,plain) {
     const out=[],net=lengths(d),names18=names(),sep=t('، ',', ');
@@ -915,6 +916,6 @@ window.Closet18=(()=>{
     return out;
   }
   return {lengths,share,widths,widthRange,dividerRange,setDivider,setWidth,base,shelves,shelfHeights,shelfRange,setShelf,rails,railHeights,railRange,setRail,
-    drops,levels,capacity,coverage,arrange,fitRails,suggest,leafCount,leaves,openings,collisions,bounds,sanitize,
+    drops,levels,capacity,coverage,arrange,fitRails,suggest,own,frame,openings,collisions,bounds,sanitize,
     garments,items,notes,openLeaves,planOverlay,handles,active:()=>tabOn,mount,sync,summary};
 })();

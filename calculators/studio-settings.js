@@ -18,6 +18,7 @@
   document.head.append(style);
   const gone = (kind, key, row) => !!data?.hidden?.[kind]?.[key === 'upper' ? 'tone' : key]?.includes((key === 'stone' ? Mat6.stones : kind.endsWith('door') ? Doors.woods : Mat6.woods).indexOf(row));
   window.Shared18 = {
+    mark: data?.mark,
     /** A new design: the saved layout and depth, with sizes inside the limits. */
     start(kind, design) {
       const first = data?.defaults?.[kind] || {};

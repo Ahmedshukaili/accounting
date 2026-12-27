@@ -40,7 +40,11 @@ $same($first['limits']['kitchen']['length'], [100, 900]);
 $same($first['limits']['kitchen']['height'], [50, 400]);
 $same($first['limits']['interior-door'], null);
 $same($first['defaults']['kitchen'], ['shape' => 'U', 'depth' => 65]);
-$same($first['version'], 2);
+$same($first['version'], 3);
+// The former ten-door limit was the studio's, not a choice; a limit saved since then stands.
+$same(designClean(['version' => 2, 'limits' => ['closet' => ['doors' => [1, 10]]]])['limits']['closet']['doors'], [1, 40]);
+$same(designClean(['version' => 2, 'limits' => ['closet' => ['doors' => [1, 8]]]])['limits']['closet']['doors'], [1, 8]);
+$same(designClean(['version' => 3, 'limits' => ['closet' => ['doors' => [1, 10]]]])['limits']['closet']['doors'], [1, 10]);
 
 // Damaged values fall back one by one.
 $same(designClean(['limits' => ['closet' => ['length' => [900, 100], 'doors' => [1.5, 4]]], 'defaults' => ['closet' => ['shape' => 'X', 'depth' => 47]]]), designDefaults());

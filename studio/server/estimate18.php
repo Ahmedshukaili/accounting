@@ -65,7 +65,7 @@ function studioEstimate18Closet(array $design, array $pricing): array
         throw new StudioEstimateUnavailable('invalid_design');
     }
     if ($door === 'glass') {
-        studioEstimate18Int($design, 'glass', $runs[$shape], 10);
+        studioEstimate18Int($design, 'glass', $runs[$shape], 60);
     }
     $doors = studioEstimate18Fronts($design, $runs[$shape]);
 
@@ -102,9 +102,8 @@ function studioEstimate18Fronts(array $design, int $runs): array
     $codes = [1 => [], 2 => []];
     $total = 0;
     foreach ($fronts as $i => $run) {
-        // Doors are at most 55 cm wide, unless the customer sets their total number.
-        $most = $design['door'] === 'glass' ? 10 : (int) ceil($design['lengths'][$i] / 55);
-        if (!is_array($run) || !$run || count($run) > $most || array_keys($run) !== range(0, count($run) - 1)) {
+        // Ten units a run, with two doors in each at most.
+        if (!is_array($run) || !$run || count($run) > 20 || array_keys($run) !== range(0, count($run) - 1)) {
             throw new StudioEstimateUnavailable('invalid_design');
         }
         foreach ($run as $j => $front) {

@@ -7,7 +7,7 @@ function load() {
   const window={},document={documentElement:{lang:'en'},querySelector:()=>null,getElementById:()=>null};
   const context=vm.createContext({window,document,console});
   context.Mat6=window.Mat6={woods:[['','','#986443']],stones:[],lang:()=>1};
-  for(const file of ['finishes.js','wardrobe.js','closet18.js']) {
+  for(const file of ['finishes.js','wardrobe.js','closet18.js','leaves18.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname,file),'utf8').replace(/^window\.StudioFinish = /m,'var StudioFinish = window.StudioFinish = '),context);
   }
   // Same corner rule as the host script: depth plus the span of the chosen corner and its filler.

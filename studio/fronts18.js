@@ -2,8 +2,8 @@
 // A design stores only the doors the customer changed, so older designs keep their look.
 window.Fronts18=(()=>{
   const t=(ar,en)=>document.documentElement.lang==='en'?en:ar;
-  const MOST=10;
-  const count=(d,i)=>window.Closet18.leafCount(d,i);
+  const MOST=20;
+  const count=(d,i)=>window.Leaves18.list(d,i).length;
   const runs=d=>window.Closet18.lengths(d);
   const middle=n=>Math.floor((n-1)/2);
   // 0 wood, 1 mirror, 2 glass, from the left as in the drawing.
@@ -35,6 +35,13 @@ window.Fronts18=(()=>{
     if(kind===(d.door==='glass'?2:0))delete d.front18;
     else d.front18=[0,1,2].map(()=>Array(MOST).fill(kind));
   }
+  // The front of every door at once, run by run.
+  function fill(d,kinds) {
+    if(d.custom16?.mirror===2)d.custom16={...d.custom16,mirror:0};
+    const base=d.door==='glass'?2:0;
+    if(kinds.flat().every(kind=>kind===base)){delete d.front18;return}
+    d.front18=[0,1,2].map(i=>Array.from({length:MOST},(_,j)=>kinds[i]?.[j]??null));
+  }
   // Choosing "mirror on door" again must win over earlier choices for that door.
   function release(d) {
     if(d.front18)runs(d).forEach((_,i)=>{if(d.front18[i])d.front18[i][middle(count(d,i))]=null});
@@ -43,6 +50,8 @@ window.Fronts18=(()=>{
     const from=Array.isArray(d.front18)?d.front18:[];
     const next=[0,1,2].map(i=>Array.from({length:MOST},(_,j)=>[0,1,2].includes(from[i]?.[j])?from[i][j]:null));
     if(next.flat().some(v=>v!==null))d.front18=next;else delete d.front18;
+    // The calculator reads this to see whether its number of glass doors still stands.
+    if(d.fit18&&runs(d).every(l=>l>0))d.pane18=all(d).flat().filter(k=>k===2).length;
     return d;
   }
 
@@ -75,11 +84,11 @@ window.Fronts18=(()=>{
   const edit=()=>window.closetEdit18;
   const paintTab=()=>document.querySelector('.panelks')?.closest('.inspector17')?.dataset.tab==='paint';
   const current=d=>picked&&picked.j<(list(d,picked.i)?.length||0)&&picked.i<runs(d).length?picked:null;
-  function overlay(d,i,w,h,scale) {
-    const now=current(d),run=list(d,i),z=w/run.length,names=kinds(),tags=paintTab();
+  function overlay(d,i,h,scale) {
+    const now=current(d),run=list(d,i),leaves=window.Leaves18.list(d,i),names=kinds(),tags=paintTab();
     const pixel=document.getElementById('cabinet')?.getScreenCTM()?.a||1,big=Math.min(1.7,Math.max(1,1/pixel))/scale;
     return run.map((kind,j)=>{
-      const on=now?.i===i&&now.j===j,x=j*z,mid=x+z/2,size=Math.min(12*big,z/3.1),high=size*1.75,wide=Math.min(z-3,size*3.2);
+      const {x,w:z}=leaves[j],on=now?.i===i&&now.j===j,mid=x+z/2,size=Math.min(12*big,z/3.1),high=size*1.75,wide=Math.min(z-3,size*3.2);
       const tag=tags||on?`<rect x="${mid-wide/2}" y="${7}" width="${wide}" height="${high}" rx="${high/2}" fill="${on?'#342218':'#fffaf0'}" stroke="#342218" stroke-width="${.8/scale}"/>`
         +`<text direction="ltr" text-anchor="middle" x="${mid}" y="${7+high*.7}" font-size="${size}" font-weight="700" font-family="Arial" fill="${on?'#ffe3b4':'#342218'}">${manager()?code(i,j):j+1}</text>`:'';
       const frame=on?`<rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#342218" stroke-width="${6/scale}"/><rect x="${x+1.5}" y="1.5" width="${z-3}" height="${h-2}" fill="none" stroke="#ffc65c" stroke-width="${3.4/scale}"/>`:'';
@@ -120,7 +129,7 @@ window.Fronts18=(()=>{
   function mount() {
     const host=document.querySelector('.panelks'),lang=document.documentElement.lang;
     if(ui?.lang===lang&&ui.box.isConnected) {
-      if(host.firstElementChild!==ui.box)host.prepend(ui.box);
+      if(!host.contains(ui.box))host.prepend(ui.box);
       return;
     }
     if(!ui)connect(document.getElementById('cabinet'));
@@ -153,8 +162,8 @@ window.Fronts18=(()=>{
   function sync() {
     const d=window.ksCloset;
     if(!d?.runs||!window.closetEdit18)return;
-    mount();
-    const now=current(d),names=kinds(),lengths=runs(d),every=all(d);
+    mount();window.Leaves18.sync();
+    const now=current(d),names=kinds(),every=all(d);
     ui.doors.replaceChildren(...every.map((run,i)=>{
       const group=node('div');
       if(every.length>1)node('span',group,'run18',t('ضلع ','Run ')+(i+1));
@@ -170,7 +179,7 @@ window.Fronts18=(()=>{
       return group;
     }));
     const kind=now?every[now.i][now.j]:null;
-    const wide=now&&Math.round(lengths[now.i]/every[now.i].length*10)/10;
+    const wide=now&&Math.round(window.Leaves18.list(d,now.i)[now.j].w*10)/10;
     ui.now.textContent=now?`${t('الباب المختار: ','Selected: door ')}${now.j+1}${every.length>1?t(' في ضلع ',' on run ')+(now.i+1):''}${coded(now.i,now.j)} · ${t('العرض ','width ')}${wide} ${t('سم','cm')}`
       :t('لم تختر بابًا بعد.','No door selected yet.');
     ui.box.classList.toggle('idle18',!now);
@@ -181,10 +190,11 @@ window.Fronts18=(()=>{
     // This native field counts every door once the customer mixes the fronts.
     const total=document.getElementById('glass')?.parentElement;
     if(total) {
+      if(window.Leaves18.any(d))total.hidden=true;
       const mixed=has(d,0)||has(d,1);
       total.querySelector('[lang=ar]').textContent=mixed?'إجمالي الأبواب':'إجمالي الأبواب الزجاجية';
       total.querySelector('[lang=en]').textContent=mixed?'Total doors':'Total glass doors';
     }
   }
-  return {list,all,has,choice,set,setAll,release,sanitize,kinds,name,code,label,summary,handoff,overlay,select,sync};
+  return {list,all,has,choice,set,setAll,fill,release,sanitize,kinds,name,code,label,summary,handoff,overlay,select,sync};
 })();

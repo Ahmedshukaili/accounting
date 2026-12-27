@@ -25,6 +25,8 @@
     return result;
   }
   const mm=cm=>Math.round(cm*10);
+  // Height the two sliding rails take, in millimetres.
+  const RAILS=45;
   const slide=depth=>[550,500,450,400,350,300,250].find(l=>l<=depth);
   const hinges=h=>h<=900?2:h<=1600?3:h<=2000?4:h<=2400?5:6;
 
@@ -79,7 +81,9 @@
         for(const [j,bay] of d.runs[i].entries()) {
           const code=run(i)+(j+1),w=mm(sizes[j]);
           at+=sizes[j];edges.push(at);
-          const {inner,inside}=carcass(code,w,h,depth);
+          const box=carcass(code,w,h,depth),{inner}=box;
+          // Sliding rails sit inside the cabinet, so shelves and drawers stop behind them.
+          const inside=box.inside-(window.Leaves18.slid(d,i,j)?mm(window.Leaves18.TRACK):0);
           if(bay.layout===1)cut(code,shelf,bay.shelves,inner-2,inside-20,o.board,board,one);
           else {
             const rails=bay.layout===2?2:1,heights=window.Closet18?.railHeights?.(d,i,j),placed=window.Closet18?.rails?.(d,i,j);
@@ -94,18 +98,35 @@
           if(d.led)fit(code,t('شريط إضاءة','LED strip'),1,`${c.strip?inner+2*(h-100):inner} mm`);
         }
         cut(run(i),t('وزرة','Plinth'),1,mm(lengths[i]),toe,o.board,Parts18.finish(d),one,{split:true});
-        const count=Parts18.fronts(d,i),leaf=lengths[i]/count,kinds=window.Fronts18.list(d,i);
-        for(let j=0;j<count;j++) {
-          const code=`${run(i)}F${j+1}`,height=h-o.gap;
+        const kinds=window.Fronts18.list(d,i),leaves=Parts18.fronts(d,i);
+        for(const group of new Set(leaves.filter(l=>l.type==='slide').map(l=>l.from))) {
+          const {span,of}=leaves.find(l=>l.type==='slide'&&l.from===group);
+          fit(run(i),t('مجرى علوي وسفلي لبابين متداخلين','Top and bottom double rail'),1,`${mm(span)-2*o.board} mm`);
+          fit(run(i),t('طقم عجلات باب سحّاب','Sliding door roller set'),of);
+          fit(run(i),t('فرملة إغلاق هادئ للسحّاب','Sliding soft-close damper'),of);
+        }
+        for(const [j,{x,w:leaf,type,of}] of leaves.entries()) {
+          const code=`${run(i)}F${j+1}`;
+          if(type==='slide') {
+            // Panels share the overlap, so the joints stay where the drawing shows them.
+            const wide=mm(leaf)+Math.round(mm(window.Leaves18.LAP)*(of-1)/of),height=h-RAILS;
+            cut(code,[t('باب سحّاب','Sliding door'),t('باب سحّاب لتركيب مرآة','Sliding door for a mirror'),t('باب سحّاب بإطار زجاجي','Glass-framed sliding door')][kinds[j]],1,height,wide,o.front,Parts18.finish(d),all);
+            if(kinds[j])cut(code,kinds[j]===1?t('لوح مرآة','Mirror panel'):t('لوح زجاج','Glass panel'),1,height-2*o.edge,wide-2*o.edge,'—',
+              kinds[j]===1?`${t('مرآة','Mirror')} · ${t('بغشاء أمان','safety backed')}`:`${t('زجاج أمان','Safety glass')} · ${window.Fronts18.name(d,2)}`);
+            if(d.handles<2)fit(code,t('مقبض غاطس','Recessed pull'),1,Parts18.pulls(d));
+            continue;
+          }
+          const height=h-o.gap;
           cut(code,[t('ضلفة','Door'),t('ضلفة لتركيب مرآة','Door for a mirror'),t('ضلفة بإطار زجاجي','Glass-framed door')][kinds[j]],1,height,mm(leaf)-o.gap,o.front,Parts18.finish(d),all);
           if(kinds[j])cut(code,kinds[j]===1?t('لوح مرآة','Mirror panel'):t('لوح زجاج','Glass panel'),1,height-2*o.edge,mm(leaf)-o.gap-2*o.edge,'—',
             kinds[j]===1?t('مرآة','Mirror'):`${t('زجاج أمان','Safety glass')} · ${window.Fronts18.name(d,2)}`);
           fit(code,t('مفصلة مخفية','Concealed hinge'),hinges(height));
           if(d.handles<2)fit(code,t('مقبض','Handle'),1,Parts18.pulls(d));
-          if(j&&!edges.some(edge=>Math.abs(edge-j*leaf)<.6))checks.push(`${code}: ${t('فاصل الضلفة لا يقع على جانب الصندوق. اضبط الأقسام أو عدد الضلف قبل القص.','The door joint does not meet a cabinet side. Adjust the bays or door count before cutting.')}`);
+          if(!d.fit18&&j&&!edges.some(edge=>Math.abs(edge-x)<.6))checks.push(`${code}: ${t('فاصل الضلفة لا يقع على جانب الصندوق. اضبط الأقسام أو عدد الضلف قبل القص.','The door joint does not meet a cabinet side. Adjust the bays or door count before cutting.')}`);
         }
-        if(leaf>60)checks.push(`${run(i)}: ${t('عرض الضلفة أكبر من ٦٠ سم. راجع حمل المفصلات.','Door is wider than 60 cm. Check hinge load.')}`);
+        if(leaves.some(l=>l.type==='hinge'&&l.w>60.01))checks.push(`${run(i)}: ${t('عرض الضلفة أكبر من ٦٠ سم. راجع حمل المفصلات.','Door is wider than 60 cm. Check hinge load.')}`);
       }
+      if(window.Leaves18.any(d))checks.push(t('الأبواب السحّابة: التداخل 40 مم وخلوص المجرى 45 مم افتراضان. اعتمد مقاس اللوح ووزنه من كتيّب نظام السحب قبل القص.','Sliding doors: the 40 mm overlap and 45 mm rail allowance are assumptions. Take the panel size and weight limit from the sliding system guide before cutting.'));
       const clashes=window.Closet18?.collisions?.(d)?.filter(x=>x.level!=='note').length;
       if(clashes)checks.push(`${t('تعارضات فتح الضلف والأدراج','Door and drawer opening conflicts')}: ${clashes}. ${t('راجعها مرقّمة في المسقط.','See the numbered plan.')}`);
       if(window.Fronts18.has(d,1)||window.Fronts18.has(d,2))checks.push(t('ألواح المرآة والزجاج: خذ المقاس النهائي من الضلفة بعد تجميعها.','Mirror and glass panels: take the final size from the assembled door.'));
