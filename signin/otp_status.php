@@ -20,11 +20,12 @@ if ($handle === '' || !hash_equals($handle, (string) ($_POST['delivery'] ?? ''))
 require_once dirname(__DIR__, 2) . '/acounting/config/db_connect.php';
 require_once __DIR__ . '/../includes/whatsapp_otp.php';
 try {
-    $state = whatsappOtpCheck($pdo, $handle) ?? 'pending';
+    $row = whatsappOtpRefresh($pdo, $handle) ?? ['status' => 'new', 'channel' => 'whatsapp'];
+    $state = whatsappOtpState($row['status']);
     echo json_encode([
         'success' => true,
         'state' => $state,
-        'message' => whatsappOtpText($state, ($_POST['lang'] ?? 'ar') === 'ar', $offerEmail),
+        'message' => whatsappOtpText($state, ($_POST['lang'] ?? 'ar') === 'ar', $offerEmail, $row['channel']),
     ]);
 } catch (Throwable $error) {
     error_log('otp_status.php: ' . $error->getMessage());

@@ -1,7 +1,7 @@
 """Patch the host's sign-in pages; never copy those pages into git.
 
 Usage: python3 signin/patch.py original/NAME.php release/NAME.php
-NAME is send_otp, send_email_otp, login or admin_settings.
+NAME is send_otp, send_email_otp, auth_otp_login, login or admin_settings.
 """
 from pathlib import Path
 import sys
@@ -32,21 +32,22 @@ def send_otp(s):
     }
     $phoneSaved = false;
 """)
-    return replace(s, "    $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));\n", """    // Once management turns this on, sign-in codes never fall back to a channel that cannot confirm delivery.
+    return replace(s, "    $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));\n", """    // Once management turns this on, sign-in codes come from Twilio Verify only.
     $whatsappOtp = $allowForAuth ? whatsappOtpConfig($pdo) : null;
     if ($whatsappOtp) {
-        $delivery = whatsappOtpSend($pdo, $whatsappOtp, '+' . $customerPhoneFull, $otp);
+        $delivery = whatsappOtpSend($pdo, $whatsappOtp, '+' . $customerPhoneFull, $isArabic ? 'ar' : 'en');
         if ($delivery['state'] === 'pending') {
-            woodworkStoreOtp($pdo, $phone, $otp, $expiryAt);
+            // Twilio holds the code. The stored handle only marks that one is pending.
+            woodworkStoreOtp($pdo, $phone, $delivery['handle'], time() + WHATSAPP_OTP_SECONDS);
             $_SESSION['whatsapp_otp'] = ['handle' => $delivery['handle'], 'phone' => $phone];
         } else {
             unset($_SESSION['whatsapp_otp']);
         }
         echo json_encode([
             'success' => $delivery['state'] === 'pending',
-            'message' => whatsappOtpText($delivery['state'], $isArabic, $offerEmail),
+            'message' => whatsappOtpText($delivery['state'], $isArabic, $offerEmail, 'whatsapp', $delivery['code']),
             'delivery' => $delivery['state'] === 'pending' ? $delivery['handle'] : null,
-            'expiry_minutes' => $expiryMinutes,
+            'expiry_minutes' => intdiv(WHATSAPP_OTP_SECONDS, 60),
             'phone_saved' => $phoneSaved,
             'send_count' => $sendCount,
             'offer_email' => $offerEmail,
@@ -73,6 +74,20 @@ def send_email_otp(s):
     }
 
     $otp = (string) random_int(100000, 999999);
+""")
+
+
+def auth_otp_login(s):
+    s = replace(s, "require_once $acountingDb;\n",
+                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\n")
+    return replace(s, "    if (!woodworkOtpMatches($stored, $otp)) {\n", """    $checked = whatsappOtpVerify($pdo, $phone, $stored, $otp);
+    if ($checked !== null && $checked !== 'approved') {
+        if ($checked === 'expired' || $checked === 'attempts') woodworkClearOtp($pdo, $phone);
+        echo json_encode(['success' => false, 'message' => whatsappOtpCheckText($checked, $isArabic)]);
+        exit;
+    }
+
+    if ($checked === null && !woodworkOtpMatches($stored, $otp)) {
 """)
 
 
@@ -122,6 +137,6 @@ def admin_settings(s):
 
 source, target = Path(sys.argv[1]), Path(sys.argv[2])
 target.parent.mkdir(parents=True, exist_ok=True)
-patch = {"send_otp": send_otp, "send_email_otp": send_email_otp, "login": login, "admin_settings": admin_settings}[source.stem]
+patch = {"send_otp": send_otp, "send_email_otp": send_email_otp, "auth_otp_login": auth_otp_login, "login": login, "admin_settings": admin_settings}[source.stem]
 # Bytes, not text mode: the live pages mix line endings that must survive.
 target.write_bytes(patch(source.read_bytes().decode("utf-8")).encode("utf-8"))

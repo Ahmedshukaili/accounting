@@ -1,18 +1,19 @@
 // Runs against a local copy of the site and fake_twilio.php; never a real host.
 // SITE, FAKE_TWILIO_DIR and SQL (a mysql command) come from the environment.
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { execFileSync, execSync } from 'node:child_process';
+import { execSync } from 'node:child_process';
 
 const { SITE, FAKE_TWILIO_DIR: DIR, SQL, ADMIN_COOKIE } = process.env;
 assert.match(SITE, /^http:\/\/127\.0\.0\.1:/);
 const sql = query => execSync(SQL, { input: query }).toString().trim();
 const mode = value => fs.writeFileSync(`${DIR}/mode.txt`, value);
-const sent = () => JSON.parse(fs.readFileSync(`${DIR}/sent.json`, 'utf8'));
+const read = name => JSON.parse(fs.readFileSync(`${DIR}/${name}.json`, 'utf8'));
+const write = (name, data) => fs.writeFileSync(`${DIR}/${name}.json`, JSON.stringify(data));
+const sent = () => read('sent');
 const count = () => Number(fs.existsSync(`${DIR}/count.txt`) ? fs.readFileSync(`${DIR}/count.txt`, 'utf8') : 0);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const ACCOUNT = 'AC' + 'a1'.repeat(16), TOKEN = 'b2'.repeat(16), TEMPLATE = 'HX' + 'c3'.repeat(16), SENDER = '+96890000001';
+const ACCOUNT = 'AC' + 'a1'.repeat(16), TOKEN = 'b2'.repeat(16), SERVICE = 'VA' + 'c3'.repeat(16), MESSAGING = 'MG' + 'd4'.repeat(16);
 let phoneNumber = 91000000 + (Date.now() % 900000);
 
 function client() {
@@ -35,66 +36,103 @@ function client() {
     async verify(otp) { return (await this.post('/woodwork/handlers/auth_otp_login.php', { name: 'Test User', phone: this.phone, otp, lang: 'en' })).json; },
   };
 }
-const code = () => JSON.parse(sent().ContentVariables)['1'];
+const code = () => read('verification').code;
+const wrong = () => code() === '000000' ? '111111' : '000000';
+const twilio = (linked = true, senders = ['whatsapp:+96890000001'], length = 6) => {
+  write('service', { sid: SERVICE, code_length: length, whatsapp: { msg_service_sid: linked ? MESSAGING : null } });
+  write('senders', { sid: MESSAGING, list: senders });
+};
 const row = handle => sql(`SELECT status, IFNULL(error_code,'-') FROM woodwork_otp_deliveries WHERE handle='${handle}'`).replace('\t', ' ');
-function signed(url, params, token = TOKEN) {
-  const data = url + Object.keys(params).sort().map(key => key + params[key]).join('');
-  return crypto.createHmac('sha1', token).update(data).digest('base64');
-}
-async function callback(status, extra = {}, token = TOKEN) {
-  const message = sent();
-  const params = { AccountSid: ACCOUNT, MessageSid: message.sid, MessageStatus: status, From: message.From, 'Odd.Name x': 'é +&=', ...extra };
-  const response = await fetch(message.StatusCallback, { method: 'POST', body: new URLSearchParams(params), headers: { 'X-Twilio-Signature': signed(message.StatusCallback, params, token) } });
-  return response.status;
-}
 const seed = (n, channel, phone, address, age) => sql('INSERT INTO woodwork_otp_requests (channel, phone, address, created_at) VALUES ' + Array(n).fill(`('${channel}', '${phone}', '${address}', UNIX_TIMESTAMP() - ${age})`));
 const requests = where => Number(sql(`SELECT COUNT(*) FROM woodwork_otp_requests WHERE ${where}`));
 const HERE = '7f000001'; // 127.0.0.1
-const enable = (on = 1) => sql(`REPLACE INTO woodwork_whatsapp_otp VALUES (1, ${on}, '${ACCOUNT}', '${TOKEN}', '${SENDER}', '${TEMPLATE}')`);
+const saved = (sid = ACCOUNT, token = TOKEN) => sql(`REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('calculator_otp_twilio_sid', '${sid}'), ('calculator_otp_twilio_token', '${token}')`);
+const enable = (on = 1) => { twilio(); saved(); sql(`REPLACE INTO woodwork_whatsapp_verify VALUES (1, ${on}, '${SERVICE}', '${MESSAGING}')`); };
+const email = (user, lang = 'en') => user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang });
 
 const tests = {
   async 'stays off, and keeps the old path, until it is configured'() {
-    sql('DROP TABLE IF EXISTS woodwork_whatsapp_otp, woodwork_otp_deliveries');
+    sql("DROP TABLE IF EXISTS woodwork_whatsapp_verify, woodwork_otp_deliveries; DELETE FROM woodwork_settings WHERE setting_key LIKE 'calculator_otp_twilio%'");
     const before = count(), user = client(), reply = await user.send();
     assert.equal(reply.success, false);
     assert.ok(!('delivery' in reply));
     assert.equal(count(), before);
     assert.equal((await user.send()).offer_email, true);
   },
-  async 'admin page: needs an admin, checks values, hides the token'() {
+  async 'admin page: needs an admin, and turns on only after Twilio confirms the setup'() {
     const page = '/acounting/woodwork/whatsapp_otp.php';
+    mode('delivered'); twilio(false, []);
     assert.equal((await fetch(SITE + page, { redirect: 'manual' })).status, 302);
-    const get = async () => (await fetch(SITE + page, { headers: { cookie: ADMIN_COOKIE } })).text();
+    const get = async (query = '') => (await fetch(SITE + page + query, { headers: { cookie: ADMIN_COOKIE } })).text();
     const csrf = (await get()).match(/name="token" value="([0-9a-f]+)"/)[1];
-    const save = async (fields, token = csrf) => (await client().post(page, { token, account_sid: ACCOUNT, sender: SENDER, template_sid: TEMPLATE, ...fields }, { cookie: ADMIN_COOKIE }));
-    assert.equal((await save({ auth_token: TOKEN }, 'x')).status, 403);
-    assert.equal((await save({ enabled: 1 })).status, 200, 'cannot turn on without a token');
-    assert.equal((await save({ enabled: 1, auth_token: TOKEN, sender: '+14155238886' })).status, 200, 'sandbox sender refused');
-    assert.equal(sql('SELECT COUNT(*) FROM woodwork_whatsapp_otp'), '0');
-    assert.equal((await save({ auth_token: TOKEN, sender: '00968 9000 0001' })).status, 302);
-    assert.equal(sql('SELECT enabled, sender FROM woodwork_whatsapp_otp'), `0\t${SENDER}`);
-    assert.equal((await save({ enabled: 1, auth_token: '' })).status, 302);
-    assert.equal(sql('SELECT enabled, auth_token FROM woodwork_whatsapp_otp'), `1\t${TOKEN}`, 'blank keeps the token');
-    assert.ok(!(await get()).includes(TOKEN));
+    const act = (fields, token = csrf) => client().post(page, { token, action: 'save', service_sid: SERVICE, messaging_sid: MESSAGING, ...fields }, { cookie: ADMIN_COOKIE });
+    const state = () => sql('SELECT enabled FROM woodwork_whatsapp_verify');
+    assert.equal((await act({}, 'x')).status, 403);
+    assert.equal((await act({ service_sid: 'VA123' })).status, 200);
+    assert.equal(state(), '');
+    await act({ enabled: 1 });
+    assert.equal(state(), '0', 'no Twilio account saved');
+    assert.match(await get(), /بيانات حساب Twilio غير محفوظة/);
+    saved();
+    await act({ enabled: 1 });
+    assert.equal(state(), '0', 'no sender');
+    const text = await get('?check=1');
+    assert.match(text, /لا يوجد رقم مرسل واتساب/);
+    assert.ok(!text.includes('value="link"'), 'nothing to link without a sender');
+    assert.ok(!text.includes(TOKEN));
+    twilio(false, ['whatsapp:+14155238886']); await act({ enabled: 1 });
+    assert.equal(state(), '0', 'sandbox sender');
+    twilio(false, undefined, 4); await act({ enabled: 1 });
+    assert.equal(state(), '0', 'not linked');
+    assert.match(await get('?check=1'), /value="link"/);
+    await act({ action: 'link' });
+    assert.deepEqual([read('service').whatsapp.msg_service_sid, read('service').code_length], [MESSAGING, 6]);
+    assert.match(await get('?check=1'), /الفحص سليم/);
+    mode('badauth'); await act({ enabled: 1 });
+    assert.equal(state(), '0', 'wrong account details');
+    assert.match(await get('?check=1'), /رفض بيانات الحساب/);
+    mode('delivered');
+    const before = count();
+    assert.equal((await act({ action: 'test', phone: '123' })).status, 200);
+    assert.equal(count(), before);
+    await act({ action: 'test', phone: client().phone });
+    assert.equal(count(), before + 1, 'a test works while the service is off');
+    assert.equal(state(), '0');
+    await act({ enabled: 1 });
+    assert.equal(state(), '1');
+    await act({});
+    assert.equal(state(), '0');
   },
-  async 'delivered: right request, honest wording, sign-in works'() {
+  async 'delivered: right request, honest wording, sign-in works once'() {
     enable(); mode('sent');
-    const user = client(), reply = await user.send(), message = sent();
-    assert.equal(message.To, `whatsapp:+968${user.phone}`);
-    assert.equal(message.From, `whatsapp:${SENDER}`);
-    assert.equal(message.ContentSid, TEMPLATE);
-    assert.equal(message.ContentVariables, `{"1":"${code()}"}`);
-    assert.match(code(), /^\d{6}$/);
-    assert.ok(!('Body' in message));
+    const user = client(), reply = await user.send();
+    assert.deepEqual(sent(), { To: `+968${user.phone}`, Channel: 'whatsapp', Locale: 'en' });
     assert.match(reply.message, /Waiting for delivery/);
     assert.equal(reply.offer_email, false);
     assert.equal((await user.state(reply.delivery)).state, 'pending', 'sent is not delivered');
-    mode('delivered'); await wait(2200);
+    mode('delivered'); await wait(4200);
     assert.equal((await user.state(reply.delivery)).state, 'delivered');
-    assert.equal(row(reply.delivery), 'delivered -');
-    assert.equal((await user.verify('000000')).success, false);
-    assert.equal((await user.verify(code())).success, true);
-    assert.equal((await user.verify(code())).success, false, 'a code works once');
+    assert.equal((await client().state(reply.delivery)).success, false, 'only the browser that asked can read it');
+    assert.match((await user.verify(wrong())).message, /Incorrect/);
+    const good = code();
+    assert.equal((await user.verify(good)).success, true);
+    assert.equal(row(reply.delivery), 'approved -');
+    assert.equal((await user.verify(good)).success, false, 'a code works once');
+  },
+  async 'the stored handle is never accepted as a code'() {
+    enable(); mode('delivered');
+    const user = client(), reply = await user.send();
+    assert.equal((await user.verify(reply.delivery)).success, false);
+    assert.equal((await user.verify(reply.delivery.replace(/\D/g, '').slice(0, 6).padEnd(6, '1'))).success, false);
+  },
+  async 'another browser can finish, and another phone cannot use the code'() {
+    enable(); mode('delivered');
+    const user = client(); await user.send();
+    const thief = client();
+    assert.equal((await thief.verify(code())).success, false);
+    const other = client(); other.phone = user.phone;
+    assert.equal((await other.verify(code())).success, true);
+    assert.equal((await user.verify(code())).success, false);
   },
   async 'undelivered: says so, and email appears after the second try as before'() {
     enable(); mode('undelivered');
@@ -103,69 +141,64 @@ const tests = {
     assert.match(state.message, /not delivered/);
     assert.ok(!/email/.test(state.message));
     assert.equal(row(first.delivery), 'undelivered 63024');
-    const early = await user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang: 'en' });
-    assert.equal(early.json.success, false, 'email still needs two tries');
+    assert.equal((await email(user)).json.success, false, 'email still needs two tries');
     const second = await user.send();
     assert.equal(second.offer_email, true);
     assert.match((await user.state(second.delivery)).message, /email/);
-    const email = await user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang: 'en' });
-    assert.equal(email.json.success, true);
+    const whatsapp = code();
+    assert.equal((await email(user)).json.success, true);
+    assert.equal((await user.verify(whatsapp)).success, false, 'the email code replaced it');
   },
-  async 'Twilio refuses: no success, no fallback to SMS'() {
+  async 'a second message is not reported with the first one\'s result'() {
+    enable(); mode('delivered');
+    const user = client(), first = await user.send();
+    assert.equal((await user.state(first.delivery)).state, 'delivered');
+    mode('queued');
+    const second = await user.send();
+    assert.equal((await user.state(second.delivery)).state, 'pending');
+  },
+  async 'Twilio\'s own text message after WhatsApp fails is named as a text'() {
+    enable(); mode('smsfallback');
+    const user = client(), reply = await user.send(), state = await user.state(reply.delivery);
+    assert.equal(state.state, 'delivered');
+    assert.match(state.message, /text message/);
+    assert.equal((await user.verify(code())).success, true);
+  },
+  async 'Twilio refuses: no success, no fallback to the old path'() {
     enable();
-    for (const [name, error] of [['badauth', 20003], ['nosender', 63007]]) {
+    for (const [name, error] of [['badauth', 20003], ['notlinked', 68008], ['toomany', 60203]]) {
       mode(name);
       const user = client(), reply = await user.send();
       assert.equal(reply.success, false);
       assert.equal(reply.delivery, null);
+      if (name === 'toomany') assert.match(reply.message, /10 minutes/);
       assert.equal(sql(`SELECT status, error_code FROM woodwork_otp_deliveries ORDER BY id DESC LIMIT 1`), `failed\t${error}`);
       assert.equal(sql(`SELECT COUNT(*) FROM woodwork_otp_codes WHERE phone='${user.phone}'`), '0');
     }
   },
-  async 'signature matches the example in twilio-node'() {
-    const php = `require '${new URL('whatsapp_otp.php', import.meta.url).pathname}';
-      echo whatsappOtpSigned('12345', 'https://mycompany.com/myapp.php?foo=1&bar=2', ['To' => '+18005551212', 'CallSid' => 'CA1234567890ABCDE',
-      'Caller' => '+14158675309', 'Digits' => '1234', 'From' => '+14158675309'], 'RSOYDt4T1cUTdK1PDd93/VVr8B8=') ? 'yes' : 'no';`;
-    assert.equal(execFileSync('php', ['-r', php]).toString(), 'yes');
-  },
-  async 'callbacks: signed only, never move backwards'() {
-    enable(); mode('queued');
-    const user = client(), reply = await user.send();
-    assert.equal(await callback('delivered', {}, 'wrong'), 403);
-    assert.equal(await callback('delivered', { AccountSid: 'AC' + '0'.repeat(32) }), 403);
-    assert.equal(row(reply.delivery), 'queued -');
-    assert.equal(await callback('sent'), 204);
-    assert.equal(row(reply.delivery), 'sent -');
-    assert.equal(await callback('delivered'), 204);
-    assert.equal(await callback('sent'), 204);
-    assert.equal(await callback('nonsense'), 204);
-    assert.equal(row(reply.delivery), 'delivered -');
-    assert.equal(await callback('read'), 204);
-    assert.equal((await user.state(reply.delivery)).state, 'delivered');
-    assert.equal((await client().state(reply.delivery)).success, false, 'only the browser that asked can read it');
-  },
-  async 'lost reply: unconfirmed, code still works, callback settles it'() {
+  async 'lost reply: unconfirmed, and the code still works'() {
     enable(); mode('timeout');
     const user = client(), reply = await user.send();
     assert.equal(reply.success, true);
     assert.equal(row(reply.delivery), 'unknown -');
+    mode('delivered');
     assert.equal((await user.state(reply.delivery)).state, 'pending');
-    assert.equal(await callback('delivered'), 204);
-    assert.equal((await user.state(reply.delivery)).state, 'delivered');
     assert.equal((await user.verify(code())).success, true);
   },
-  async 'expired code is refused'() {
+  async 'expired, unreachable and too many wrong codes'() {
     enable(); mode('delivered');
-    const user = client(); await user.send();
-    sql(`UPDATE woodwork_otp_codes SET expires_at = UNIX_TIMESTAMP() - 1 WHERE phone='${user.phone}'`);
-    // A second browser reads the stored expiry; the first keeps its own copy in the session.
-    const other = client(); other.phone = user.phone;
-    const reply = await other.verify(code());
-    assert.equal(reply.success, false);
-    assert.match(reply.message, /expired/i);
+    let user = client(); await user.send(); mode('down');
+    assert.match((await user.verify(code())).message, /Try again shortly/);
+    mode('delivered');
+    assert.equal((await user.verify(code())).success, true, 'an outage does not lose the code');
+    user = client(); await user.send(); write('verification', { ...read('verification'), until: 1 });
+    assert.match((await user.verify(code())).message, /expired/i);
+    user = client(); await user.send();
+    for (let i = 0; i < 5; i++) await user.verify(wrong());
+    assert.equal((await user.verify(code())).success, false);
   },
   async 'turning it off, and calculator codes, use the old path'() {
-    enable(0); mode('delivered');
+    enable(0); sql("DELETE FROM woodwork_settings WHERE setting_key LIKE 'calculator_otp_twilio%'"); mode('delivered');
     const before = count();
     assert.ok(!('delivery' in await client().send()));
     enable();
@@ -245,7 +278,7 @@ const tests = {
     try {
       const user = client(), reply = await user.send();
       assert.equal(reply.success, true);
-      assert.ok(!('ContentSid' in sent()));
+      assert.ok(!('Channel' in sent()));
       assert.equal((await user.verify(sent().Body.match(/\d{6}/)[0])).success, true);
       const visitor = client();
       for (let i = 0; i < 6; i++) assert.equal((await visitor.send('')).success, true);

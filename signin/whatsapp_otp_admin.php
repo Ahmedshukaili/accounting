@@ -1,6 +1,6 @@
 <?php
 // Deploys to /acounting/woodwork/whatsapp_otp.php. Management enters the Twilio
-// WhatsApp details here. The saved token is never sent back to the browser.
+// Verify details here. The account and token stay in the existing settings page.
 declare(strict_types=1);
 require_once __DIR__ . '/../config/db_connect.php';
 if (session_status() === PHP_SESSION_NONE) {
@@ -23,51 +23,78 @@ session_write_close();
 
 require_once __DIR__ . '/../../woodwork/includes/whatsapp_otp.php';
 require_once __DIR__ . '/../../woodwork/includes/otp_limit.php';
+// The release step may fill these in. The repository is public, so they stay empty here.
+const WHATSAPP_OTP_SUGGESTED = ['service_sid' => '', 'messaging_sid' => ''];
 whatsappOtpTables($pdo);
 $row = whatsappOtpRow($pdo);
-$labels = [
-    'account_sid' => 'Account SID',
-    'auth_token' => 'Auth Token',
-    'sender' => 'رقم مرسل واتساب',
-    'template_sid' => 'رقم القالب (Content SID)',
-];
+$labels = ['service_sid' => 'رمز خدمة Verify', 'messaging_sid' => 'رمز خدمة Messaging'];
 $problems = [];
+$notice = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!hash_equals($csrf, (string) ($_POST['token'] ?? ''))) {
         http_response_code(403);
         exit;
     }
-    foreach (['account_sid', 'template_sid'] as $field) {
-        $row[$field] = trim((string) ($_POST[$field] ?? ''));
-    }
-    $sender = preg_replace('/[^\d+]/', '', (string) ($_POST['sender'] ?? ''));
-    $row['sender'] = $sender === '' || $sender[0] === '+' ? $sender : '+' . preg_replace('/^00/', '', $sender);
-    if (trim((string) ($_POST['auth_token'] ?? '')) !== '') {
-        $row['auth_token'] = trim((string) $_POST['auth_token']);
-    }
-    $row['enabled'] = isset($_POST['enabled']) ? 1 : 0;
-    // An unfinished form can be saved while off, but values must be well formed to turn it on.
-    $problems = array_filter(whatsappOtpProblems($row), function ($field) use ($row) {
-        return $row['enabled'] || $row[$field] !== '';
-    });
-    if (!$problems) {
-        $pdo->prepare('REPLACE INTO woodwork_whatsapp_otp (id, enabled, account_sid, auth_token, sender, template_sid) VALUES (1, ?, ?, ?, ?, ?)')
-            ->execute([$row['enabled'], $row['account_sid'], $row['auth_token'], $row['sender'], $row['template_sid']]);
-        header('Location: whatsapp_otp.php?saved=1');
+    $action = (string) ($_POST['action'] ?? 'save');
+    $ready = !whatsappOtpProblems($row);
+    if ($action === 'link' && $ready) {
+        header('Location: whatsapp_otp.php?check=1' . (whatsappOtpLink($row) ? '&linked=1' : '&linked=0'));
         exit;
     }
+    if ($action === 'test' && $ready) {
+        $phone = preg_replace('/\D/', '', (string) ($_POST['phone'] ?? ''));
+        if (!preg_match('/^[79]\d{7}$/D', $phone)) {
+            $notice = 'اكتب رقمًا عُمانيًا من 8 أرقام يبدأ بـ 9 أو 7.';
+        } else {
+            $result = whatsappOtpSend($pdo, $row, '+968' . $phone, 'ar');
+            header('Location: whatsapp_otp.php?test=' . $result['state'] . '#messages');
+            exit;
+        }
+    }
+    if ($action === 'save') {
+        foreach (array_keys($labels) as $field) $row[$field] = trim((string) ($_POST[$field] ?? ''));
+        $row['enabled'] = isset($_POST['enabled']) ? 1 : 0;
+        // An unfinished form can be saved while off, but values must be well formed.
+        $problems = array_filter(whatsappOtpProblems($row), function ($field) use ($row, $labels) {
+            return isset($labels[$field]) && ($row['enabled'] || $row[$field] !== '');
+        });
+        if (!$problems) {
+            // Customers lose the old codes once this is on, so Twilio must confirm the setup first.
+            $refused = $row['enabled'] && (whatsappOtpProblems($row) || whatsappOtpInspect($row));
+            $pdo->prepare('REPLACE INTO woodwork_whatsapp_verify (id, enabled, service_sid, messaging_sid) VALUES (1, ?, ?, ?)')
+                ->execute([$refused ? 0 : $row['enabled'], $row['service_sid'], $row['messaging_sid']]);
+            header('Location: whatsapp_otp.php?saved=1&check=1' . ($refused ? '&refused=1' : ''));
+            exit;
+        }
+    }
 }
-$saved = whatsappOtpRow($pdo);
+$ready = !whatsappOtpProblems(whatsappOtpRow($pdo));
+if (!$problems) foreach (WHATSAPP_OTP_SUGGESTED as $field => $value) $row[$field] = $row[$field] ?: $value;
+$missing = array_intersect(whatsappOtpProblems($row), ['account_sid', 'auth_token']);
+$issues = isset($_GET['check']) && $ready && !$problems ? whatsappOtpInspect($row) : null;
+$linkable = $issues && !array_diff($issues, ['link', 'length']);
 $live = whatsappOtpConfig($pdo) !== null;
-$minutes = $pdo->query("SELECT setting_value FROM woodwork_settings WHERE setting_key = 'calculator_otp_expiry_minutes'")->fetchColumn();
-$minutes = max(3, min(15, (int) ($minutes === false ? 5 : $minutes)));
-$deliveries = $pdo->query('SELECT phone, status, error_code, created_at FROM woodwork_otp_deliveries ORDER BY id DESC LIMIT 20')->fetchAll(PDO::FETCH_ASSOC);
+$recent = $pdo->prepare('SELECT handle FROM woodwork_otp_deliveries WHERE created_at > ? ORDER BY id DESC LIMIT 3');
+$recent->execute([time() - 3600]);
+foreach ($recent->fetchAll(PDO::FETCH_COLUMN) as $handle) whatsappOtpRefresh($pdo, $handle);
+$deliveries = $pdo->query('SELECT phone, channel, status, error_code, created_at FROM woodwork_otp_deliveries ORDER BY id DESC LIMIT 20')->fetchAll(PDO::FETCH_ASSOC);
 $used = otpLimitUsage($pdo);
 $cap = OTP_LIMITS['total'][0][0];
+$issueText = [
+    'network' => 'تعذر الوصول إلى Twilio الآن. حاول بعد قليل.',
+    'login' => 'Twilio رفض بيانات الحساب. راجع Account SID و Auth Token في صفحة الإعدادات.',
+    'service' => 'خدمة Verify غير موجودة في حساب Twilio المحفوظ. تأكد أن الرمز من الحساب نفسه.',
+    'messaging' => 'خدمة Messaging غير موجودة في حساب Twilio المحفوظ. تأكد أن الرمز من الحساب نفسه.',
+    'sender' => 'لا يوجد رقم مرسل واتساب في خدمة Messaging. سجّل رقم الشركة في Twilio من WhatsApp senders، ثم أضفه إلى الخدمة من Sender Pool.',
+    'sandbox' => 'رقم المرسل تجريبي (Sandbox)، ولا يصلح للعملاء. سجّل رقم الشركة في Twilio.',
+    'link' => 'خدمة Verify غير مرتبطة بخدمة Messaging.',
+    'length' => 'طول الرمز في خدمة Verify ليس 6 أرقام، والموقع يطلب 6.',
+];
 $h = function ($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 };
 $statusText = function (string $status): string {
+    if ($status === 'approved') return 'أدخله العميل';
     if ($status === 'read') return 'قُرئ';
     if ($status === 'sent') return 'خرج من Twilio، لم يتأكد الوصول';
     if ($status === 'unknown') return 'انقطع الاتصال، غير مؤكد';
@@ -76,9 +103,13 @@ $statusText = function (string $status): string {
 };
 $errorText = [
     20003 => 'بيانات حساب Twilio غير صحيحة',
-    63007 => 'رقم المرسل غير مسجّل لواتساب في حساب Twilio هذا',
-    63015 => 'رقم المرسل تجريبي (Sandbox)',
+    20404 => 'خدمة Verify غير موجودة في الحساب',
+    60203 => 'طلبات كثيرة لهذا الرقم خلال 10 دقائق',
+    60238 => 'حظره Twilio للاشتباه في الرقم',
+    63008 => 'خدمة Messaging غير مضبوطة لواتساب',
+    63018 => 'وصل رقم المرسل إلى حد رسائل واتساب',
     63024 => 'الرقم ليس عليه واتساب أو لا يستطيع الاستلام',
+    68008 => 'واتساب غير مضبوط في خدمة Verify',
 ];
 ?><!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -98,7 +129,8 @@ label{display:block;font-weight:700;margin-top:14px}
 input[type=text],input[type=password]{width:100%;margin-top:4px;padding:10px 12px;border:1px solid #cbb9a2;border-radius:8px;font:inherit;direction:ltr;text-align:left}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #b98a4a;outline-offset:2px}
 input[aria-invalid=true]{border-color:#b3261e}
-small{display:block;color:#6d5c4b}
+small{display:block;color:#6d5c4b;margin-top:4px}
+.note ul{margin:4px 0;padding-inline-start:20px}
 .switch{display:flex;gap:10px;align-items:center}
 .switch input{width:20px;height:20px}
 button{margin-top:18px;min-height:44px;padding:8px 24px;border:0;border-radius:8px;background:#6b4423;color:#fff;font:inherit;font-weight:700;cursor:pointer}
@@ -113,29 +145,42 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
 <main>
 <a href="admin_settings.php">العودة إلى الإعدادات</a>
 <h1>رمز الدخول عبر واتساب</h1>
-<p>يرسل رمز دخول العميل إلى واتساب من رقم شركتك المسجّل في Twilio.</p>
+<p>يرسل Twilio رمز دخول العميل إلى واتساب من رقم شركتك، ويتحقق منه.</p>
 <div class="note <?= $live ? 'on' : '' ?>" role="status"><?= $live ? 'الخدمة تعمل الآن.' : 'الخدمة متوقفة. يستمر الموقع بطريقة الإرسال الحالية.' ?></div>
-<?php if (isset($_GET['saved']) && !$problems): ?><div class="note on" role="status">تم الحفظ.</div><?php endif; ?>
+<?php if ($missing): ?><div class="note bad" role="alert">بيانات حساب Twilio غير محفوظة. اكتب Account SID و Auth Token في <a href="admin_settings.php">صفحة الإعدادات</a> واحفظها أولًا.</div><?php endif; ?>
+<?php if ($notice): ?><div class="note bad" role="alert"><?= $h($notice) ?></div><?php endif; ?>
 <?php if ($problems): ?><div class="note bad" role="alert">لم يُحفظ شيء. راجع: <?= $h(implode('، ', array_map(function ($field) use ($labels) { return $labels[$field]; }, $problems))) ?>.</div><?php endif; ?>
+<?php if (isset($_GET['refused'])): ?><div class="note bad" role="alert">حُفظ الرمزان، لكن الخدمة لم تعمل لأن الفحص لم يكتمل.</div><?php elseif (isset($_GET['saved']) && !$problems): ?><div class="note on" role="status">تم الحفظ.</div><?php endif; ?>
+<?php if (($_GET['linked'] ?? '') === '0'): ?><div class="note bad" role="alert">لم يقبل Twilio الربط. حاول مرة أخرى.</div><?php endif; ?>
+<?php if (isset($_GET['test'])): ?><div class="note <?= $_GET['test'] === 'pending' ? 'on' : 'bad' ?>" role="status"><?= $_GET['test'] === 'pending' ? 'قبل Twilio رسالة التجربة. حدّث الصفحة بعد ثوانٍ لترى هل وصلت.' : 'رفض Twilio رسالة التجربة. السبب في الجدول.' ?></div><?php endif; ?>
+<?php if ($issues === []): ?><div class="note on" role="status">الفحص سليم: الخدمتان مرتبطتان، وفيهما رقم مرسل واتساب.</div>
+<?php elseif ($issues): ?><div class="note bad" role="alert"><strong>نتيجة الفحص</strong><ul><?php foreach ($issues as $issue): ?><li><?= $h($issueText[$issue]) ?></li><?php endforeach; ?></ul>
+<?php if ($linkable): ?><form method="post" action="whatsapp_otp.php"><input type="hidden" name="token" value="<?= $h($csrf) ?>"><button type="submit" name="action" value="link">اربط الخدمتين الآن</button></form><?php endif; ?></div><?php endif; ?>
 <section>
+<h2>1. الرمزان والتشغيل</h2>
 <form method="post" action="whatsapp_otp.php" autocomplete="off">
 <input type="hidden" name="token" value="<?= $h($csrf) ?>">
-<label for="account_sid">Account SID</label>
-<input type="text" id="account_sid" name="account_sid" value="<?= $h($row['account_sid']) ?>" placeholder="AC..." spellcheck="false"<?= in_array('account_sid', $problems, true) ? ' aria-invalid="true"' : '' ?>>
-<label for="auth_token">Auth Token</label>
-<input type="password" id="auth_token" name="auth_token" value="" autocomplete="new-password"<?= in_array('auth_token', $problems, true) ? ' aria-invalid="true"' : '' ?>>
-<small><?= $saved['auth_token'] !== '' ? 'محفوظ. اتركه فارغًا للإبقاء عليه، أو اكتب المفتاح الجديد لاستبداله.' : 'لم يُحفظ مفتاح بعد.' ?></small>
-<label for="sender">رقم مرسل واتساب</label>
-<input type="text" id="sender" name="sender" value="<?= $h($row['sender']) ?>" placeholder="+968..." inputmode="tel"<?= in_array('sender', $problems, true) ? ' aria-invalid="true"' : '' ?>>
-<small>الرقم المسجّل في Twilio كمرسل واتساب، مع رمز الدولة. الرقم التجريبي (Sandbox) غير مقبول.</small>
-<label for="template_sid">رقم القالب (Content SID)</label>
-<input type="text" id="template_sid" name="template_sid" value="<?= $h($row['template_sid']) ?>" placeholder="HX..." spellcheck="false"<?= in_array('template_sid', $problems, true) ? ' aria-invalid="true"' : '' ?>>
-<small>قالب WhatsApp authentication بعد اعتماده. اجعل مدة الرمز فيه <?= $minutes ?> دقائق، مثل مدة الموقع.</small>
-<label class="switch"><input type="checkbox" name="enabled" value="1"<?= $row['enabled'] ? ' checked' : '' ?>> تشغيل إرسال رمز الدخول عبر واتساب</label>
-<button type="submit">حفظ</button>
+<label for="service_sid">رمز خدمة Verify</label>
+<input type="text" id="service_sid" name="service_sid" value="<?= $h($row['service_sid']) ?>" placeholder="VA..." spellcheck="false"<?= in_array('service_sid', $problems, true) ? ' aria-invalid="true"' : '' ?>>
+<label for="messaging_sid">رمز خدمة Messaging</label>
+<input type="text" id="messaging_sid" name="messaging_sid" value="<?= $h($row['messaging_sid']) ?>" placeholder="MG..." spellcheck="false"<?= in_array('messaging_sid', $problems, true) ? ' aria-invalid="true"' : '' ?>>
+<small>يستخدم الموقع حساب Twilio المحفوظ في صفحة الإعدادات. لا تكتب Auth Token هنا.</small>
+<label class="switch"><input type="checkbox" name="enabled" value="1"<?= $row['enabled'] ? ' checked' : '' ?>> تشغيل رمز الدخول عبر واتساب للعملاء</label>
+<small>لا يعمل إلا إذا نجح الفحص. جرّب على رقمك قبل التشغيل.</small>
+<button type="submit" name="action" value="save">حفظ وفحص</button>
 </form>
 </section>
-<section>
+<?php if ($ready): ?><section>
+<h2>2. تجربة على رقمك</h2>
+<form method="post" action="whatsapp_otp.php" autocomplete="off">
+<input type="hidden" name="token" value="<?= $h($csrf) ?>">
+<label for="phone">رقم الجوال</label>
+<input type="text" id="phone" name="phone" inputmode="numeric" maxlength="8" placeholder="9XXXXXXX">
+<small>يرسل رمزًا حقيقيًا إلى هذا الرقم، حتى والخدمة متوقفة عن العملاء. الرسالة محسوبة في حساب Twilio.</small>
+<button type="submit" name="action" value="test">أرسل رمز تجربة</button>
+</form>
+</section><?php endif; ?>
+<section id="messages">
 <h2>آخر الرسائل</h2>
 <p>طلبات الرموز خلال 24 ساعة: <?= $used['phone'] ?> من <?= $cap ?> عبر الهاتف، و<?= $used['email'] ?> من <?= $cap ?> بالبريد. يتوقف الإرسال مؤقتًا عند بلوغ الحد.</p>
 <?php if (!$deliveries): ?><p>لا توجد رسائل بعد.</p><?php else: ?>
@@ -146,7 +191,7 @@ th,td{text-align:right;padding:8px;border-bottom:1px solid #eee3d5}
 <tr>
 <td><?= $h((new DateTime('@' . $delivery['created_at']))->setTimezone(new DateTimeZone('Asia/Muscat'))->format('Y-m-d H:i')) ?></td>
 <td dir="ltr">•••••<?= $h(substr($delivery['phone'], -3)) ?></td>
-<td><?= $h($statusText($delivery['status'])) ?></td>
+<td><?= $h($statusText($delivery['status']) . ($delivery['channel'] === 'whatsapp' ? '' : ' (رسالة نصية)')) ?></td>
 <td><?= $delivery['error_code'] ? $h(($errorText[(int) $delivery['error_code']] ?? 'خطأ Twilio') . ' (' . $delivery['error_code'] . ')') : '' ?></td>
 </tr>
 <?php endforeach; ?>
