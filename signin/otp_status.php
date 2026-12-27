@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/customer_auth.php';
 woodworkStartSession();
 $handle = (string) ($_SESSION['whatsapp_otp']['handle'] ?? '');
 $phone = (string) ($_SESSION['whatsapp_otp']['phone'] ?? '');
-$offerEmail = $phone !== '' && woodworkOtpSendCount($phone) >= 2;
+$email = $phone !== '' && woodworkOtpSendCount($phone) >= 2 ? (empty($_SESSION['whatsapp_otp']['calculator']) ? 'here' : 'login') : '';
 // Asking Twilio can take seconds; do not block the customer's other requests.
 session_write_close();
 
@@ -25,7 +25,7 @@ try {
     echo json_encode([
         'success' => true,
         'state' => $state,
-        'message' => whatsappOtpText($state, ($_POST['lang'] ?? 'ar') === 'ar', $offerEmail, $row['channel']),
+        'message' => whatsappOtpText($state, ($_POST['lang'] ?? 'ar') === 'ar', $email, $row['channel']),
     ]);
 } catch (Throwable $error) {
     error_log('otp_status.php: ' . $error->getMessage());

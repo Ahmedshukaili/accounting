@@ -13,7 +13,11 @@ header('Content-Type: application/json');
 $lock = fopen("$dir/lock", 'c');
 flock($lock, LOCK_EX);
 
-if ($mode === 'badauth' || !preg_match('/^AC[0-9a-f]{32}$/', (string) ($_SERVER['PHP_AUTH_USER'] ?? '')) || ($_SERVER['PHP_AUTH_PW'] ?? '') === '') {
+// login.json lists the accepted API keys. An account SID passes with any token.
+$user = (string) ($_SERVER['PHP_AUTH_USER'] ?? '');
+$secret = (string) ($_SERVER['PHP_AUTH_PW'] ?? '');
+file_put_contents("$dir/user.txt", $user);
+if ($mode === 'badauth' || $secret === '' || (!preg_match('/^AC[0-9a-f]{32}$/', $user) && ($read('login')[$user] ?? null) !== $secret)) {
     $reply(401, ['code' => 20003, 'message' => 'Authenticate', 'status' => 401]);
 }
 $count = function () use ($dir) { file_put_contents("$dir/count.txt", (int) @file_get_contents("$dir/count.txt") + 1); };
@@ -26,10 +30,15 @@ if (preg_match('#^/2010-04-01/Accounts/AC[0-9a-f]{32}/Messages\.json$#', $path) 
     $write('sent', ['sid' => $sid] + $_POST);
     $reply(201, ['sid' => $sid, 'status' => 'queued', 'error_code' => null]);
 }
+if ($mode === 'limited' && strpos($path, '/v2/Services/') !== 0) $reply(401, ['code' => 70051, 'message' => 'Authorization Failed', 'status' => 401]);
+if (preg_match('#^/v2/Channels/Senders/(XE[0-9a-f]{32})$#', $path, $match)) {
+    $sender = $read('senders')['details'][$match[1]] ?? null;
+    $sender ? $reply(200, ['sid' => $match[1]] + $sender) : $reply(404, ['code' => 20404]);
+}
 if (preg_match('#^/v1/Services/(MG[0-9a-f]{32})/ChannelSenders$#', $path, $match)) {
     $senders = $read('senders');
     if (($senders['sid'] ?? '') !== $match[1]) $reply(404, ['code' => 20404]);
-    $reply(200, ['meta' => ['key' => 'senders'], 'senders' => array_map(function ($sender) { return ['sender' => $sender, 'sender_type' => 'WhatsApp']; }, $senders['list'])]);
+    $reply(200, ['meta' => ['key' => 'senders'], 'senders' => array_map(function ($sender, $sid) { return ['sid' => $sid, 'sender' => $sender, 'sender_type' => 'WhatsApp']; }, $senders['list'], array_keys($senders['list']))]);
 }
 if ($path === '/v2/Attempts') {
     $check = $read('verification');

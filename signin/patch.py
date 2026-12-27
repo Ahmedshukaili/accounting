@@ -1,7 +1,9 @@
 """Patch the host's sign-in pages; never copy those pages into git.
 
 Usage: python3 signin/patch.py original/NAME.php release/NAME.php
-NAME is send_otp, send_email_otp, auth_otp_login, login or admin_settings.
+NAME is send_otp, send_email_otp, verify_otp, auth_otp_login, login, admin_settings
+or a calculator: closet, kitchen, interior-door, exterior-door.
+While WhatsApp is off every patched page behaves as the original does.
 """
 from pathlib import Path
 import sys
@@ -16,7 +18,9 @@ def replace(text, old, new):
 def send_otp(s):
     s = replace(s, "require_once $acountingDb;\n",
                 "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\nrequire_once __DIR__ . '/../includes/otp_limit.php';\n")
-    s = replace(s, "    $phoneSaved = false;\n", """    $blocked = otpLimitTake($pdo, 'phone', $phone);
+    s = replace(s, "    $phoneSaved = false;\n", """    // Off keeps today's sending exactly as it is, including no request limit.
+    $whatsappOtp = whatsappOtpConfig($pdo);
+    $blocked = $whatsappOtp ? otpLimitTake($pdo, 'phone', $phone) : null;
     if ($blocked) {
         // A refused request still counts as a try, so email stays within reach.
         $sendCount = $allowForAuth ? woodworkRecordOtpSend($phone) : 0;
@@ -32,20 +36,22 @@ def send_otp(s):
     }
     $phoneSaved = false;
 """)
-    return replace(s, "    $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));\n", """    // Once management turns this on, sign-in codes come from Twilio Verify only.
-    $whatsappOtp = $allowForAuth ? whatsappOtpConfig($pdo) : null;
+    return replace(s, "    $provider = strtolower(trim(getSetting($pdo, 'calculator_otp_provider', 'twilio')));\n", """    // Once management turns this on, every code comes from Twilio Verify only.
     if ($whatsappOtp) {
+        // Calculator tries count too, so the sign-in page can offer email at once.
+        $tries = $allowForAuth ? $sendCount : woodworkRecordOtpSend($phone);
+        $email = $tries >= 2 ? ($allowForAuth ? 'here' : 'login') : '';
         $delivery = whatsappOtpSend($pdo, $whatsappOtp, '+' . $customerPhoneFull, $isArabic ? 'ar' : 'en');
         if ($delivery['state'] === 'pending') {
             // Twilio holds the code. The stored handle only marks that one is pending.
             woodworkStoreOtp($pdo, $phone, $delivery['handle'], time() + WHATSAPP_OTP_SECONDS);
-            $_SESSION['whatsapp_otp'] = ['handle' => $delivery['handle'], 'phone' => $phone];
+            $_SESSION['whatsapp_otp'] = ['handle' => $delivery['handle'], 'phone' => $phone, 'calculator' => !$allowForAuth];
         } else {
             unset($_SESSION['whatsapp_otp']);
         }
         echo json_encode([
             'success' => $delivery['state'] === 'pending',
-            'message' => whatsappOtpText($delivery['state'], $isArabic, $offerEmail, 'whatsapp', $delivery['code']),
+            'message' => whatsappOtpText($delivery['state'], $isArabic, $email, 'whatsapp', $delivery['code']),
             'delivery' => $delivery['state'] === 'pending' ? $delivery['handle'] : null,
             'expiry_minutes' => intdiv(WHATSAPP_OTP_SECONDS, 60),
             'phone_saved' => $phoneSaved,
@@ -61,8 +67,8 @@ def send_otp(s):
 
 def send_email_otp(s):
     s = replace(s, "require_once $acountingDb;\n",
-                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/otp_limit.php';\n")
-    return replace(s, "    $otp = (string) random_int(100000, 999999);\n", """    $blocked = otpLimitTake($pdo, 'email', $phone);
+                "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\nrequire_once __DIR__ . '/../includes/otp_limit.php';\n")
+    return replace(s, "    $otp = (string) random_int(100000, 999999);\n", """    $blocked = whatsappOtpConfig($pdo) ? otpLimitTake($pdo, 'email', $phone) : null;
     if ($blocked) {
         echo json_encode([
             'success' => false,
@@ -77,18 +83,44 @@ def send_email_otp(s):
 """)
 
 
-def auth_otp_login(s):
+def check_code(s, verified):
     s = replace(s, "require_once $acountingDb;\n",
                 "require_once $acountingDb;\nrequire_once __DIR__ . '/../includes/whatsapp_otp.php';\n")
     return replace(s, "    if (!woodworkOtpMatches($stored, $otp)) {\n", """    $checked = whatsappOtpVerify($pdo, $phone, $stored, $otp);
     if ($checked !== null && $checked !== 'approved') {
         if ($checked === 'expired' || $checked === 'attempts') woodworkClearOtp($pdo, $phone);
-        echo json_encode(['success' => false, 'message' => whatsappOtpCheckText($checked, $isArabic)]);
+        echo json_encode(['success' => false, VERIFIED'message' => whatsappOtpCheckText($checked, $isArabic)]);
         exit;
     }
 
     if ($checked === null && !woodworkOtpMatches($stored, $otp)) {
+""".replace("VERIFIED", verified))
+
+
+def auth_otp_login(s):
+    return check_code(s, "")
+
+
+def verify_otp(s):
+    return check_code(s, "'verified' => false, ")
+
+
+def calculator(s):
+    anchor = "$requireOtpVerification = $customerLoggedIn ? false : $requireOtpVerification;\n"
+    s = replace(s, anchor, anchor + """require_once __DIR__ . '/../includes/whatsapp_otp.php';
+$otpOnWhatsapp = $requireOtpVerification && whatsappOtpConfig($pdo) !== null;
 """)
+    # PHP drops the newline after a closing tag, so each one below is doubled.
+    s = replace(s, "تم إرسال الرمز إلى جوالك عبر رسالة نصية (SMS)</small>\n",
+                "<?= $otpOnWhatsapp ? 'يصلك الرمز على واتساب' : 'تم إرسال الرمز إلى جوالك عبر رسالة نصية (SMS)' ?></small><?= $otpOnWhatsapp ? whatsappOtpCalculatorScript() : '' ?>\n\n")
+    # Two of the four pages already say WhatsApp on the first button.
+    first = '<i class="fas fa-sms me-2"></i>إرسال رمز التحقق عبر رسالة نصية\n'
+    if first in s:
+        s = replace(s, first, "<?= $otpOnWhatsapp ? '<i class=\"fab fa-whatsapp me-2\"></i>إرسال رمز التحقق عبر واتساب' : '" + first[:-1] + "' ?>\n\n")
+    again = """'<i class="fas fa-sms me-2"></i>' + (isArabic ? 'إرسال رمز التحقق عبر رسالة نصية' : 'Send verification code via SMS')"""
+    s = replace(s, again, """<?php if ($otpOnWhatsapp): ?>'<i class="fab fa-whatsapp me-2"></i>' + (isArabic ? 'إرسال رمز التحقق عبر واتساب' : 'Send verification code on WhatsApp')<?php else: ?>""" + again + "<?php endif; ?>")
+    sent = "alert(data.message || (isArabic ? 'تم إرسال الرمز' : 'Code sent'));\n"
+    return replace(s, sent, sent[:-1] + "<?= $otpOnWhatsapp ? ' if (data.delivery) watchWhatsappCode(data.delivery);' : '' ?>\n\n")
 
 
 def login(s):
@@ -137,6 +169,7 @@ def admin_settings(s):
 
 source, target = Path(sys.argv[1]), Path(sys.argv[2])
 target.parent.mkdir(parents=True, exist_ok=True)
-patch = {"send_otp": send_otp, "send_email_otp": send_email_otp, "auth_otp_login": auth_otp_login, "login": login, "admin_settings": admin_settings}[source.stem]
+patch = {"send_otp": send_otp, "send_email_otp": send_email_otp, "auth_otp_login": auth_otp_login, "verify_otp": verify_otp,
+         "closet": calculator, "kitchen": calculator, "interior-door": calculator, "exterior-door": calculator, "login": login, "admin_settings": admin_settings}[source.stem]
 # Bytes, not text mode: the live pages mix line endings that must survive.
 target.write_bytes(patch(source.read_bytes().decode("utf-8")).encode("utf-8"))

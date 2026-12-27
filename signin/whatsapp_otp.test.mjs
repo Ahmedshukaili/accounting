@@ -38,16 +38,23 @@ function client() {
 }
 const code = () => read('verification').code;
 const wrong = () => code() === '000000' ? '111111' : '000000';
-const twilio = (linked = true, senders = ['whatsapp:+96890000001'], length = 6) => {
-  write('service', { sid: SERVICE, code_length: length, whatsapp: { msg_service_sid: linked ? MESSAGING : null } });
-  write('senders', { sid: MESSAGING, list: senders });
+const KEY = 'SK' + 'e5'.repeat(16), SECRET = 'f6'.repeat(16), SENDER = i => 'XE' + String(i).repeat(32);
+const twilio = (linked = true, senders = ['whatsapp:+96890000001'], length = 6, status = 'ONLINE') => {
+  write('login', { [KEY]: SECRET });
+  write('service', { sid: SERVICE, account_sid: ACCOUNT, code_length: length, whatsapp: { msg_service_sid: linked ? MESSAGING : null } });
+  const entries = senders.map((sender, i) => [SENDER(i + 1), sender]);
+  write('senders', {
+    sid: MESSAGING, list: Object.fromEntries(entries),
+    details: Object.fromEntries([...entries, [SENDER(9), 'whatsapp:+15550000001']].map(([sid, sender]) => [sid, { sender_id: sender, status, profile: { name: 'Test Wood' }, properties: { messaging_limit: 'Unavailable' } }])),
+  });
 };
+const user = () => fs.readFileSync(`${DIR}/user.txt`, 'utf8');
 const row = handle => sql(`SELECT status, IFNULL(error_code,'-') FROM woodwork_otp_deliveries WHERE handle='${handle}'`).replace('\t', ' ');
 const seed = (n, channel, phone, address, age) => sql('INSERT INTO woodwork_otp_requests (channel, phone, address, created_at) VALUES ' + Array(n).fill(`('${channel}', '${phone}', '${address}', UNIX_TIMESTAMP() - ${age})`));
 const requests = where => Number(sql(`SELECT COUNT(*) FROM woodwork_otp_requests WHERE ${where}`));
 const HERE = '7f000001'; // 127.0.0.1
 const saved = (sid = ACCOUNT, token = TOKEN) => sql(`REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('calculator_otp_twilio_sid', '${sid}'), ('calculator_otp_twilio_token', '${token}')`);
-const enable = (on = 1) => { twilio(); saved(); sql(`REPLACE INTO woodwork_whatsapp_verify VALUES (1, ${on}, '${SERVICE}', '${MESSAGING}')`); };
+const enable = (on = 1, key = true) => { twilio(); saved(); sql(`REPLACE INTO woodwork_whatsapp_verify (id, enabled, service_sid, messaging_sid, account_sid, api_key, api_secret) VALUES (1, ${on}, '${SERVICE}', '${MESSAGING}', ${key ? `'${ACCOUNT}', '${KEY}', '${SECRET}'` : "'', '', ''"})`); };
 const email = (user, lang = 'en') => user.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: user.phone, email: 'a@example.com', lang });
 
 const tests = {
@@ -72,7 +79,7 @@ const tests = {
     assert.equal(state(), '');
     await act({ enabled: 1 });
     assert.equal(state(), '0', 'no Twilio account saved');
-    assert.match(await get(), /بيانات حساب Twilio غير محفوظة/);
+    assert.match(await get(), /لم يُحفظ مفتاح Twilio بعد/);
     saved();
     await act({ enabled: 1 });
     assert.equal(state(), '0', 'no sender');
@@ -93,7 +100,7 @@ const tests = {
     assert.match(await get('?check=1'), /الفحص سليم/);
     mode('badauth'); await act({ enabled: 1 });
     assert.equal(state(), '0', 'wrong account details');
-    assert.match(await get('?check=1'), /رفض بيانات الحساب/);
+    assert.match(await get('?check=1'), /Twilio رفض الدخول/);
     mode('delivered');
     const before = count();
     assert.equal((await act({ action: 'test', phone: '123' })).status, 200);
@@ -200,13 +207,107 @@ const tests = {
     for (let i = 0; i < 5; i++) await user.verify(wrong());
     assert.equal((await user.verify(code())).success, false);
   },
-  async 'turning it off, and calculator codes, use the old path'() {
-    enable(0); sql("DELETE FROM woodwork_settings WHERE setting_key LIKE 'calculator_otp_twilio%'"); mode('delivered');
-    const before = count();
-    assert.ok(!('delivery' in await client().send()));
-    enable();
-    assert.ok(!('delivery' in await client().send('calculator')));
-    assert.equal(count(), before);
+  async 'admin page: an API key is saved, used, and its secret never shown'() {
+    sql("DROP TABLE woodwork_whatsapp_verify; DELETE FROM woodwork_settings WHERE setting_key LIKE 'calculator_otp_twilio%'");
+    const page = '/acounting/woodwork/whatsapp_otp.php', cookie = { cookie: ADMIN_COOKIE };
+    const get = async (query = '') => (await fetch(SITE + page + query, { headers: cookie })).text();
+    mode('delivered'); twilio();
+    const token = (await get()).match(/name="token" value="([0-9a-f]+)"/)[1];
+    const save = async fields => (await client().post(page, { token, action: 'save', service_sid: SERVICE, messaging_sid: MESSAGING, account_sid: ACCOUNT, api_key: KEY, api_secret: '', ...fields }, cookie)).status;
+    const row = () => sql('SELECT enabled, account_sid, api_key, api_secret FROM woodwork_whatsapp_verify').split('\t');
+    assert.equal(await save({}), 200, 'a key without its secret is not saved');
+    assert.equal(await save({ api_secret: SECRET, account_sid: '' }), 200);
+    assert.equal(await save({ api_secret: SECRET, api_key: ACCOUNT }), 200);
+    assert.equal(sql('SELECT COUNT(*) FROM woodwork_whatsapp_verify'), '0');
+    assert.equal(await save({ api_secret: SECRET, enabled: 1 }), 302);
+    assert.deepEqual(row(), ['1', ACCOUNT, KEY, SECRET]);
+    let text = await get('?check=1');
+    assert.match(text, /الفحص سليم/);
+    assert.match(text, /\+96890000001/); assert.match(text, /الحالة: <strong>متصل</); assert.match(text, /Test Wood/);
+    assert.ok(!text.includes(SECRET)); assert.ok(!text.includes('Unavailable'));
+    assert.equal(user(), KEY);
+    assert.equal(await save({ enabled: 1 }), 302);
+    assert.equal(row()[3], SECRET, 'blank keeps the secret');
+    assert.equal(await save({ api_key: 'SK' + '0'.repeat(32) }), 200, 'another key needs its own secret');
+    assert.equal(row()[3], SECRET);
+    const wrong = await client().post(page, { token, action: 'save', service_sid: 'x', messaging_sid: MESSAGING, account_sid: ACCOUNT, api_key: KEY, api_secret: 'typed-secret-value-1234567' }, cookie);
+    assert.ok(!wrong.text.includes('typed-secret-value'), 'not echoed after an error');
+    const refused = async (match, fields = {}) => { await save({ enabled: 1, ...fields }); assert.equal(row()[0], '0'); assert.match(await get('?check=1'), match); };
+    await refused(/ليس حساب هذا المفتاح/, { account_sid: 'AC' + '0'.repeat(32) });
+    mode('limited'); await refused(/نوع Standard/); mode('delivered');
+    twilio(true, undefined, 6, 'OFFLINE'); await refused(/غير متصل/);
+    twilio(); await refused(/لم يجد Twilio رقم المرسل/, { sender_sid: SENDER(8) });
+    await refused(/ليس في خدمة Messaging/, { sender_sid: SENDER(9) });
+    text = await get('?check=1');
+    assert.match(text, /\+15550000001/); assert.match(text, /أرقام واتساب الافتراضية/);
+    twilio(true, ['whatsapp:+15550000001']); await refused(/أرقام واتساب الافتراضية/);
+    write('login', {}); await refused(/Twilio رفض الدخول/);
+    twilio(); assert.equal(await save({ account_sid: '', api_key: '' }), 302);
+    assert.deepEqual(row(), ['0'], 'clearing the key also clears its secret');
+  },
+  async 'sends and checks with the key, or with the saved token when there is no key'() {
+    mode('delivered');
+    for (const key of [true, false]) {
+      enable(1, key);
+      const customer = client(); await customer.send();
+      assert.equal(user(), key ? KEY : ACCOUNT);
+      assert.equal((await customer.verify(code())).success, true);
+      assert.equal(user(), key ? KEY : ACCOUNT);
+    }
+  },
+  async 'calculator codes go by WhatsApp too, with sign-in by email as the way out'() {
+    enable(); mode('undelivered'); sql("REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('calculator_require_otp_verification', '1')");
+    const visitor = client(), check = otp => visitor.post('/woodwork/handlers/verify_otp.php', { phone: visitor.phone, otp, lang: 'en' });
+    const first = await visitor.send('');
+    assert.equal(sent().Channel, 'whatsapp');
+    assert.ok(!/email/.test((await visitor.state(first.delivery)).message));
+    const second = await visitor.send('');
+    assert.match((await visitor.state(second.delivery)).message, /sign-in page.*email/);
+    assert.deepEqual([(await check(wrong())).json.success, (await check(wrong())).json.verified], [false, false]);
+    const good = code();
+    assert.equal((await check(good)).json.verified, true);
+    assert.equal((await check(good)).json.success, false, 'works once');
+    assert.equal((await visitor.send()).offer_email, true);
+    assert.equal((await email(visitor)).json.success, true);
+    const page = async (name, dir = 'calculators') => (await fetch(`${SITE}/woodwork/${dir}/${name}.php`)).text();
+    for (const name of ['closet', 'kitchen', 'interior-door', 'exterior-door']) {
+      const on = await page(name);
+      assert.ok(!/رسالة نصية|via SMS/.test(on), name);
+      assert.match(on, /يصلك الرمز على واتساب/);
+      enable(0);
+      assert.equal(await page(name), await page(name, 'calculators0'), `${name} is unchanged while off`);
+      enable();
+    }
+    sql("DELETE FROM woodwork_settings WHERE setting_key = 'calculator_require_otp_verification'");
+  },
+  async 'switched off: the same requests and replies as the original files, and no limit'() {
+    enable(0); mode('queued');
+    sql(`REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('calculator_otp_twilio_from', '+15550000000'), ('calculator_require_otp_verification', '1')`);
+    const strip = value => JSON.stringify(value).replace(/\d{6,}/g, '#');
+    const run = async dir => {
+      const c = client(), log = [], post = async (file, fields) => { const r = await c.post(`/woodwork/${dir}/${file}.php`, { name: 'Test User', phone: c.phone, lang: 'en', ...fields }); log.push([file, r.status, r.json]); };
+      const text = () => sent().Body.match(/\d{6}/)[0], request = () => { const { sid, ...rest } = sent(); log.push(rest); };
+      for (let i = 0; i < 8; i++) { await post('send_otp', { purpose: 'customer_auth' }); request(); }
+      await post('auth_otp_login', { otp: '000000' }); await post('auth_otp_login', { otp: text() });
+      await post('send_email_otp', { email: 'a@example.com' });
+      await post('send_otp', {}); request(); await post('verify_otp', { otp: '000000' }); await post('verify_otp', { otp: text() }); await post('verify_otp', { otp: text() });
+      mode('badauth'); await post('send_otp', {}); await post('send_otp', { purpose: 'login', lang: 'ar' }); mode('queued');
+      return strip(log.map(entry => entry?.[2]?.customer ? { ...entry[2], customer: 0 } : entry));
+    };
+    const now = await run('handlers'), before = await run('handlers0');
+    assert.equal(now, before);
+    assert.ok(before.split('"success":true').length > 9);
+    assert.equal(user(), ACCOUNT);
+    sql("DELETE FROM woodwork_settings WHERE setting_key IN ('calculator_otp_twilio_from', 'calculator_require_otp_verification')");
+  },
+  async 'switching either way does not lose a code already sent'() {
+    enable(); mode('delivered');
+    const first = client(); await first.send(); const whatsapp = code(); enable(0);
+    assert.equal((await first.verify(whatsapp)).success, true);
+    sql("REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('calculator_otp_twilio_from', '+15550000000')");
+    const second = client(); await second.send(); const text = sent().Body.match(/\d{6}/)[0]; enable();
+    assert.equal((await second.verify(text)).success, true);
+    sql("DELETE FROM woodwork_settings WHERE setting_key = 'calculator_otp_twilio_from'");
   },
   async 'limit, one phone: six quick tries pass, the seventh waits, email stays open'() {
     enable(); mode('delivered');
@@ -273,28 +374,6 @@ const tests = {
     await Promise.all(Array.from({ length: 12 }, () => { const user = client(); user.phone = phone; return user.send(); }));
     assert.equal(count() - before, 6);
     assert.equal(requests(`phone='${phone}'`), 6);
-  },
-  async 'today\'s SMS path: sign-in and calculators send, sign-in completes, both limited'() {
-    enable(0); mode('queued');
-    const old = { calculator_otp_twilio_sid: ACCOUNT, calculator_otp_twilio_token: TOKEN, calculator_otp_twilio_from: '+15550000000', calculator_require_otp_verification: '1' };
-    for (const [key, value] of Object.entries(old)) sql(`REPLACE INTO woodwork_settings (setting_key, setting_value) VALUES ('${key}', '${value}')`);
-    try {
-      const user = client(), reply = await user.send();
-      assert.equal(reply.success, true);
-      assert.ok(!('Channel' in sent()));
-      assert.equal((await user.verify(sent().Body.match(/\d{6}/)[0])).success, true);
-      const visitor = client();
-      for (let i = 0; i < 6; i++) assert.equal((await visitor.send('')).success, true);
-      const before = count(), refused = await visitor.send('');
-      assert.equal(refused.success, false);
-      assert.match(refused.message, /30 minutes\.$/, 'calculators have no email option to offer');
-      assert.equal(count(), before);
-      // An old token stops this path at once; email still works.
-      mode('badauth');
-      const stopped = client();
-      assert.equal((await stopped.send()).success, false); await stopped.send();
-      assert.equal((await stopped.post('/woodwork/handlers/send_email_otp.php', { name: 'Test User', phone: stopped.phone, email: 'a@example.com', lang: 'en' })).json.success, true);
-    } finally { sql(`DELETE FROM woodwork_settings WHERE setting_key IN ('${Object.keys(old).join("','")}')`); }
   },
 };
 let failed = 0;

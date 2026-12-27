@@ -1,11 +1,12 @@
 <?php
 // Deploys to /woodwork/includes/whatsapp_otp.php. Sign-in codes on WhatsApp through
-// Twilio Verify, which makes, sends and checks each code. The Twilio account and
-// token are the ones already saved in woodwork_settings; nothing secret lives here.
+// Twilio Verify, which makes, sends and checks each code. It signs in with its own API
+// key, or with the account and token in woodwork_settings when no key is saved.
+// Nothing secret lives in this file.
 declare(strict_types=1);
 
 defined('WHATSAPP_OTP_VERIFY') || define('WHATSAPP_OTP_VERIFY', 'https://verify.twilio.com/v2');
-defined('WHATSAPP_OTP_MESSAGING') || define('WHATSAPP_OTP_MESSAGING', 'https://messaging.twilio.com/v1');
+defined('WHATSAPP_OTP_MESSAGING') || define('WHATSAPP_OTP_MESSAGING', 'https://messaging.twilio.com');
 
 const WHATSAPP_OTP_SANDBOX = 'whatsapp:+14155238886';
 // Twilio keeps a code for ten minutes, and repeats the same code inside that time.
@@ -15,11 +16,16 @@ const WHATSAPP_OTP_ORDER = ['new', 'unknown', 'accepted', 'scheduled', 'queued',
 
 function whatsappOtpTables(PDO $pdo): void
 {
+    // Not in woodwork_settings: the admin backup exports that whole table.
     $pdo->exec("CREATE TABLE IF NOT EXISTS woodwork_whatsapp_verify (
         id TINYINT NOT NULL PRIMARY KEY,
         enabled TINYINT(1) NOT NULL DEFAULT 0,
         service_sid VARCHAR(64) NOT NULL DEFAULT '',
-        messaging_sid VARCHAR(64) NOT NULL DEFAULT ''
+        messaging_sid VARCHAR(64) NOT NULL DEFAULT '',
+        sender_sid VARCHAR(64) NOT NULL DEFAULT '',
+        account_sid VARCHAR(64) NOT NULL DEFAULT '',
+        api_key VARCHAR(64) NOT NULL DEFAULT '',
+        api_secret VARCHAR(128) NOT NULL DEFAULT ''
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS woodwork_otp_deliveries (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -37,14 +43,17 @@ function whatsappOtpTables(PDO $pdo): void
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
 
-/** @return array{enabled:int, service_sid:string, messaging_sid:string, account_sid:string, auth_token:string} */
+/** Columns of woodwork_whatsapp_verify; shared_* are the account and token of the existing settings page. */
+const WHATSAPP_OTP_FIELDS = ['service_sid', 'messaging_sid', 'sender_sid', 'account_sid', 'api_key', 'api_secret'];
+
+/** @return array<string, int|string> */
 function whatsappOtpRow(PDO $pdo): array
 {
-    $row = ['enabled' => 0, 'service_sid' => '', 'messaging_sid' => '', 'account_sid' => '', 'auth_token' => ''];
+    $row = ['enabled' => 0, 'shared_account' => '', 'shared_token' => ''] + array_fill_keys(WHATSAPP_OTP_FIELDS, '');
     try {
-        $saved = $pdo->query('SELECT enabled, service_sid, messaging_sid FROM woodwork_whatsapp_verify WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+        $saved = $pdo->query('SELECT enabled, ' . implode(', ', WHATSAPP_OTP_FIELDS) . ' FROM woodwork_whatsapp_verify WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
         if ($saved) $row = $saved + $row;
-        $names = ['calculator_otp_twilio_sid' => 'account_sid', 'calculator_otp_twilio_token' => 'auth_token'];
+        $names = ['calculator_otp_twilio_sid' => 'shared_account', 'calculator_otp_twilio_token' => 'shared_token'];
         foreach ($pdo->query("SELECT setting_key, setting_value FROM woodwork_settings WHERE setting_key IN ('" . implode("','", array_keys($names)) . "')") as $setting) {
             $row[$names[$setting['setting_key']]] = trim((string) $setting['setting_value']);
         }
@@ -55,12 +64,24 @@ function whatsappOtpRow(PDO $pdo): array
     return $row;
 }
 
-/** @return string[] names of the settings that are missing or malformed */
+/** An unfinished key counts as a key, so it never falls back to the token unnoticed. */
+function whatsappOtpHasKey(array $row): bool
+{
+    return $row['account_sid'] !== '' || $row['api_key'] !== '' || $row['api_secret'] !== '';
+}
+
+/** @return string[] names of the settings that are missing or malformed; login means neither a key nor a token is saved */
 function whatsappOtpProblems(array $row): array
 {
     $problems = [];
-    if (!preg_match('/^AC[0-9a-f]{32}$/iD', (string) $row['account_sid'])) $problems[] = 'account_sid';
-    if (!preg_match('/^[\x21-\x7e]{20,128}$/D', (string) $row['auth_token'])) $problems[] = 'auth_token';
+    if (whatsappOtpHasKey($row)) {
+        if (!preg_match('/^AC[0-9a-f]{32}$/iD', $row['account_sid'])) $problems[] = 'account_sid';
+        if (!preg_match('/^SK[0-9a-f]{32}$/iD', $row['api_key'])) $problems[] = 'api_key';
+        if (!preg_match('/^[\x21-\x7e]{20,128}$/D', $row['api_secret'])) $problems[] = 'api_secret';
+    } elseif (!preg_match('/^AC[0-9a-f]{32}$/iD', $row['shared_account']) || !preg_match('/^[\x21-\x7e]{20,128}$/D', $row['shared_token'])) {
+        $problems[] = 'login';
+    }
+    if ($row['sender_sid'] !== '' && !preg_match('/^XE[0-9a-f]{32}$/iD', $row['sender_sid'])) $problems[] = 'sender_sid';
     if (!preg_match('/^VA[0-9a-f]{32}$/iD', (string) $row['service_sid'])) $problems[] = 'service_sid';
     if (!preg_match('/^MG[0-9a-f]{32}$/iD', (string) $row['messaging_sid'])) $problems[] = 'messaging_sid';
     return $problems;
@@ -87,7 +108,7 @@ function whatsappOtpCall(array $config, string $url, ?array $post = null): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT => $post === null ? 8 : 15,
-        CURLOPT_USERPWD => $config['account_sid'] . ':' . $config['auth_token'],
+        CURLOPT_USERPWD => $config['api_key'] !== '' ? $config['api_key'] . ':' . $config['api_secret'] : $config['shared_account'] . ':' . $config['shared_token'],
     ]);
     if ($post !== null) {
         curl_setopt($ch, CURLOPT_POST, true);
@@ -205,31 +226,69 @@ function whatsappOtpVerify(PDO $pdo, string $localPhone, array $stored, string $
 }
 
 /**
- * Reads the two Twilio services without changing them.
- * @return string[] what still has to be fixed: login, service, messaging, sender, sandbox, virtual, link, length or network
+ * Reads the two Twilio services and the WhatsApp sender without changing them.
+ * issues: login, permission, account, service, messaging, sender, sandbox, virtual, pool, unknown, offline, link, length or network.
+ * @return array{issues:string[], sender:?array}
  */
 function whatsappOtpInspect(array $config): array
 {
+    $stop = function (array $reply, bool $first) {
+        if ($reply['http'] === 200 || $reply['http'] === 404) return null;
+        if ($reply['http'] !== 401 && $reply['http'] !== 403) return ['issues' => ['network'], 'sender' => null];
+        // 70051 also covers a restricted key that lacks a permission.
+        $refused = !$first || (int) ($reply['data']['code'] ?? 0) === 70051;
+        return ['issues' => [$refused ? 'permission' : 'login'], 'sender' => null];
+    };
     $service = whatsappOtpCall($config, whatsappOtpService($config));
-    if ($service['http'] === 401 || $service['http'] === 403) return ['login'];
-    if ($service['http'] !== 200 && $service['http'] !== 404) return ['network'];
-    $senders = whatsappOtpCall($config, WHATSAPP_OTP_MESSAGING . '/Services/' . rawurlencode($config['messaging_sid']) . '/ChannelSenders?PageSize=100');
-    if ($senders['http'] !== 200 && $senders['http'] !== 404) return ['network'];
+    if ($result = $stop($service, true)) return $result;
+    $pool = whatsappOtpCall($config, WHATSAPP_OTP_MESSAGING . '/v1/Services/' . rawurlencode($config['messaging_sid']) . '/ChannelSenders?PageSize=100');
+    if ($result = $stop($pool, false)) return $result;
+
     $issues = [];
-    if ($senders['http'] === 404) {
+    $senders = [];
+    if ($pool['http'] === 404) {
         $issues[] = 'messaging';
     } else {
-        $list = $senders['data']['senders'] ?? [];
-        $numbers = array_filter(array_column(is_array($list) ? $list : [], 'sender'), function ($sender) { return strpos((string) $sender, 'whatsapp:') === 0; });
-        if (!$numbers) $issues[] = 'sender';
-        elseif (!array_diff($numbers, [WHATSAPP_OTP_SANDBOX])) $issues[] = 'sandbox';
-        // Twilio does not support the +1 555 numbers that WhatsApp itself hands out.
-        elseif (preg_grep('/^whatsapp:\+1555\d{7}$/D', $numbers)) $issues[] = 'virtual';
+        foreach (is_array($pool['data']['senders'] ?? null) ? $pool['data']['senders'] : [] as $item) {
+            if (strpos((string) ($item['sender'] ?? ''), 'whatsapp:') === 0) $senders[(string) ($item['sid'] ?? '')] = (string) $item['sender'];
+        }
+        if (!$senders) $issues[] = 'sender';
+        elseif (!array_diff($senders, [WHATSAPP_OTP_SANDBOX])) $issues[] = 'sandbox';
     }
-    if ($service['http'] === 404) return array_merge(['service'], $issues);
-    if (($service['data']['whatsapp']['msg_service_sid'] ?? null) !== $config['messaging_sid']) $issues[] = 'link';
-    if ((int) ($service['data']['code_length'] ?? 0) !== 6) $issues[] = 'length';
-    return $issues;
+
+    $sender = null;
+    $numbers = $senders;
+    $sid = $config['sender_sid'] !== '' ? $config['sender_sid'] : (string) key($senders);
+    if ($sid !== '') {
+        $reply = whatsappOtpCall($config, WHATSAPP_OTP_MESSAGING . '/v2/Channels/Senders/' . rawurlencode($sid));
+        if ($result = $stop($reply, false)) return $result;
+        if ($reply['http'] === 404) {
+            $issues[] = 'unknown';
+        } else {
+            $data = $reply['data'];
+            $sender = [
+                'number' => (string) preg_replace('/^whatsapp:/', '', (string) ($data['sender_id'] ?? '')),
+                'status' => strtoupper((string) ($data['status'] ?? '')),
+                'name' => (string) ($data['profile']['name'] ?? ''),
+                'limit' => str_replace('Unavailable', '', (string) ($data['properties']['messaging_limit'] ?? '')),
+            ];
+            $numbers[] = 'whatsapp:' . $sender['number'];
+            if (!in_array($sender['status'], ['ONLINE', 'ONLINE:UPDATING'], true)) $issues[] = 'offline';
+            if ($senders && !isset($senders[$sid])) $issues[] = 'pool';
+        }
+    }
+    // Twilio does not support the +1 555 numbers that WhatsApp itself hands out.
+    if (preg_grep('/^whatsapp:\+1555\d{7}$/D', $numbers)) $issues[] = 'virtual';
+
+    if ($service['http'] === 404) {
+        array_unshift($issues, 'service');
+    } else {
+        $data = $service['data'];
+        if (whatsappOtpHasKey($config) && strcasecmp((string) ($data['account_sid'] ?? ''), $config['account_sid']) !== 0) $issues[] = 'account';
+        if (($data['whatsapp']['msg_service_sid'] ?? null) !== $config['messaging_sid']) $issues[] = 'link';
+        if ((int) ($data['code_length'] ?? 0) !== 6) $issues[] = 'length';
+    }
+    return ['issues' => $issues, 'sender' => $sender];
 }
 
 /** Points the Verify service at the WhatsApp sender, with the six digits the site asks for. */
@@ -239,7 +298,8 @@ function whatsappOtpLink(array $config): bool
     return $reply['http'] >= 200 && $reply['http'] < 300;
 }
 
-function whatsappOtpText(string $state, bool $arabic, bool $offerEmail, string $channel = 'whatsapp', int $code = 0): string
+/** $email is '' for no offer, 'here' on the sign-in page, or 'login' on a calculator, which has no email form. */
+function whatsappOtpText(string $state, bool $arabic, string $email, string $channel = 'whatsapp', int $code = 0): string
 {
     if ($state === 'delivered' && $channel !== 'whatsapp') {
         return $arabic ? 'وصل الرمز إلى جوالك برسالة نصية. أدخله هنا لإكمال الدخول.' : 'The code reached your phone by text message. Enter it here to continue.';
@@ -257,7 +317,8 @@ function whatsappOtpText(string $state, bool $arabic, bool $offerEmail, string $
             ? 'لم يصل الرمز. تأكد أن الرقم صحيح وعليه واتساب، ثم أعد الإرسال.'
             : 'The code was not delivered. Check that the number is correct and uses WhatsApp, then resend.';
     }
-    if ($offerEmail) $text .= $arabic ? ' ويمكنك استلام الرمز على بريدك الإلكتروني.' : ' You can also receive the code by email.';
+    if ($email === 'here') $text .= $arabic ? ' ويمكنك استلام الرمز على بريدك الإلكتروني.' : ' You can also receive the code by email.';
+    if ($email === 'login') $text .= $arabic ? ' أو سجّل الدخول من صفحة الدخول لتستلم الرمز على بريدك الإلكتروني.' : ' Or use the sign-in page to receive the code by email.';
     return $text;
 }
 
@@ -270,4 +331,33 @@ function whatsappOtpCheckText(string $result, bool $arabic): string
         'error' => ['تعذر التحقق من الرمز الآن. حاول مرة أخرى بعد قليل', 'Could not check the code now. Try again shortly'],
     ];
     return $texts[$result][$arabic ? 0 : 1];
+}
+
+/** Follows one message on a calculator page, in the line under the code field. */
+function whatsappOtpCalculatorScript(): string
+{
+    return <<<'HTML'
+<script>
+let whatsappCodeWatch = 0;
+async function watchWhatsappCode(delivery) {
+    const watch = ++whatsappCodeWatch, note = document.querySelector('#otp-section small');
+    const arabic = (document.documentElement.lang || 'ar').toLowerCase().startsWith('ar');
+    note.setAttribute('role', 'status');
+    note.textContent = arabic ? 'ننتظر تأكيد وصول الرمز إلى واتساب...' : 'Waiting for WhatsApp delivery confirmation...';
+    for (let i = 0; i < 20; i++) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        if (watch !== whatsappCodeWatch) return;
+        try {
+            const fd = new FormData();
+            fd.append('delivery', delivery);
+            fd.append('lang', arabic ? 'ar' : 'en');
+            const data = await (await fetch('../handlers/otp_status.php', { method: 'POST', body: fd })).json();
+            if (watch !== whatsappCodeWatch) return;
+            if (data.success && data.state !== 'pending') { note.textContent = data.message; return; }
+        } catch (e) { /* the next check may work */ }
+    }
+    if (watch === whatsappCodeWatch) note.textContent = arabic ? 'لم يتأكد وصول الرمز بعد. إذا وصلك فأدخله هنا، وإلا فأعد الإرسال.' : 'Delivery is not confirmed yet. Enter the code if it arrived, or resend it.';
+}
+</script>
+HTML;
 }
