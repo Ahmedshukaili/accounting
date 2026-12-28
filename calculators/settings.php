@@ -225,6 +225,20 @@ function settingsSave(PDO $pdo, array $in, array $files): void
     }
 
     $wanted = is_array($in['options'] ?? null) ? $in['options'] : [];
+    // designClean() drops a fitting name that is half written. Here the admin must hear about it.
+    foreach (DESIGN_KINDS as $kind => $info) {
+        foreach (designExtras($kind) as $key => $row) {
+            $pair = $wanted['extra_names'][$kind][$key] ?? null;
+            if ($pair === null) {
+                continue;
+            }
+            $ar = is_array($pair) && is_string($pair[0] ?? null) ? trim($pair[0]) : '';
+            $en = is_array($pair) && is_string($pair[1] ?? null) ? trim($pair[1]) : '';
+            if ($ar === '' || $en === '' || mb_strlen($ar) > 80 || mb_strlen($en) > 80) {
+                throw new SettingsInvalid('اكتب اسم التجهيز بالعربية والإنجليزية، حتى 80 حرفاً (' . $info['ar'] . '): ' . $row[1]);
+            }
+        }
+    }
     foreach (['under_2', 'from_2'] as $band) {
         $wanted['sliding'][$band] = settingsAmount($wanted['sliding'][$band] ?? '', 'إضافة الباب السحّاب') + 0;
     }
@@ -379,6 +393,79 @@ function settingsQuoteInput(array $in): array
     return $clean;
 }
 
+/**
+ * Registered customers with how they use the studio and calculators. Uses are counted
+ * from the day counting began; requests and calculator quotes cover every day.
+ */
+function settingsPeople(PDO $pdo): array
+{
+    $zones = ['Asia/Muscat' => 'عُمان', 'Asia/Riyadh' => 'السعودية'];
+    $people = ['since' => null, 'zone' => $zones[date_default_timezone_get()] ?? '', 'list' => []];
+    try {
+        $rows = $pdo->query('SELECT id, full_name, phone, email, created_at, last_login_at FROM woodwork_customers ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $error) {
+        error_log('design_settings people: ' . get_class($error));
+        return $people;
+    }
+    $by = [];
+    foreach ($rows as $row) {
+        $by[(int) $row['id']] = ['id' => (int) $row['id'], 'name' => (string) $row['full_name'], 'phone' => (string) $row['phone'], 'email' => (string) ($row['email'] ?? ''),
+            'joined' => $row['created_at'], 'login' => $row['last_login_at'], 'uses' => 0, 'places' => new stdClass(), 'first' => null, 'last' => null,
+            'requests' => 0, 'quotes' => 0, 'kinds' => new stdClass(), 'lastRequest' => null];
+    }
+    $later = static function (?string $a, ?string $b): ?string {
+        return $a === null || ($b !== null && $b > $a) ? $b : $a;
+    };
+    try {
+        foreach ($pdo->query('SELECT customer_id, place, uses, first_used_at, last_used_at FROM woodwork_customer_uses') as $use) {
+            $id = (int) $use['customer_id'];
+            $people['since'] = $people['since'] === null || $use['first_used_at'] < $people['since'] ? $use['first_used_at'] : $people['since'];
+            if (!isset($by[$id])) {
+                continue;
+            }
+            $by[$id]['uses'] += (int) $use['uses'];
+            $by[$id]['places']->{$use['place']} = (int) $use['uses'];
+            $by[$id]['first'] = $by[$id]['first'] === null || $use['first_used_at'] < $by[$id]['first'] ? $use['first_used_at'] : $by[$id]['first'];
+            $by[$id]['last'] = $later($by[$id]['last'], $use['last_used_at']);
+        }
+    } catch (Throwable $error) {
+        // No customer has opened a page since counting began.
+    }
+    try {
+        foreach ($pdo->query('SELECT customer_id, kind, COUNT(*) AS n, MAX(created_at) AS last FROM studio_requests GROUP BY customer_id, kind') as $request) {
+            $id = (int) $request['customer_id'];
+            if (!isset($by[$id])) {
+                continue;
+            }
+            $by[$id]['requests'] += (int) $request['n'];
+            $by[$id]['kinds']->{$request['kind']} = (int) $request['n'];
+            $by[$id]['lastRequest'] = $later($by[$id]['lastRequest'], $request['last']);
+        }
+    } catch (Throwable $error) {
+        // No drawing requests yet.
+    }
+    try {
+        // Calculator quotes keep the customer's id in user_id.
+        // An approved studio quote is copied here too; those copies are left out, as the drawing request already counts.
+        foreach ($pdo->query('SELECT user_id, COUNT(*) AS n, MAX(created_at) AS last FROM woodwork_quotes WHERE user_id IS NOT NULL AND details NOT LIKE \'%"_studio"%\' GROUP BY user_id') as $quote) {
+            $id = (int) $quote['user_id'];
+            if (isset($by[$id])) {
+                $by[$id]['quotes'] = (int) $quote['n'];
+                $by[$id]['lastQuote'] = $quote['last'];
+            }
+        }
+    } catch (Throwable $error) {
+        // No calculator quotes yet.
+    }
+    foreach ($by as $person) {
+        $person['lastQuote'] = $person['lastQuote'] ?? null;
+        // The latest sign of the customer: a counted visit, a sign-in, a request or a quote.
+        $person['seen'] = $later($later($later($person['last'], $person['login']), $person['lastRequest']), $person['lastQuote']);
+        $people['list'][] = $person;
+    }
+    return $people;
+}
+
 function settingsSwitches(array $rows): array
 {
     $on = [];
@@ -455,12 +542,13 @@ $options['names'] = array_map(static function (array $names) {
 }, $options['names']);
 $extras = [];
 foreach (DESIGN_KINDS as $kind => $info) {
-    foreach (designExtras($kind) as $key => list($group, $ar, , $unit, , $link, $part)) {
+    foreach (designExtras($kind) as $key => list($group, $ar, $en, $unit, , $link, $part)) {
         // The mirror door has its own field, in the cabinet prices.
         if ($key !== 'mirror_door') {
-            $extras[$kind][] = ['key' => $key, 'group' => $group, 'name' => $ar, 'unit' => $unit, 'link' => array_slice($link, 0, 2), 'part' => $part];
+            $extras[$kind][] = ['key' => $key, 'group' => $group, 'name' => $ar, 'en' => $en, 'unit' => $unit, 'link' => array_slice($link, 0, 2), 'part' => $part];
         }
     }
+    $options['extra_names'][$kind] = (object) $options['extra_names'][$kind];
     $options['extras'][$kind] = (object) $options['extras'][$kind];
 }
 $data = [
@@ -468,11 +556,11 @@ $data = [
     'token' => $token, 'stamp' => settingsStamp($rows), 'kinds' => DESIGN_KINDS, 'groups' => $groups, 'lists' => $lists, 'unsaved' => $unsaved,
     'cabinet' => ['base_price' => (string) ($saved['cabinet']['base_price'] ?? ''), 'mirror_door_price' => (string) ($saved['cabinet']['mirror_door_price'] ?? '')],
     'options' => $options, 'bounds' => $bounds, 'sizes' => $sizeNames, 'maps' => $mapGroups, 'switches' => settingsSwitches($rows), 'quotes' => settingsQuotes($rows),
-    'catalogue' => designCatalogue(), 'depths' => DESIGN_DEPTHS,
+    'catalogue' => designCatalogue(), 'depths' => DESIGN_DEPTHS, 'people' => settingsPeople($pdo),
 ];
 ?><!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>إعدادات الحاسبات | خشب سنديان</title>
+<title>إعدادات الاستوديو والحاسبات | خشب سنديان</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -508,15 +596,28 @@ select{unicode-bidi:plaintext;text-overflow:ellipsis}bdi{white-space:nowrap}inpu
 .save{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid #e3d8c6;padding:12px 20px;display:flex;gap:14px;align-items:center;justify-content:center;z-index:4}
 .save button{min-height:46px;padding:8px 30px;border:0;border-radius:2px;background:#342218;color:#fff;font:700 16px Tajawal,sans-serif;cursor:pointer}.save button:disabled{opacity:.45;cursor:default}
 .save p{margin:0}.save .bad{color:#8d2b18}.save .good{color:#1c6a4c}
+.jumps{position:sticky;top:58px;z-index:2;display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:-18px 0 12px;background:#f6f2ea}
+.jumps button{flex:none;min-height:38px;padding:4px 14px;border:1px solid #d3c4ab;border-radius:20px;background:#fff;color:inherit;font:500 14px Tajawal,sans-serif;cursor:pointer}
+.jumps button:hover{background:#efe4d2}section{scroll-margin-top:112px}
+.parts{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.parts button{min-height:38px;padding:4px 14px;border:1px solid #d3c4ab;border-radius:2px;background:#fff;color:inherit;font:500 14px Tajawal,sans-serif;cursor:pointer}
+.parts [aria-pressed=true]{background:#342218;border-color:#342218;color:#fff}
+#page .extras{grid-template-columns:minmax(0,1fr)}
+.extras .fit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 130px;gap:3px 10px;align-items:center;padding:8px 0;border-top:1px solid #efe8dc}
+.extras .fit small{grid-column:1/-1;color:#6b5846;font-size:13px}
+.extras .fit input{min-height:38px;padding:5px 9px}.extras .fit .open input[inputmode]{border-color:#c98a3a;background:#fff9ee}.extras .fit.changed .names input{border-color:#8a6a2f}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}.tile{background:#f6f2ea;border:1px solid #e3d8c6;padding:10px 12px}.tile b{display:block;font-size:24px}.tile span{font-size:14px;color:#6b5846}
+.people td{font-size:15px}.people td small{display:block;color:#6b5846;font-size:13px;white-space:normal}.people .n{text-align:center;white-space:nowrap}.people td:first-child{min-width:170px}.people th button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:0;text-decoration:underline dotted}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.tools input,.tools select{width:auto;min-width:200px}
 :focus-visible{outline:3px solid #c4a35a;outline-offset:1px}
-@media(max-width:760px){main{padding:12px 10px 130px}section{padding:14px 12px}.tabs{padding:8px 10px}
+@media(max-width:760px){.jumps{top:58px;margin:-14px 0 10px}.extras .fit{grid-template-columns:minmax(0,1fr) 110px}.extras .fit input[dir=ltr]{grid-column:1/-1;grid-row:2}.extras .fit input[inputmode]{grid-column:2;grid-row:1}.tools input,.tools select{width:100%}
+.people thead{display:none}.people tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:12px 0;border-top:1px solid #e3d8c6}.people td{border:0;padding:0;text-align:start!important}.people td:first-child{grid-column:1/-1}.people td[data-label]::before{content:attr(data-label) ': ';color:#6b5846;font-size:13px}main{padding:12px 10px 130px}section{padding:14px 12px}.tabs{padding:8px 10px}
 .options thead{display:none}.options tr{display:grid;grid-template-columns:76px 60px minmax(0,1fr) 40px;gap:8px;padding:12px 0;border-top:1px solid #e3d8c6}
 .options td{border:0;padding:0;width:auto!important}.options .name{grid-column:3/5}.options .about{grid-column:1/-1}.options .money{grid-column:1/3}.options .size{grid-column:span 2}.options .mid{text-align:start;grid-column:3}.options .mid:last-child{grid-column:4;align-self:end}
 .options td[data-label]::before{content:attr(data-label);display:block;font-size:13px;color:#6b5846}
 .limits th,.limits td{padding:4px 3px;font-size:14px}.limits input{padding:6px 5px}.finishes,.extras{grid-template-columns:minmax(0,1fr)}.colours thead{display:none}.colours tr{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr);gap:6px 10px;padding:12px 0;border-top:1px solid #e3d8c6}.colours td{border:0;padding:0;width:auto!important}.colours td:nth-child(4){grid-column:2/3}.colours td:last-child{display:flex;gap:8px;align-items:center;text-align:start}.colours td:last-child::after{content:'ظاهر'}.fields label{width:100%}
 .save{flex-wrap:wrap;gap:6px 14px;padding:10px}}
 </style></head><body>
-<header><h1>إعدادات الحاسبات</h1><a href="studio.php">الاستوديو</a><a href="admin_settings.php">إعدادات النجارة</a></header>
+<header><h1>إعدادات الاستوديو والحاسبات</h1><a href="studio.php">الاستوديو</a><a href="studio_requests.php">طلبات اللوحات</a><a href="admin_settings.php">إعدادات النجارة</a></header>
 <div class="tabs" role="tablist" id="tabs"></div>
 <main id="page"></main>
 <div class="save"><p id="status" role="status">كل تعديل هنا يظهر في الحاسبات والاستوديو بعد الحفظ.</p><button type="button" id="save" disabled>احفظ</button></div>
@@ -567,7 +668,9 @@ function optionTable(kind, field) {
   }));
   fill();
   const heads = ['الترتيب', '', 'الاسم', ...(sized ? ['العرض سم', 'الارتفاع سم'] : ['الوصف']), units[group.unit], 'ظاهر', ''];
-  return card(group.ar, data.unsaved.includes(kind + '|' + field) ? 'هذه قيم مبدئية من البرنامج لم تُحفظ بعد. تُحفظ عندما تعدّل فيها.' : '',
+  const many = field === 'features' || field === 'accessories';
+  return card(group.ar, [many ? 'غيّر الاسم أو الوصف هنا كما تريد، وأضف خياراً أو احذف خياراً. الاسم الجديد يظهر للعميل في الحاسبة بعد الحفظ، والعروض المحفوظة سابقاً تحتفظ بالاسم القديم.' : '',
+    data.unsaved.includes(kind + '|' + field) ? 'هذه قيم مبدئية من البرنامج لم تُحفظ بعد. تُحفظ عندما تعدّل فيها.' : ''].filter(Boolean).join(' '),
     h('table', { className: 'options' }, h('thead', {}, h('tr', {}, heads.map(name => h('th', {}, name)))), body),
     h('button', { type: 'button', className: 'add', onclick: () => { rows.push({ key: 'new' + ++made, name: '', description: '', price: '', hidden: false, ...(sized ? { width: '', height: '' } : {}) }); touch(); fill(); body.lastChild.querySelector('.name input').focus(); } }, 'أضف خياراً'));
 }
@@ -577,24 +680,43 @@ function extraFields(kind) {
   const names = { each: 'للقطعة', drawer: 'للدرج', door: 'للباب', leaf: 'للضلفة', pane: 'للوح', bay: 'للوحدة', metre: 'للمتر الطولي', once: 'مرة واحدة' };
   const linkedPrice = ({ link: [field, key] }) => field && !data.unsaved.includes(kind + '|' + field) ? lists[kind][field].find(item => item.key === key && +item.price > 0) : null;
   const list = data.extras[kind], groups = [...new Set(list.map(row => row.group))];
-  const body = groups.map(group => [h('h3', {}, group), h('div', { className: 'extras' }, list.filter(row => row.group === group).map(row => {
-    const about = h('small'), input = number(own[row.key], v => v === '' ? delete own[row.key] : own[row.key] = v, row.name), label = h('label', {}, h('span', {}, row.name, about), input);
-    fields.push(() => {
-      const from = linkedPrice(row), set = own[row.key] !== undefined;
-      input.placeholder = from ? from.price : row.part ? main : 'بلا سعر';
-      about.textContent = 'ر.ع ' + names[row.unit] + (set ? +own[row.key] === 0 ? ' · ضمن السعر' : '' : from ? ' · من «' + from.name + '»' : '');
-      label.classList.toggle('open', !set && !from && !row.part);
-    });
-    return label;
-  }))]);
+  const renamed = options.extra_names[kind], nameOf = row => renamed[row.key]?.[0] || row.name;
+  let part = 'all';
+  const bar = h('div', { className: 'parts' }), body = h('div');
+  const show = () => {
+    bar.replaceChildren(...['all', ...groups].map(group => h('button', { type: 'button', 'aria-pressed': String(group === part), onclick: () => { part = group; show(); } },
+      group === 'all' ? 'الكل (' + list.length + ')' : group + ' (' + list.filter(row => row.group === group).length + ')')));
+    body.replaceChildren(...groups.filter(group => part === 'all' || group === part).map(group => [h('h3', {}, group), h('div', { className: 'extras' }, list.filter(row => row.group === group).map(row => {
+      const about = h('small'), input = number(own[row.key], v => v === '' ? delete own[row.key] : own[row.key] = v, 'سعر ' + nameOf(row));
+      // A name is kept only when it differs from the built-in one, so restoring the old name removes the change.
+      const name = (j, value) => {
+        const pair = [0, 1].map(k => renamed[row.key]?.[k] ?? [row.name, row.en][k]);
+        pair[j] = value;
+        pair[0].trim() === row.name && pair[1].trim() === row.en ? delete renamed[row.key] : renamed[row.key] = pair;
+        box.classList.toggle('changed', !!renamed[row.key]);
+      };
+      const box = h('div', { className: 'fit' + (renamed[row.key] ? ' changed' : '') },
+        text(nameOf(row), v => name(0, v), { ariaLabel: 'اسم التجهيز بالعربية', placeholder: row.name, maxLength: 80, title: 'الاسم الأصلي: ' + row.name }),
+        text(renamed[row.key]?.[1] || row.en, v => name(1, v), { ariaLabel: 'اسم التجهيز بالإنجليزية', placeholder: row.en, maxLength: 80, dir: 'ltr', title: 'الاسم الأصلي: ' + row.en }),
+        input, about);
+      fields.push(() => {
+        const from = linkedPrice(row), set = own[row.key] !== undefined;
+        input.placeholder = from ? from.price : row.part ? main : 'بلا سعر';
+        about.textContent = 'ر.ع ' + names[row.unit] + (set ? +own[row.key] === 0 ? ' · ضمن السعر' : '' : from ? ' · من «' + from.name + '»' : '') + (renamed[row.key] ? ' · الاسم الأصلي: ' + row.name : '');
+        box.classList.toggle('open', !set && !from && !row.part);
+      });
+      return box;
+    }))]).flat());
+    refresh();
+  };
   const note = h('p', { className: 'hint' });
   refresh = () => {
     fields.forEach(fill => fill());
     const open = list.filter(row => own[row.key] === undefined && !row.part && !linkedPrice(row)).length;
     note.textContent = open ? 'بلا سعر حتى الآن: ' + open + '. تظهر في الفاتورة باسمها، ولا تدخل في الإجمالي.' : 'كل التجهيزات لها سعر أو ضمن السعر الأساسي.';
   };
-  refresh();
-  return card('تجهيزات الاستوديو وأسعارها', 'كل ما يختاره العميل في الاستوديو يُعدّ من الرسم ويُضرب في سعره هنا، ويظهر في الفاتورة التقديرية. اترك الحقل فارغاً ليُستخدم المكتوب فيه بلون باهت، واكتب 0 إن كان ضمن السعر.', note, ...body.flat());
+  show();
+  return card('تجهيزات الاستوديو وأسعارها', 'كل ما يختاره العميل في الاستوديو يُعدّ من الرسم ويُضرب في سعره هنا، ويظهر في الفاتورة التقديرية. اترك حقل السعر فارغاً ليُستخدم المكتوب فيه بلون باهت، واكتب 0 إن كان ضمن السعر. لتغيير اسم تجهيز اكتب الاسم الجديد بالعربية والإنجليزية، ويظهر الاسم الجديد في الفواتير وعروض الأسعار بعد الحفظ.', bar, note, body);
 }
 function limitTable(kind) {
   const limits = options.limits[kind], bounds = data.bounds[kind];
@@ -660,14 +782,60 @@ function general() {
     h('div', { className: 'fields' }, h('label', { style: 'width:320px;max-width:100%' }, 'بريد مسؤول الحاسبة', text(quotes.admin_notification_email, set('admin_notification_email'), { type: 'email', dir: 'ltr', autocomplete: 'off' }))),
     h('label', { className: 'check', style: 'margin-top:8px' }, box('calculator_email_admin_on_quote'), 'أرسل بريداً أيضاً عند حفظ عرض سعر جديد من الحاسبة'))];
 }
+/** Registered customers: totals, then one row each with visits, requests and the last sign of use. */
+function people() {
+  const all = data.people.list, day = 86400000, now = Date.now(), at = value => value ? new Date(value.replace(' ', 'T')).getTime() : 0;
+  // Times are shown as the server keeps them, in its own clock (Oman time on the site).
+  const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const when = value => { if (!value) return '–'; const [d, t] = value.split(' '), [y, m, day] = d.split('-').map(Number), [hh, mm] = t.split(':').map(Number); return `${day} ${months[m - 1]} ${y}، ${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'ص' : 'م'}`; };
+  const placeNames = { studio: 'الاستوديو', ...Object.fromEntries(Object.entries(kinds).map(([key, info]) => [key, 'حاسبة ' + info.ar])) };
+  const week = all.filter(p => now - at(p.seen) < 7 * day).length, month = all.filter(p => now - at(p.joined) < 30 * day).length;
+  const tiles = [[all.length, 'مستخدم مسجّل'], [month, 'سجّلوا في آخر 30 يوماً'], [week, 'ظهروا في آخر 7 أيام'], [all.filter(p => !p.seen).length, 'لم يدخلوا بعد التسجيل'],
+    [all.reduce((n, p) => n + p.uses, 0), 'زيارة للاستوديو والحاسبات'], [all.reduce((n, p) => n + p.requests, 0), 'طلب لوحات'], [all.reduce((n, p) => n + p.quotes, 0), 'عرض سعر من الحاسبة']];
+  let find = '', order = 'seen', show = 'all';
+  const search = h('input', { type: 'search', placeholder: 'ابحث بالاسم أو الجوال أو البريد', ariaLabel: 'بحث', oninput: e => { find = e.target.value.trim(); fill(); } });
+  const filter = h('select', { ariaLabel: 'اعرض', onchange: e => { show = e.target.value; fill(); } }, [['all', 'كل المستخدمين'], ['week', 'ظهروا في آخر 7 أيام'], ['month', 'ظهروا في آخر 30 يوماً'], ['asked', 'أرسلوا طلب لوحات'], ['never', 'لم يدخلوا بعد التسجيل']].map(([key, name]) => h('option', { value: key }, name)));
+  const body = h('tbody'), count = h('p', { className: 'hint' });
+  const columns = [['name', 'المستخدم'], ['joined', 'التسجيل'], ['uses', 'الزيارات'], ['requests', 'طلبات اللوحات'], ['quotes', 'عروض الحاسبة'], ['seen', 'آخر ظهور']];
+  const fill = () => {
+    const digits = find.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    const rows = all.filter(p => (!find || (p.name + ' ' + p.phone + ' ' + p.email).includes(find) || digits && p.phone.includes(digits))
+      && (show === 'all' || show === 'week' && now - at(p.seen) < 7 * day || show === 'month' && now - at(p.seen) < 30 * day || show === 'asked' && p.requests > 0 || show === 'never' && !p.seen))
+      .sort((a, b) => order === 'name' ? a.name.localeCompare(b.name, 'ar') : ['joined', 'seen'].includes(order) ? at(b[order]) - at(a[order]) || b.id - a.id : b[order] - a[order] || b.id - a.id);
+    count.textContent = rows.length === all.length ? all.length + ' مستخدم' : rows.length + ' من ' + all.length;
+    body.replaceChildren(...rows.map(p => {
+      const places = Object.entries(p.places).map(([place, n]) => (placeNames[place] || place) + ' ' + n).join('، ');
+      const asked = Object.entries(p.kinds).map(([kind, n]) => (kinds[kind]?.ar || kind) + ' ' + n).join('، ');
+      return h('tr', {}, h('td', {}, h('b', {}, p.name || 'بلا اسم'), h('small', { dir: 'ltr', style: 'text-align:end' }, p.phone + (p.email ? ' · ' + p.email : ''))),
+        h('td', { 'data-label': 'التسجيل' }, when(p.joined)),
+        h('td', { className: 'n', 'data-label': 'الزيارات' }, String(p.uses), places && h('small', {}, places)),
+        h('td', { className: 'n', 'data-label': 'طلبات اللوحات' }, String(p.requests), asked && h('small', {}, asked)),
+        h('td', { className: 'n', 'data-label': 'عروض الحاسبة' }, String(p.quotes)),
+        h('td', { 'data-label': 'آخر ظهور' }, when(p.seen), p.login && h('small', {}, 'آخر دخول: ' + when(p.login))));
+    }));
+    if (!rows.length) body.replaceChildren(h('tr', {}, h('td', { colSpan: 6 }, all.length ? 'لا يوجد مستخدم بهذه الصفات.' : 'لا يوجد مستخدم مسجّل بعد.')));
+  };
+  fill();
+  const since = data.people.since ? 'بدأ عدّ الزيارات في ' + when(data.people.since) + '. ' : 'لم تُسجَّل زيارة بعد. ';
+  return [card('المستخدمون المسجّلون', since + 'تُحسب الزيارة مرة واحدة لكل صفحة خلال نصف ساعة. «آخر ظهور» هو آخر زيارة أو دخول أو طلب. طلبات اللوحات وعروض الحاسبة محسوبة من البداية. ' + (data.people.zone ? 'الأوقات بتوقيت ' + data.people.zone + '.' : 'الأوقات بتوقيت الخادم.'),
+    h('div', { className: 'tiles' }, tiles.map(([n, name]) => h('div', { className: 'tile' }, h('b', {}, String(n)), h('span', {}, name)))),
+    h('div', { className: 'tools' }, search, filter), count,
+    h('table', { className: 'people' }, h('thead', {}, h('tr', {}, columns.map(([key, name]) => h('th', {}, h('button', { type: 'button', title: 'رتّب حسب ' + name, onclick: () => { order = key; fill(); } }, name))))), body))];
+}
 function draw() {
-  const tabs = [...Object.entries(kinds).map(([key, info]) => [key, info.ar]), ['general', 'العروض والأسعار الظاهرة']];
+  const tabs = [...Object.entries(kinds).map(([key, info]) => [key, info.ar]), ['general', 'العروض والأسعار الظاهرة'], ['people', 'المستخدمون']];
   document.getElementById('tabs').replaceChildren(...tabs.map(([key, name]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(key === tab), onclick: () => { tab = key; draw(); scrollTo(0, 0); } }, name)));
   refresh = () => {};
   if (tab === 'general') { page.replaceChildren(...general()); return; }
+  if (tab === 'people') { page.replaceChildren(...people()); return; }
   const extra = tab === 'closet' ? card('أسعار إضافية', 'سعر الأساس يُضاف إلى سعر الخشب لكل متر مربع. باب المرآة يُحسب من رسم الاستوديو، واتركه فارغاً إن لم يكن له سعر.', h('div', { className: 'fields' }, h('label', {}, 'سعر الأساس، ر.ع للمتر المربع', number(data.cabinet.base_price, v => data.cabinet.base_price = v)), h('label', {}, 'باب المرآة، ر.ع للباب', number(data.cabinet.mirror_door_price, v => data.cabinet.mirror_door_price = v))))
     : tab === 'interior-door' ? card('إضافة الباب السحّاب', 'تُضاف مرة واحدة في الاستوديو والحاسبة.', h('div', { className: 'fields' }, h('label', {}, 'عرض أقل من 200 سم، ر.ع', number(options.sliding.under_2, v => options.sliding.under_2 = v)), h('label', {}, 'عرض 200 سم أو أكثر، ر.ع', number(options.sliding.from_2, v => options.sliding.from_2 = v)))) : null;
-  page.replaceChildren(...[...Object.keys(groups[tab]).map(field => optionTable(tab, field)), extra, extraFields(tab), limitTable(tab), defaultFields(tab), mapFields(tab)].filter(Boolean));
+  const many = tab.endsWith('door') ? 'features' : 'accessories';
+  const sections = [...Object.keys(groups[tab]).map(field => [field === many ? 'المميزات والإكسسوارات' : groups[tab][field].ar, optionTable(tab, field)]),
+    ...(extra ? [['أسعار إضافية', extra]] : []), ['تجهيزات الاستوديو', extraFields(tab)], ['المقاسات', limitTable(tab)], ...(defaultFields(tab) ? [['البداية', defaultFields(tab)]] : []), ['ألوان الرسم', mapFields(tab)]];
+  sections.forEach(([name, section], i) => section.id = 'part-' + i);
+  const jumps = h('nav', { className: 'jumps', ariaLabel: 'أقسام الصفحة' }, sections.map(([name, section]) => h('button', { type: 'button', onclick: () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, name)));
+  page.replaceChildren(jumps, ...sections.map(([, section]) => section));
 }
 async function session() {
   try { return await (await fetch(location.pathname + '?token=1', { cache: 'no-store', redirect: 'error' })).json(); } catch { return {}; }
@@ -694,7 +862,7 @@ saveButton.onclick = async () => {
   saveButton.disabled = false; status.className = 'bad'; status.textContent = reply.message;
 };
 addEventListener('beforeunload', event => { if (dirty) event.preventDefault(); });
-if (kinds[location.hash.slice(1)] || location.hash === '#general') tab = location.hash.slice(1);
+if (kinds[location.hash.slice(1)] || location.hash === '#general' || location.hash === '#people') tab = location.hash.slice(1);
 try { const back = sessionStorage.getItem('design-settings-tab'); if (back) { tab = back; sessionStorage.removeItem('design-settings-tab'); status.className = 'good'; status.textContent = 'حُفظت التعديلات، وتظهر الآن في الحاسبات والاستوديو.'; } } catch {}
 draw();
 </script></body></html>

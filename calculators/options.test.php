@@ -70,6 +70,12 @@ $same($rows['tap_gold'][2], 'خلاط ذهبي (500)');
 $rows = $states(['oven' => 100, 'hood_1' => 0, 'base_drawer' => 4]);
 $same([$rows['oven'][1], $rows['hood_1'][0], $rows['base_drawer'][1]], [200.0, 'included', 24.0]);
 $same(designExtraLines('closet', 'x', designDefaults(), []), []);
+// A fitting management renamed shows its new names, with the count; a half-written or unchanged name does not replace the built-in one.
+$renamed = designClean(['extra_names' => ['kitchen' => ['oven' => [' فرن كهربائي ', 'Electric oven'], 'fridge' => ['ثلاجة', ''], 'freezer' => ['فريزر', 'Freezer'], 'garage' => ['x', 'y']], 'garage' => ['oven' => ['a', 'b']]]]);
+$same($renamed['extra_names'], ['kitchen' => ['oven' => ['فرن كهربائي', 'Electric oven']], 'closet' => [], 'interior-door' => [], 'exterior-door' => []]);
+$same(array_map(static function (array $row): array { return [$row['ar'], $row['en']]; }, designExtraLines('kitchen', ['oven' => 2, 'fridge' => 1], $renamed, $saved)), [['فرن كهربائي (2)', 'Electric oven (2)'], ['ثلاجة', 'Fridge']]);
+$same(designExtraName(designDefaults(), 'closet', 'safe'), ['خزنة صغيرة', 'Small safe']);
+$same(designClean($renamed), $renamed);
 $same(designClean(['extras' => ['kitchen' => ['oven' => -1, 'x' => 4, 'fridge' => 'abc', 'bin' => '7.5'], 'garage' => ['x' => 1]]])['extras'],
     ['kitchen' => ['bin' => 7.5], 'closet' => [], 'interior-door' => [], 'exterior-door' => []]);
 foreach (array_keys(DESIGN_KINDS) as $kind) {

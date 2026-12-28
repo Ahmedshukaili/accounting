@@ -143,6 +143,8 @@ function designDefaults(): array
         'show' => ['glass' => true, 'sliding' => true],
         // Management's own amounts for the studio's fittings: product => key => amount. Blank uses designExtras()'s link.
         'extras' => ['kitchen' => [], 'closet' => [], 'interior-door' => [], 'exterior-door' => []],
+        // Names management gave the studio's fittings, in place of designExtras()'s: product => key => [Arabic, English].
+        'extra_names' => ['kitchen' => [], 'closet' => [], 'interior-door' => [], 'exterior-door' => []],
     ];
 }
 
@@ -338,7 +340,8 @@ function designExtraLinked(array $saved, string $kind, array $link): ?float
 function designExtraLines(string $kind, $counts, array $options, array $saved): array
 {
     $lines = [];
-    foreach (is_array($counts) ? designExtras($kind) : [] as $key => list(, $ar, $en, $unit, $show, $link, $part)) {
+    foreach (is_array($counts) ? designExtras($kind) : [] as $key => list(, , , $unit, $show, $link, $part)) {
+        list($ar, $en) = designExtraName($options, $kind, $key);
         $count = $counts[$key] ?? null;
         if (!is_int($count) && !is_float($count) || !is_finite((float) $count) || $count <= 0) {
             continue;
@@ -481,9 +484,58 @@ function designClean($saved): array
             if (is_numeric($amount) && $amount >= 0 && $amount < 1000000) {
                 $base['extras'][$kind][$key] = $amount + 0;
             }
+            $pair = $saved['extra_names'][$kind][$key] ?? null;
+            $ar = is_array($pair) && is_string($pair[0] ?? null) ? trim($pair[0]) : '';
+            $en = is_array($pair) && is_string($pair[1] ?? null) ? trim($pair[1]) : '';
+            // A name left as it was, or half written, keeps the built-in one.
+            if ($ar !== '' && $en !== '' && [$ar, $en] !== [$row[1], $row[2]]) {
+                $base['extra_names'][$kind][$key] = [mb_substr($ar, 0, 80), mb_substr($en, 0, 80)];
+            }
         }
     }
     return $base;
+}
+
+/** The Arabic and English names of one fitting, as management named it or as built in. */
+function designExtraName(array $options, string $kind, string $key): array
+{
+    $row = designExtras($kind)[$key];
+    return $options['extra_names'][$kind][$key] ?? [$row[1], $row[2]];
+}
+
+/**
+ * Counts one opening of the studio or a calculator by a signed-in customer, for the
+ * users list in the settings. Opening the same page again within half an hour is the
+ * same visit. It never stops the page: a failure is only logged.
+ */
+function designNoteUse(PDO $pdo, int $customer, string $place): void
+{
+    static $ready = false;
+    $places = ['studio', 'kitchen', 'closet', 'interior-door', 'exterior-door'];
+    if ($customer <= 0 || !in_array($place, $places, true)) {
+        return;
+    }
+    try {
+        $now = time();
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            if ($now - (int) ($_SESSION['design_use'][$place] ?? 0) < 1800) {
+                return;
+            }
+            $_SESSION['design_use'][$place] = $now;
+        }
+        if (!$ready) {
+            $pdo->exec('CREATE TABLE IF NOT EXISTS woodwork_customer_uses (
+                customer_id INT NOT NULL, place VARCHAR(20) NOT NULL, uses INT NOT NULL DEFAULT 0,
+                first_used_at DATETIME NOT NULL, last_used_at DATETIME NOT NULL,
+                PRIMARY KEY (customer_id, place), KEY idx_last_used (last_used_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+            $ready = true;
+        }
+        $pdo->prepare('INSERT INTO woodwork_customer_uses (customer_id, place, uses, first_used_at, last_used_at) VALUES (?, ?, 1, NOW(), NOW())
+            ON DUPLICATE KEY UPDATE uses = uses + 1, last_used_at = NOW()')->execute([$customer, $place]);
+    } catch (Throwable $error) {
+        error_log('design use: ' . get_class($error));
+    }
 }
 
 function designOptions(PDO $pdo): array
@@ -573,6 +625,10 @@ function designStudioSettings(PDO $pdo): array
     defined('ADMIN_SETTINGS') || define('ADMIN_SETTINGS', false);
     require_once __DIR__ . '/../admin/functions/pricing_functions.php';
     $options = designOptions($pdo);
+    // Only a signed-in customer reaches this point on the customer's studio; management's studio has no customer.
+    if (!defined('SINDIAN_STUDIO_ADMIN') && isset($GLOBALS['wwCustomer']['id'])) {
+        designNoteUse($pdo, (int) $GLOBALS['wwCustomer']['id'], 'studio');
+    }
     $doors = getDoorDimensionLimits($pdo);
     $limits = [];
     $defaults = [];

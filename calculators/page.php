@@ -18,6 +18,7 @@ header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');
 
 $kind = $calculator;
+designNoteUse($pdo, (int) $wwCustomer['id'], $kind);
 $context = calculatorContext($pdo, $kind);
 $options = $context['options'];
 $catalogue = designCatalogue();
