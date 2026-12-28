@@ -1,0 +1,65 @@
+/* Wardrobe capacity panel and drawing handles. */
+#cabinet [data-handle] {display:inline;touch-action:none;outline:none}
+#cabinet .side18 {cursor:ew-resize}
+#cabinet .level18 {cursor:ns-resize}
+#cabinet [data-handle] :is(.tag18,.edge18) {visibility:hidden;pointer-events:none}
+#cabinet [data-handle] .grip18 {opacity:.9}
+#cabinet [data-handle]:is(:hover,:focus-visible,.drag18) :is(.tag18,.edge18) {visibility:visible}
+#cabinet:has(.drag18) [data-handle]:not(.drag18) :is(.tag18,.edge18,.grip18) {visibility:hidden}
+#cabinet [data-handle]:is(:focus-visible,.drag18) .grip18 {opacity:1}
+#cabinet [data-handle]:is(:hover,:focus-visible,.drag18) .grip18 rect {fill:#e3c698}
+#cabinet [data-handle]:focus-visible .grip18 rect {stroke:#c04a1c;stroke-width:3}
+#atelier.studio17 [data-handle]:focus-visible {outline:none}
+#atelier.hideDims10 #cabinet .pill18 {visibility:hidden}
+#atelier.hideDims10 #cabinet .mark18 text,
+#atelier.hideDims10 #cabinet [data-handle]:is(:hover,:focus-visible,.drag18) .tag18 * {visibility:visible}
+@media(prefers-reduced-motion:no-preference){#cabinet .grip18 rect {transition:fill .12s}}
+
+.tool18 .part18 {display:grid;gap:10px;padding-block:2px 16px}
+[dir=rtl] #atelier.studio17 .tool18 :is(small,p,label,output) {direction:rtl;text-align:start}
+[dir=ltr] #atelier.studio17 .tool18 :is(small,p,label,output) {direction:ltr;text-align:start}
+.tool18 .part18+.part18 {border-top:1px solid #3422182e;padding-top:14px}
+.tool18 .part18 h3 {margin:0;font:600 16px/1.4 Tajawal,Arial,sans-serif;color:#7d5522}
+#atelier.studio17 .tool18 .part18 label {margin:0;display:block;min-width:0;font-size:13px;line-height:1.4}
+#atelier.studio17 .tool18 .part18 :is(input,select) {margin:4px 0 0;min-height:40px}
+#atelier.studio17 .tool18 .part18 small,#atelier.studio17 .tool18 .part18 p {letter-spacing:normal;font-size:13px;line-height:1.55;margin:0;color:#6b5846}
+#atelier.studio17 .tool18 button {
+  min-height:40px;padding:7px 10px;border:1px solid #3422182e;border-radius:2px;background:#fff;color:#342218;
+  font:500 13px/1.35 Tajawal,Arial,sans-serif;cursor:pointer;margin:0;
+}
+#atelier.studio17 .tool18 button:hover:not(:disabled,[aria-pressed=true],.main18) {background:#3422180f}
+#atelier.studio17 .tool18 button[aria-pressed=true] {background:#342218;color:#fff;font-weight:700}
+#atelier.studio17 .tool18 button.main18 {background:#342218;color:#fff;font-weight:700;font-size:15px;min-height:44px}
+#atelier.studio17 .tool18 button.main18:hover:not(:disabled) {background:#55391f}
+#atelier.studio17 .tool18 :is(button,input,select):disabled {opacity:.45;cursor:default}
+#atelier.studio17 .tool18 .need18 label {display:contents}
+.tool18 .need18 {display:grid;grid-template-columns:minmax(0,1fr) 74px;column-gap:10px;align-items:center;color:#342218;font:500 14px/1.35 Tajawal,Arial,sans-serif}
+#atelier.studio17 .tool18 .need18 input {grid-column:2;grid-row:1/3;margin:0;text-align:center}
+.tool18 .need18 output {font-size:12px;color:#6b5846;grid-column:1}
+.tool18 .bar18 {grid-column:1/-1;height:5px;margin-top:6px;border-radius:3px;background:#ece4d6;overflow:hidden}
+.tool18 .bar18 i {display:block;height:100%;background:#a9854a;border-radius:3px}
+.tool18 .idle18 .bar18 i {background:#cdbfa8}
+.tool18 .short18 .bar18 i {background:#c4572f}
+.tool18 .short18 output,#atelier.studio17 .tool18 .part18 .bad18 {color:#a5381a}
+.tool18 .pair18 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.tool18 .tools18 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tool18 .bays18 {display:flex;flex-wrap:wrap;gap:6px}
+.tool18 .bays18 button {flex:1 0 42px}
+.tool18 .levels18 {display:grid;gap:6px}
+.tool18 .levels18 small:empty,.tool18 .part18 p:empty {display:none}
+.tool18 .grid18 {display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+#atelier.studio17 .tool18 .grid18 input {padding-inline:6px;text-align:center}
+.tool18 summary {color:#7d5522;font:500 13px/1.5 Tajawal,Arial,sans-serif;cursor:pointer;padding-block:7px}
+.tool18 .warn18 {margin:0;padding:0;list-style:none;counter-reset:warn18;display:grid;gap:8px}
+.tool18 .warn18[hidden] {display:none}
+.tool18 .warn18 li {
+  counter-increment:warn18;display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;
+  font:400 13px/1.55 Tajawal,Arial,sans-serif;color:#342218;
+}
+.tool18 .warn18 li::before {content:counter(warn18);width:20px;height:20px;border-radius:50%;background:#b3261e;color:#342218;font:700 12px/20px Arial,sans-serif;text-align:center}
+.tool18 .warn18 .meet18::before {background:#a35b00}
+.tool18 .warn18 .note18::before {background:#7d6a55}
+@media(max-width:929px){
+  .tool18 .part18 {padding-bottom:12px}
+  .tool18 .grid18 {grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}
+}

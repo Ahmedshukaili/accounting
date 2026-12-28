@@ -1,0 +1,15 @@
+#atelier.studio17 :is(.drawingboard,#drawing4)::after,#orbitBox:fullscreen::after {
+  content:'';position:absolute;inset:48px 0 38px;background:var(--mark18,none) 50% 50%;pointer-events:none;z-index:1;
+}
+.marked18 {position:relative}
+.mark18 {position:absolute;inset:0;width:100%;height:100%;max-width:none;border:0;pointer-events:none;z-index:1}
+/* Titles stay clear; the letterhead above them already names the company. */
+.book17 .paper17>.mark18 {top:130px;height:calc(100% - 130px)}
+.book17 header .logo18 {height:40px;width:auto;flex:none}
+.book17 header .logo18+b {margin-inline-end:auto}
+.book17 .paper17 header .sign18 {font:600 13px Outfit,Arial,sans-serif;letter-spacing:0;color:#6b4a2c}
+@media print {
+  #print17 .paper17>.mark18 {top:28mm;height:calc(100% - 28mm)}
+  #print17 header .logo18 {height:9mm}
+  #print17 .paper17 header .sign18 {font-size:9pt}
+}
