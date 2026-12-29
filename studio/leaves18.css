@@ -1,0 +1,28 @@
+/* Wardrobe door system: hinged, sliding or both, shown beside the layout and the fronts. */
+#atelier.studio17 .inspector17:not([data-tab=paint],[data-tab=layout]) .leaves18 {display:none}
+.leaves18 {display:grid;gap:10px;padding-bottom:16px;margin-bottom:14px;border-bottom:1px solid #3422182e}
+.leaves18 [hidden] {display:none!important}
+.leaves18 h3 {margin:0;font:600 16px/1.4 Tajawal,Arial,sans-serif;color:#7d5522}
+#atelier.studio17 .leaves18 :is(p,small) {margin:0;font-size:13px;line-height:1.55;letter-spacing:normal;color:#6b5846;text-align:start;direction:inherit}
+#atelier.studio17 .leaves18 .now18 {color:#342218;font-weight:700;font-size:14px}
+.leaves18 :is(small,p):empty {display:none}
+#atelier.studio17 .leaves18 button {
+  min-height:44px;margin:0;padding:6px 8px;border:1px solid #3422182e;border-radius:2px;background:#fff;color:#342218;
+  font:500 14px/1.3 Tajawal,Arial,sans-serif;cursor:pointer;
+}
+#atelier.studio17 .leaves18 button:hover:not(:disabled,[aria-pressed=true]) {background:#3422180f}
+#atelier.studio17 .leaves18 button[aria-pressed=true] {background:#342218;color:#fff;border-color:#342218;font-weight:700}
+#atelier.studio17 .leaves18 button:disabled {opacity:.45;cursor:default}
+.leaves18 .arms18 {display:flex;gap:6px}
+.leaves18 .arms18 button {flex:1}
+.leaves18 .modes18 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#atelier.studio17 .leaves18 .modes18 button {display:grid;justify-items:center;gap:4px;padding:8px 4px}
+.leaves18 svg {width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.leaves18 .units18 {display:grid;gap:8px}
+.leaves18 .units18:empty {display:none}
+.leaves18 .unit18 {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.leaves18 .unit18 > span {font:500 14px/1.4 Tajawal,Arial,sans-serif;color:#342218}
+.leaves18 .unit18 > div {display:flex;flex:none}
+#atelier.studio17 .leaves18 .unit18 button {min-width:66px;border-radius:0}
+.leaves18 .unit18 button + button {border-inline-start:0}
+.leaves18 .deep18 {display:grid;gap:8px;padding:11px 12px;border:1px solid #c4a35a;border-radius:2px;background:#f6f2ea}

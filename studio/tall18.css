@@ -1,0 +1,21 @@
+#atelier.studio17 .tall18 {display:grid;gap:8px;min-width:0;margin:0 0 12px;color:#342218;font:400 14px/1.5 var(--font);text-align:start}
+#atelier.studio17 .tall18 strong {color:#7d5522;font:500 14px/1.4 var(--font)}
+#atelier.studio17 #editor8 .tall18 .note18,#atelier.studio17 #opts16 .tall18 .note18 {display:block;margin:0;color:#6b5846;font-size:13px;line-height:1.5}
+#atelier.studio17 .tall18 .pick18 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 button {
+  margin:0;min-height:38px;padding:6px 10px;border:1px solid #3422182e;border-radius:2px;background:#fff;color:#342218;
+  font:500 13px/1.3 var(--font);cursor:pointer;
+}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 button:hover:not(:disabled) {border-color:#342218;outline:0}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 button:focus-visible {outline:2px solid #c4a35a;outline-offset:2px}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 button[aria-pressed=true] {background:#342218;border-color:#342218;color:#fff}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 button:disabled {opacity:.45;cursor:default}
+#atelier.studio17 :is(#editor8,#opts16) .tall18 .pick18 button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:74px;padding:6px 5px}
+#atelier.studio17 .tall18 .pick18 svg {width:18px;height:60px;flex:none}
+#atelier.studio17 .tall18 .pick18 span {min-width:0;text-align:start}
+#atelier.studio17 .tall18 .said18 {padding:8px 10px;border-inline-start:2px solid #c4a35a;background:#f6f2ea;font-size:13px;line-height:1.55}
+#atelier.studio17 .tall18 .set18 {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#atelier.studio17 .tall18 .set18 small {flex:1 0 100%;margin:0;color:#6b5846;font-size:13px}
+#atelier.studio17 .tall18 .line18 {justify-self:start}
+#atelier.studio17 .tall18 .two18 {grid-template-columns:repeat(2,minmax(0,1fr))}
+[dir=rtl] #atelier.studio17 :is(#editor8,#opts16) small:not(button small) {direction:rtl;text-align:start}

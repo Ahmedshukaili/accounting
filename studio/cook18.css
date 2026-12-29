@@ -1,0 +1,9 @@
+#atelier.studio17 :is(#editor8,#opts16) .cook18 .pick18 button {flex-direction:column;gap:5px;min-height:86px;padding:8px 4px}
+#atelier.studio17 .cook18 .pick18 svg {width:44px;height:42px}
+#atelier.studio17 .cook18 .pick18 span {text-align:center;text-wrap:balance}
+#atelier.studio17 .cook18 .hoods18 {grid-template-columns:repeat(4,minmax(0,1fr))}
+#atelier.studio17 .cook18 .hoods18 svg {width:58px;height:60px}
+#atelier.studio17 :is(#editor8,#opts16) .cook18 .hoods18 button {justify-content:flex-start;min-height:112px;font-size:12px}
+#atelier.studio17 #cookFit18 {min-width:0}
+#atelier.studio17 #cookFit18 .tall18+.tall18:has(strong) {border-top:1px solid #3422182e;padding-top:12px}
+@media(max-width:480px){#atelier.studio17 .cook18 .hoods18 {grid-template-columns:repeat(3,minmax(0,1fr))}}
