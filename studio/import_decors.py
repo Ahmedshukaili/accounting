@@ -12,6 +12,8 @@ import sys
 
 from PIL import Image
 
+from fix_decors import SKIP, average as swatch_average, needs_turn, prepare_image
+
 SOURCES = ("egger", "edc26", "medad", "hijazi")
 
 
@@ -43,7 +45,7 @@ def main():
         if not image.startswith(source + "/swatches/") or ".." in image:
             raise SystemExit(f"bad image path {image}")
         key = (source, row["code"], row["finish_texture"], image)
-        if key in seen:
+        if key in seen or (source, str(row["code"])) in SKIP:
             continue
         seen.add(key)
         origin = src / image
@@ -52,9 +54,9 @@ def main():
         target = dest / image
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(origin, target)
-        with Image.open(origin) as im:
-            width, height = im.size
-        catalog.append({
+        im = prepare_image(target, source, row.get("category") or "")
+        width, height = im.size
+        entry = {
             "source": source,
             "code": row["code"],
             "name": row.get("name") or "",
@@ -64,8 +66,11 @@ def main():
             "suggested_use": row.get("suggested_use") or "",
             "width": width,
             "height": height,
-            "color": average(origin),
-        })
+            "color": swatch_average(im),
+        }
+        if needs_turn(im, entry["category"]):
+            entry["turn"] = True
+        catalog.append(entry)
     catalog.sort(key=lambda r: (r["source"], r["code"], r["finish_texture"]))
     out = dest / "catalog.json"
     text = json.dumps(catalog, ensure_ascii=False, separators=(",", ":"))

@@ -154,6 +154,59 @@ window.DoorPick18 = (() => {
     });
   }
 
+  const canvases = new Map();
+  const pending = new Set();
+  const colours = new Map();
+
+  function remember(colour, item) {
+    if (!colour || !item) return;
+    const canvas = canvases.get(item.image);
+    if (!canvas) {
+      loadCanvas(item);
+      return;
+    }
+    colours.set(String(colour).toLowerCase(), canvas);
+    if (colour[0] === '#') colours.set(rgb(colour)[0], canvas);
+  }
+
+  function loadCanvas(item) {
+    if (pending.has(item.image) || canvases.has(item.image)) return;
+    pending.add(item.image);
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.key = 'door:' + item.image;
+      canvases.set(item.image, canvas);
+      pending.delete(item.image);
+      window.ksRefresh?.();
+    };
+    image.onerror = () => pending.delete(item.image);
+    image.src = ROOT + item.image;
+  }
+
+  function prepare(design) {
+    colours.clear();
+    if (!design || (design.kind !== 'interior-door' && design.kind !== 'exterior-door')) return;
+    if (!catalog) {
+      load().then(() => window.ksRefresh?.()).catch(() => {});
+      return;
+    }
+    const o = design.custom16 || {};
+    const item = find(o.doorWood) || (design.kind === 'interior-door' ? find(o.doorCore) : null);
+    if (!item) return;
+    if (o.paint) remember(o.paint, item);
+    const wood = window.Doors?.woods?.[design.tone]?.[2];
+    if (wood) remember(wood, item);
+  }
+
+  function canvas(colour) {
+    return colours.get(String(colour || '').toLowerCase()) || null;
+  }
+
   function apply(design, kind, svg) {
     if (kind !== 'interior-door' && kind !== 'exterior-door') return;
     const o = design?.custom16 || {};
@@ -170,5 +223,5 @@ window.DoorPick18 = (() => {
     paint(svg, fills, item);
   }
 
-  return { load, mount, find, title, line, apply };
+  return { load, mount, find, title, line, apply, prepare, canvas };
 })();
