@@ -40,6 +40,21 @@
 #atelier #opts16 .picker16 input {width:36px;height:32px;padding:1px;cursor:pointer;flex:none}
 #atelier #opts16 .picker16 output {flex:1;font:12px/1.5 Tajawal,sans-serif;color:#342218;overflow-wrap:anywhere}
 #atelier #opts16 .hint16 {display:block;font:12px/1.5 Tajawal,sans-serif;color:#6b5846;text-align:start}
+#atelier #opts16 .decor18 {display:grid;gap:8px}
+#atelier #opts16 .decor18 input,#atelier #opts16 .decor18 select {width:100%;min-height:40px;padding:6px 8px;border:1px solid #3422182e;background:#fffdf8;font:14px Tajawal,sans-serif}
+#atelier #opts16 .decorSources18 {display:flex;flex-wrap:wrap;gap:6px}
+#atelier #opts16 .decorSources18 button {min-height:36px;padding:4px 8px;font:13px Tajawal,sans-serif}
+#atelier #opts16 .decorGrid18 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
+#atelier #opts16 .decorCard18 {display:grid;gap:4px;padding:4px;text-align:start;background:#fffdf8;border:1px solid #3422182e}
+#atelier #opts16 .decorCard18 img {width:100%;height:74px;object-fit:cover;background:#efe8dc}
+#atelier #opts16 .decorCard18 span,#atelier #opts16 .decorCard18 small {font:12px/1.35 Tajawal,sans-serif;overflow-wrap:anywhere}
+#atelier #opts16 .decorCard18 small {color:#6b5846}
+#atelier #opts16 .decorStatus18 {font:13px/1.45 Tajawal,sans-serif;color:#342218}
+#atelier #opts16 .doorPick18 {display:grid;gap:8px}
+#atelier #opts16 .doorPick18 .decorGrid18 {max-height:280px}
+@media(max-width:850px) {
+  #atelier #opts16 .decorGrid18 {grid-template-columns:repeat(2,minmax(0,1fr));max-height:52vh}
+}
 #atelier #sum16 {white-space:pre-line;color:#6b5846;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
 #sheet15 {margin:auto}
 #atelier #opts16 select:disabled {opacity:.6}

@@ -107,7 +107,9 @@ function studioRequestState($value, string $key = '', int $depth = 0)
         if (in_array($key, ['project', 'room', 'note'], true)) {
             return studioRequestText($value, 240);
         }
-        if (!preg_match('/^[A-Za-z0-9#_.\-]{0,40}$/D', $value)) {
+        // Decor textures include spaces, a slash, or an ampersand, such as "PM & TM".
+        $decorTexture = $key === 'texture' && preg_match('/^[A-Za-z0-9 ._\/&-]{0,20}$/D', $value);
+        if (!$decorTexture && !preg_match('/^[A-Za-z0-9#_.\-]{0,40}$/D', $value)) {
             throw new StudioRequestInvalid('invalid_design');
         }
         return $value;

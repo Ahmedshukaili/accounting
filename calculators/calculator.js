@@ -368,6 +368,12 @@ async function save() {
   const input = read(), print = fingerprint(input);
   const drawing = attached && store.get('ks4-' + kind);
   const details = drawing?.time === attached && attached ? { _studio: { summary: drawing.summary, views: drawing.views } } : {};
+  const decorSummary = window.DecorCalc?.summary();
+  if (decorSummary) {
+    const studio = details._studio || {};
+    if (!String(studio.summary || '').includes(decorSummary)) studio.summary = [studio.summary, decorSummary].filter(Boolean).join('\n');
+    details._studio = studio;
+  }
   const body = new URLSearchParams({
     calculator: kind, input: JSON.stringify(input), work_type: { closet: 'cabinet', kitchen: 'kitchen' }[kind] || kind.replace('-', '_'),
     calculations: '[]', total_cost: '0', details: JSON.stringify(details), lang: english() ? 'en' : 'ar',
@@ -446,6 +452,7 @@ function draw() {
   $('brief').textContent = [sizes.length ? sizes.join(' × ') + ' ' + (unit() === 'cm' ? tr('سم', 'cm') : tr('م', 'm')) : tr('اعرض الرسم والملخص', 'Show the sketch and summary'), material].filter(Boolean).join(' · ');
   $('sketch').innerHTML = sketch();
   $('sketch').setAttribute('aria-label', tr('رسم تقريبي: ', 'Sketch: ') + rows.slice(0, 5).map(row => row.join(' ')).join(tr('، ', ', ')));
+  window.DecorCalc?.show();
 }
 function sketch() {
   const wood = itemOf('material', chosen('material'))?.colour || '#a88668';
@@ -606,7 +613,8 @@ function openStudio({ state, values }) {
   }
   if (values.thick !== undefined) state.custom16 = { ...state.custom16, thick: values.thick };
   if (!box) { put('look', values.look); if (interior) state.type = +(values.type === 'sliding'); }
-  if (state.tone !== tone && state.custom16) delete state.custom16.paint;
+  if (state.tone !== tone && state.custom16) { delete state.custom16.paint; delete state.custom16.decor; }
+  if (window.DecorCalc) state.custom16 = { ...state.custom16, ...window.DecorCalc.saved() };
   sent = values;
   keep();
   if (!store.set(STATE_KEY, state)) {
@@ -724,6 +732,7 @@ function restore() {
     ({ handled = 0, attached = null, sent = null, saved = null } = draft);
   }
 }
+document.addEventListener('decor18', () => { draw(); });
 let stored = 'cm';
 try { stored = localStorage.getItem('woodwork_dim_unit') === 'm' ? 'm' : 'cm'; } catch {}
 choose('unit', stored);
