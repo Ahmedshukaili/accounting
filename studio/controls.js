@@ -176,8 +176,10 @@ function installStudio(catalogs) {
     if(id==='tint'&&k==='interior-door'&&!data.glass) data.glass=1;
     if(k==='closet') window.styleCloset16(data,id,record);
     else window.styleOther16(data,id,record);
+    // A decor or wood pick changes the preview itself, so the room and 3D views stay open and redraw.
+    const previewPick=id==='scheme'&&value&&['decor','upperDecor','worktopDecor','doorWood','doorCore','paint','upperPaint'].some(key=>key in value);
     // Sketch-only changes reveal the relevant elevation, not a stale orbit view.
-    if(preview && !paintKeys(k).some(([key])=>key===id) && q('#atelier').classList.contains('orbitOn')) {
+    if(preview && !previewPick && !paintKeys(k).some(([key])=>key===id) && q('#atelier').classList.contains('orbitOn')) {
       if(q('#room11')?.getAttribute('aria-pressed')==='true') q('#live15 button')?.click();
       else q('#flat5').click();
     }

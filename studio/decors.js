@@ -237,8 +237,8 @@ window.Decor18 = (() => {
       image.setAttribute('width', '36');
       image.setAttribute('height', '72');
       image.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-      // Catalogue crops are sometimes wider than they are tall. Turn those so the grain stays vertical on a door.
-      if (item.width > item.height) image.setAttribute('transform', 'rotate(90 18 36)');
+      // Turn the swatch when its grain runs across the door, including crops that are already taller than they are wide.
+      if (item.turn) image.setAttribute('transform', 'rotate(90 18 36)');
       pattern.append(image);
       defs.append(pattern);
     }
@@ -249,6 +249,69 @@ window.Decor18 = (() => {
       const value = (el.getAttribute('fill') || '').trim().toLowerCase();
       if (want.has(value)) el.setAttribute('fill', 'url(#' + id + ')');
     });
+  }
+
+  const canvases = new Map();
+  const pending = new Set();
+  const colours = new Map();
+
+  function remember(colour, item) {
+    if (!colour || !item) return;
+    const canvas = canvases.get(item.image);
+    if (!canvas) {
+      loadCanvas(item);
+      return;
+    }
+    colours.set(String(colour).toLowerCase(), canvas);
+    if (colour[0] === '#') colours.set(rgb(colour)[0], canvas);
+  }
+
+  function loadCanvas(item) {
+    if (pending.has(item.image) || canvases.has(item.image)) return;
+    pending.add(item.image);
+    const image = new Image();
+    image.onload = () => {
+      const turn = !!item.turn;
+      const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((turn ? image.naturalHeight : image.naturalWidth) * scale));
+      canvas.height = Math.max(1, Math.round((turn ? image.naturalWidth : image.naturalHeight) * scale));
+      const ctx = canvas.getContext('2d');
+      if (turn) {
+        ctx.translate(canvas.width, 0);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(image, 0, 0, canvas.height, canvas.width);
+      } else ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.key = item.image + (turn ? ':turn' : '');
+      canvases.set(item.image, canvas);
+      pending.delete(item.image);
+      window.ksRefresh?.();
+    };
+    image.onerror = () => pending.delete(item.image);
+    image.src = ROOT + item.image;
+  }
+
+  function prepare(design) {
+    colours.clear();
+    if (!design) return;
+    if (!catalog) {
+      load().then(() => window.ksRefresh?.()).catch(() => {});
+      return;
+    }
+    const o = design.custom16 || {};
+    const base = find(o.decor);
+    if (base && o.paint) remember(o.paint, base);
+    if (design.kind === 'kitchen') {
+      const upper = find(o.upperDecor);
+      if (upper && o.upperPaint) remember(o.upperPaint, upper);
+      const top = find(o.worktopDecor);
+      const stone = window.Mat6?.stones?.[design.stone]?.[2];
+      if (top && stone) remember(stone, top);
+    }
+  }
+
+  function canvas(colour) {
+    return colours.get(String(colour || '').toLowerCase()) || null;
   }
 
   function apply(design, kind, svg) {
@@ -286,5 +349,5 @@ window.Decor18 = (() => {
     }));
   }
 
-  return { load, mount, label, line, sourceName, categoryName, shortChoice, apply, inline, find, worktop, SOURCES };
+  return { load, mount, label, line, sourceName, categoryName, shortChoice, apply, inline, find, worktop, prepare, canvas, SOURCES };
 })();

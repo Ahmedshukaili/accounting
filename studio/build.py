@@ -184,6 +184,12 @@ def suite(s):
 
 
 def orbit(s):
+    s = replace(s, 'function p(J,R){let K=',
+                'function p(J,R){let sw=window.Decor18?.canvas(J)||window.DoorPick18?.canvas(J);if(sw){let key=sw.key||J;if(!d.has(key)){let H=new qi(sw);H.colorSpace=ve,H.anisotropy=4,d.set(key,H)}return d.get(key)}let K=')
+    s = replace(s, 'let Ot=Q+tt;_.has(Ot)||_.set(Ot,new nr({color:p(Q,tt)?16777215:Q,map:p(Q,tt),',
+                'let map18=p(Q,tt),Ot=Q+tt+(map18?map18.uuid:"");_.has(Ot)||_.set(Ot,new nr({color:map18?16777215:Q,map:map18,')
+    s = replace(s, 'function J(R){X();',
+                'function J(R){window.Decor18?.prepare(R);window.DoorPick18?.prepare(R);X();')
     s = replace(s, 'z=H?R.finish:K?f[R.tone]:Doors.woods[R.tone][2]',
                 'options16=R.custom16||{},base16=H?R.finish:K?f[R.tone]:Doors.woods[R.tone][2],z=window.StudioFinish?.paint(options16.paint,base16)||base16')
     if s.count('f[R.upper]') != 2:
