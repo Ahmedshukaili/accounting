@@ -101,6 +101,10 @@ function studioEstimate18Closet(array $design, array $pricing): array
     $tone = isset($design['tone']) ? studioEstimate18Int($design, 'tone', 0, 30) : 0;
     $wood = designClosetOrder()[$tone] ?? 99;
     $wood = studioEstimate18Rate($pricing, 'cabinet', 'materials', designMapped($options, 'closet', 'tone', $wood));
+    $sample = studioEstimate18DecorPrice($design, 'decor', 'closet', $options);
+    if ($sample !== null) {
+        $wood = $sample;
+    }
     $finish = studioEstimate18Rate($pricing, 'cabinet', 'finishes', $options['map']['closet']['finish']);
     $base = studioEstimate18Number($pricing['cabinet']['base_price'] ?? null, 'cabinet.base_price');
 
@@ -194,15 +198,27 @@ function studioEstimate18Kitchen(array $design, array $pricing): array
 
     $options = studioEstimate18Options($pricing);
     $wood = studioEstimate18Rate($pricing, 'kitchen', 'materials', designMapped($options, 'kitchen', 'tone', $tone));
+    $baseDecor = studioEstimate18DecorPrice($design, 'decor', 'kitchen', $options);
+    $upperDecor = studioEstimate18DecorPrice($design, 'upperDecor', 'kitchen', $options);
+    $baseWood = $baseDecor ?? $wood;
+    $upperWood = $upperDecor ?? $wood;
     $top = studioEstimate18Rate($pricing, 'kitchen', 'countertops', $options['map']['kitchen']['stone'][$stone]);
+    $worktop = studioEstimate18DecorPrice($design, 'worktopDecor', 'worktop', $options);
+    if ($worktop !== null) {
+        $top = $worktop;
+    }
 
+    $cabinets = ($baseDecor === null && $upperDecor === null)
+        ? $run * $height * 2 * $wood
+        : $run * $height * ($baseWood + $upperWood);
     $lines = [
-        studioEstimate18Line('cabinets', 'تكلفة الخزائن', 'Cabinets', $run * $height * 2 * $wood),
+        studioEstimate18Line('cabinets', 'تكلفة الخزائن', 'Cabinets', $cabinets),
         studioEstimate18Line('countertop', 'تكلفة سطح العمل', 'Countertop', $run * $depth * $top),
     ];
     if ($island === 1) {
         $area = (studioEstimate18Int($design, 'il', 90, 300) / 100) * (studioEstimate18Int($design, 'iw', 60, 140) / 100);
-        $lines[] = studioEstimate18Line('island', 'تكلفة الجزيرة', 'Island', $area * $wood * 2);
+        $islandWood = $baseDecor ?? $wood;
+        $lines[] = studioEstimate18Line('island', 'تكلفة الجزيرة', 'Island', $area * $islandWood * 2);
     }
     return $lines;
 }
@@ -222,12 +238,20 @@ function studioEstimate18InteriorDoor(array $design, array $pricing): array
     $area = ($w / 100) * ($h / 100);
     $options = studioEstimate18Options($pricing);
     $wood = studioEstimate18Rate($pricing, 'interior_door', 'materials', designMapped($options, 'interior-door', 'tone', $tone));
+    $sample = studioEstimate18DoorPrice($design, 'doorWood', 'interior_wood', $options);
+    if ($sample !== null) {
+        $wood = $sample;
+    }
     $finish = studioEstimate18Rate($pricing, 'interior_door', 'finishes', $options['map']['interior-door']['finish']);
     $lines = [
         studioEstimate18Line('size', 'تكلفة المقاس', 'Size', studioEstimate18SizePrice($pricing, $w, $h)),
         studioEstimate18Line('material', 'تكلفة الخشب', 'Material', $area * $wood),
         studioEstimate18Line('finish', 'تكلفة الطلاء', 'Finish', $area * $finish),
     ];
+    $core = studioEstimate18DoorPrice($design, 'doorCore', 'interior_core', $options);
+    if ($core !== null) {
+        $lines[] = studioEstimate18Line('core', 'تكلفة الحشوة', 'Core', $area * $core);
+    }
     $feature = $options['map']['interior-door']['look'][$look];
     if ($feature !== '') {
         $carved = studioEstimate18Rate($pricing, 'interior_door', 'features', $feature);
@@ -258,6 +282,10 @@ function studioEstimate18ExteriorDoor(array $design, array $pricing): array
 
     $options = studioEstimate18Options($pricing);
     $wood = studioEstimate18ExteriorWood($pricing, designMapped($options, 'exterior-door', 'tone', $tone));
+    $sample = studioEstimate18DoorPrice($design, 'doorWood', 'exterior_wood', $options);
+    if ($sample !== null) {
+        $wood = $sample;
+    }
     $carving = studioEstimate18Rate($pricing, 'exterior_door', 'designs', $options['map']['exterior-door']['look'][$look]);
     $thickness = studioEstimate18Rate($pricing, 'exterior_door', 'thicknesses', $options['map']['exterior-door'][($design['thick'] ?? 0) === 1 ? 'thick3' : 'thickness']);
 
@@ -329,6 +357,85 @@ function studioEstimate18Options(array $pricing): array
         throw new StudioEstimateUnavailable('missing_settings');
     }
     return $pricing['design'];
+}
+
+/** Saved sample prices from design options. Missing groups stay empty. */
+function studioEstimate18SamplePrices(array $options): array
+{
+    return is_array($options['sample_prices'] ?? null) ? $options['sample_prices'] : [];
+}
+
+function studioEstimate18Catalog(string $file): array
+{
+    static $loaded = [];
+    if (isset($loaded[$file])) {
+        return $loaded[$file];
+    }
+    $paths = [
+        dirname(__DIR__) . '/' . $file,
+        dirname(__DIR__, 3) . '/woodwork/assets/' . $file,
+        dirname(__DIR__, 2) . '/assets/' . $file,
+    ];
+    foreach ($paths as $path) {
+        if (!is_file($path)) {
+            continue;
+        }
+        $rows = json_decode((string) file_get_contents($path), true);
+        if (is_array($rows)) {
+            return $loaded[$file] = $rows;
+        }
+    }
+    return $loaded[$file] = [];
+}
+
+function studioEstimate18KnownDecor($saved): bool
+{
+    if (!is_array($saved) || !is_string($saved['source'] ?? null) || !is_string($saved['code'] ?? null)) {
+        return false;
+    }
+    $texture = is_string($saved['texture'] ?? null) ? $saved['texture'] : '';
+    foreach (studioEstimate18Catalog('decors/catalog.json') as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        if (($row['source'] ?? null) === $saved['source'] && ($row['code'] ?? null) === $saved['code']
+            && ($texture === '' || ($row['finish_texture'] ?? '') === $texture)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function studioEstimate18KnownDoor(string $code, string $kind): bool
+{
+    foreach (studioEstimate18Catalog('doors/catalog.json') as $row) {
+        if (is_array($row) && ($row['code'] ?? null) === $code && ($row['kind'] ?? null) === $kind) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** A saved decor-source price for a known sample, otherwise null so the old rate stays. */
+function studioEstimate18DecorPrice(array $design, string $field, string $group, array $options): ?float
+{
+    $saved = $design['custom16'][$field] ?? null;
+    if (!studioEstimate18KnownDecor($saved)) {
+        return null;
+    }
+    $source = $saved['source'];
+    return designSamplePrice(studioEstimate18SamplePrices($options)[$group][$source] ?? null);
+}
+
+/** A saved door wood or core price for a known code, otherwise null. */
+function studioEstimate18DoorPrice(array $design, string $field, string $group, array $options): ?float
+{
+    $code = $design['custom16'][$field] ?? null;
+    $kind = $group === 'interior_core' ? 'core' : 'wood';
+    if (!is_string($code) || $code === '' || !studioEstimate18KnownDoor($code, $kind)) {
+        return null;
+    }
+    return designSamplePrice(studioEstimate18SamplePrices($options)[$group][$code] ?? null);
 }
 
 /**

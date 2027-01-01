@@ -17,6 +17,26 @@ window.DoorPick18 = (() => {
   const title = item => item ? `${item.name_ar} · ${item.name_en}` : '';
   const line = (part, item) => `${part}: ${item.code} · ${item.name_ar} · ${item.name_en}`;
 
+  function fillChosen(box, item, empty) {
+    box.replaceChildren();
+    if (!item) {
+      box.textContent = empty;
+      return;
+    }
+    const img = document.createElement('img');
+    img.src = ROOT + item.image;
+    img.alt = '';
+    img.width = 72;
+    img.height = 40;
+    const text = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = t(item.name_ar, item.name_en);
+    const sub = document.createElement('span');
+    sub.textContent = item.code + ' · ' + t(item.name_en, item.name_ar);
+    text.append(name, sub);
+    box.append(img, text);
+  }
+
   function mount(box, kind, chosen, onPick) {
     const wrap = document.createElement('div');
     wrap.className = 'doorPick18';
@@ -24,23 +44,26 @@ window.DoorPick18 = (() => {
     woodGrid.className = 'decorGrid18';
     const coreGrid = document.createElement('div');
     coreGrid.className = 'decorGrid18';
-    const woodStatus = document.createElement('output');
-    woodStatus.className = 'decorStatus18';
-    const coreStatus = document.createElement('output');
-    coreStatus.className = 'decorStatus18';
+    const woodStatus = document.createElement('div');
+    woodStatus.className = 'decorChosen18';
+    woodStatus.setAttribute('aria-live', 'polite');
+    const coreStatus = document.createElement('div');
+    coreStatus.className = 'decorChosen18';
+    coreStatus.setAttribute('aria-live', 'polite');
     const note = document.createElement('small');
     note.className = 'hint16';
     note.textContent = t('العينات توضيحية وقد تختلف درجات اللون والعروق', 'Samples are illustrative. Colour and grain may differ');
     const woodTitle = document.createElement('strong');
     woodTitle.textContent = t('نوع الخشب', 'Wood type');
-    wrap.append(woodTitle, woodGrid, woodStatus);
+    wrap.append(woodTitle, woodStatus, woodGrid);
     if (kind === 'interior-door') {
       const coreTitle = document.createElement('strong');
       coreTitle.textContent = t('الحشوة / اللوح', 'Core / board');
-      wrap.append(coreTitle, coreGrid, coreStatus);
+      wrap.append(coreTitle, coreStatus, coreGrid);
     }
     wrap.append(note);
     box.append(wrap);
+    let shownWood = '', shownCore = '';
 
     function card(item, selected, grid) {
       const b = document.createElement('button');
@@ -52,14 +75,17 @@ window.DoorPick18 = (() => {
       img.loading = 'lazy';
       img.decoding = 'async';
       const cap = document.createElement('span');
-      cap.textContent = item.name_ar;
+      cap.textContent = t(item.name_ar, item.name_en);
       const sub = document.createElement('small');
-      sub.textContent = item.name_en;
+      sub.textContent = t(item.name_en, item.name_ar);
       b.append(img, cap, sub);
       b.title = title(item);
-      b.setAttribute('aria-pressed', selected === item.code ? 'true' : 'false');
+      const on = selected === item.code;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (on) b.classList.add('isSelected18');
       b.onclick = () => onPick(item);
       grid.append(b);
+      return on ? b : null;
     }
 
     function draw() {
@@ -67,14 +93,25 @@ window.DoorPick18 = (() => {
       const saved = chosen();
       woodGrid.replaceChildren();
       coreGrid.replaceChildren();
+      let woodCard = null, coreCard = null;
       for (const item of catalog) {
-        if (item.kind === 'wood') card(item, saved.wood, woodGrid);
-        else if (kind === 'interior-door') card(item, saved.core, coreGrid);
+        if (item.kind === 'wood') woodCard = card(item, saved.wood, woodGrid) || woodCard;
+        else if (kind === 'interior-door') coreCard = card(item, saved.core, coreGrid) || coreCard;
       }
       const wood = find(saved.wood);
       const core = find(saved.core);
-      woodStatus.textContent = wood ? line(t('نوع الخشب', 'Wood type'), wood) : t('لم يُختر خشب بعد', 'No wood selected yet');
-      coreStatus.textContent = core ? line(t('الحشوة / اللوح', 'Core / board'), core) : t('لم تُختر حشوة بعد', 'No core selected yet');
+      fillChosen(woodStatus, wood, t('لم يُختر خشب بعد', 'No wood selected yet'));
+      if (kind === 'interior-door') fillChosen(coreStatus, core, t('لم تُختر حشوة بعد', 'No core selected yet'));
+      if (woodCard && saved.wood && saved.wood !== shownWood) {
+        shownWood = saved.wood;
+        requestAnimationFrame(() => woodCard.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }
+      if (coreCard && saved.core && saved.core !== shownCore) {
+        shownCore = saved.core;
+        requestAnimationFrame(() => coreCard.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }
+      if (!saved.wood) shownWood = '';
+      if (!saved.core) shownCore = '';
     }
 
     load().then(draw).catch(() => { woodStatus.textContent = t('تعذّر تحميل عينات الأبواب', 'The door samples could not be loaded'); });

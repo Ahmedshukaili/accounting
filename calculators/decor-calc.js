@@ -72,7 +72,19 @@
     return lines.join('\n');
   }
   function mark() {
-    buttons.forEach(([button, key]) => button.setAttribute('aria-pressed', part === key));
+    const chosen = current();
+    buttons.forEach(([button, key]) => {
+      const names = keys.find(row => row[0] === key);
+      const picked = Decor18.shortChoice(chosen[key]);
+      button.replaceChildren();
+      const name = document.createElement('strong');
+      name.textContent = t(names[1], names[2]);
+      const detail = document.createElement('small');
+      detail.textContent = picked || t('لم تُختر عينة', 'No sample yet');
+      button.append(name, detail);
+      button.setAttribute('aria-pressed', part === key);
+      button.setAttribute('aria-label', t(names[1], names[2]) + (picked ? ' · ' + picked : ''));
+    });
   }
   const ui = Decor18.mount(host, kind, () => current()[part] || null, item => {
     const next = { ...current(), [part]: savedChoice(item) };
@@ -80,6 +92,7 @@
     if (part === 'upperDecor') next.upperPaint = item.color;
     store(next);
     ui.refresh();
+    mark();
   });
   const clear = document.createElement('button');
   clear.type = 'button';
@@ -89,6 +102,7 @@
     delete next[part];
     store(next);
     ui.refresh();
+    mark();
   };
   host.append(clear);
   window.DecorCalc = {
@@ -114,7 +128,7 @@
       summaryBox.append(row);
     },
   };
-  Decor18.load().then(() => { ui.refresh(); window.DecorCalc.show(); }).catch(() => {});
+  Decor18.load().then(() => { ui.refresh(); mark(); window.DecorCalc.show(); }).catch(() => {});
   mark();
   document.getElementById('language')?.addEventListener('click', () => setTimeout(() => location.reload(), 0));
 })();

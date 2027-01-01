@@ -145,7 +145,49 @@ function designDefaults(): array
         'extras' => ['kitchen' => [], 'closet' => [], 'interior-door' => [], 'exterior-door' => []],
         // Names management gave the studio's fittings, in place of designExtras()'s: product => key => [Arabic, English].
         'extra_names' => ['kitchen' => [], 'closet' => [], 'interior-door' => [], 'exterior-door' => []],
+        // Optional sample prices. A missing amount keeps the current tone, stone or door rate.
+        'sample_prices' => [
+            'closet' => [],
+            'kitchen' => [],
+            'worktop' => [],
+            'interior_wood' => [],
+            'exterior_wood' => [],
+            'interior_core' => [],
+        ],
     ];
+}
+
+/** Decor sources, door woods and interior cores that can take their own saved price. */
+function designSamplePriceLists(): array
+{
+    return [
+        'closet' => ['egger', 'edc26', 'medad', 'hijazi'],
+        'kitchen' => ['egger', 'edc26', 'medad', 'hijazi'],
+        'worktop' => ['egger', 'edc26', 'medad', 'hijazi'],
+        'interior_wood' => [
+            'DOOR-AFRICAN-TEAK-IROKO', 'DOOR-BURMESE-TEAK', 'DOOR-WHITE-OAK', 'DOOR-RED-MERANTI', 'DOOR-SAPELE',
+            'DOOR-AFRICAN-MAHOGANY', 'DOOR-PINE', 'DOOR-BEECH', 'DOOR-AMERICAN-WALNUT', 'DOOR-ASH',
+        ],
+        'exterior_wood' => [
+            'DOOR-AFRICAN-TEAK-IROKO', 'DOOR-BURMESE-TEAK', 'DOOR-WHITE-OAK', 'DOOR-RED-MERANTI', 'DOOR-SAPELE',
+            'DOOR-AFRICAN-MAHOGANY', 'DOOR-PINE', 'DOOR-BEECH', 'DOOR-AMERICAN-WALNUT', 'DOOR-ASH',
+        ],
+        'interior_core' => [
+            'CORE-MARINE-PLYWOOD', 'CORE-MR-MDF', 'CORE-MDF', 'CORE-NATURAL-VENEER', 'CORE-TUBULAR-CHIPBOARD', 'CORE-BLOCKBOARD',
+        ],
+    ];
+}
+
+/** A saved sample price, or null when the field is blank or unusable. Never throws. */
+function designSamplePrice($value): ?float
+{
+    if ((is_int($value) || is_float($value) || is_string($value)) && is_numeric($value)) {
+        $number = (float) $value;
+        if (is_finite($number) && $number >= 0 && $number < 1000000) {
+            return $number;
+        }
+    }
+    return null;
 }
 
 /**
@@ -490,6 +532,14 @@ function designClean($saved): array
             // A name left as it was, or half written, keeps the built-in one.
             if ($ar !== '' && $en !== '' && [$ar, $en] !== [$row[1], $row[2]]) {
                 $base['extra_names'][$kind][$key] = [mb_substr($ar, 0, 80), mb_substr($en, 0, 80)];
+            }
+        }
+    }
+    foreach (designSamplePriceLists() as $group => $keys) {
+        foreach ($keys as $key) {
+            $amount = designSamplePrice($saved['sample_prices'][$group][$key] ?? null);
+            if ($amount !== null) {
+                $base['sample_prices'][$group][$key] = $amount + 0;
             }
         }
     }

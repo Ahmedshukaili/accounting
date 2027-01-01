@@ -11,7 +11,8 @@
   };
   const inputs=d=>({...Object.fromEntries((fields[d.kind||'closet']||fields.door).filter(id=>d[id]!==undefined).map(id=>[id,d[id]])),
     ...(d.kind?{}:{fronts:window.Fronts18.all(d),tint:d.custom16?.tint||0}),
-    ...(d.kind==='exterior-door'?{thick:d.custom16?.thick||0}:{}),extras:window.Extras18.count(d)});
+    ...(d.kind==='exterior-door'?{thick:d.custom16?.thick||0}:{}),
+    custom16:d.custom16||{},extras:window.Extras18.count(d)});
   const payload=d=>JSON.stringify({kind:d.kind||'closet',design:inputs(d)});
   const money=v=>v.toFixed(3)+t(' ر.ع.',' OMR');
   const unpriced=row=>row.key.endsWith('_not_priced');
