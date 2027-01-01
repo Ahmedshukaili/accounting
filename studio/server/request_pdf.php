@@ -194,6 +194,55 @@ function studioRequestBasis(string $kind, array $design, array $rates): array
         $name = $rates[DESIGN_KINDS[$kind]['section']][$group][$key]['name'] ?? '';
         $names[$line] = is_string($name) ? $name : '';
     }
+    // A saved sample price replaces the tone or stone rate, so the PDF should name that sample.
+    $sources = ['egger' => 'إيجر', 'edc26' => 'دانوب', 'medad' => 'مداد', 'hijazi' => 'حجازي'];
+    $sourceName = static function ($saved) use ($sources): string {
+        $source = is_array($saved) ? (string) ($saved['source'] ?? '') : '';
+        return $sources[$source] ?? '';
+    };
+    if ($kind === 'closet' && studioEstimate18DecorPrice($design, 'decor', 'closet', $options) !== null) {
+        $names['material'] = $sourceName($design['custom16']['decor'] ?? null);
+    }
+    if ($kind === 'kitchen') {
+        $parts = [];
+        if (studioEstimate18DecorPrice($design, 'decor', 'kitchen', $options) !== null) {
+            $parts[] = $sourceName($design['custom16']['decor'] ?? null);
+        }
+        if (studioEstimate18DecorPrice($design, 'upperDecor', 'kitchen', $options) !== null) {
+            $parts[] = $sourceName($design['custom16']['upperDecor'] ?? null);
+        }
+        $parts = array_values(array_unique(array_filter($parts)));
+        if ($parts) {
+            $names['cabinets'] = implode('، ', $parts);
+            if (studioEstimate18DecorPrice($design, 'decor', 'kitchen', $options) !== null) {
+                $names['island'] = $parts[0];
+            }
+        }
+        if (studioEstimate18DecorPrice($design, 'worktopDecor', 'worktop', $options) !== null) {
+            $names['countertop'] = $sourceName($design['custom16']['worktopDecor'] ?? null);
+        }
+    }
+    if ($kind === 'interior-door' || $kind === 'exterior-door') {
+        $group = $kind === 'interior-door' ? 'interior_wood' : 'exterior_wood';
+        if (studioEstimate18DoorPrice($design, 'doorWood', $group, $options) !== null) {
+            $code = (string) ($design['custom16']['doorWood'] ?? '');
+            foreach (studioEstimate18Catalog('doors/catalog.json') as $row) {
+                if (is_array($row) && ($row['code'] ?? null) === $code) {
+                    $names['material'] = (string) ($row['name_ar'] ?? $code);
+                    break;
+                }
+            }
+        }
+    }
+    if ($kind === 'interior-door' && studioEstimate18DoorPrice($design, 'doorCore', 'interior_core', $options) !== null) {
+        $code = (string) ($design['custom16']['doorCore'] ?? '');
+        foreach (studioEstimate18Catalog('doors/catalog.json') as $row) {
+            if (is_array($row) && ($row['code'] ?? null) === $code) {
+                $names['core'] = (string) ($row['name_ar'] ?? $code);
+                break;
+            }
+        }
+    }
     return $names;
 }
 
