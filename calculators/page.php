@@ -175,7 +175,7 @@ $data = [
 <?= $body[1] ?></div>
 <?php foreach ([2, 3] as $step) { ?>
 <div class="step" data-step="<?= $step ?>" hidden><div class="heading"><h2 tabindex="-1"><?= $t($steps[$step - 1][0], $steps[$step - 1][1]) ?></h2></div>
-<?= $body[$step] ?></div>
+<?= $body[$step] ?><?php if ($step === 2 && !$door) { ?><div id="decorCalc"></div><?php } ?></div>
 <?php } ?>
 <div class="step" data-step="4" hidden><div class="heading"><h2 tabindex="-1"><?= $t($steps[3][0], $steps[3][1]) ?></h2></div>
 <?php if (!$known) { ?>
@@ -201,4 +201,5 @@ $data = [
 </main>
 <script type="application/json" id="data"><?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
 <script src="<?= $asset('/assets/calculator.js') ?>"></script>
+<?php if (!$door) { ?><script src="<?= $asset('/assets/decors.js') ?>"></script><script src="<?= $asset('/assets/decor-calc.js') ?>"></script><?php } ?>
 </body></html>

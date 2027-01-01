@@ -35,6 +35,21 @@ function installStudio(catalogs) {
       if(Number.isInteger(n)&&n>=0&&n<list.length) result[id]=n;
     }
     for(const [id] of paintKeys(k)) if(valid(data?.[id])) result[id]=data[id].toLowerCase();
+    const decor=value=>{
+      if(!value||typeof value!=='object') return;
+      const source=value.source, code=value.code, texture=value.texture;
+      if(!['egger','edc26','medad','hijazi'].includes(source)) return;
+      if(typeof code!=='string'||!/^[A-Za-z0-9._-]{1,12}$/.test(code)) return;
+      if(typeof texture!=='string'||!/^[A-Za-z0-9 ._\/&-]{0,20}$/.test(texture)) return;
+      const saved={source,code,texture};
+      if(valid(value.color)) saved.color=value.color.toLowerCase();
+      return saved;
+    };
+    if(k==='closet'||k==='kitchen') {
+      if(result.paint&&decor(data?.decor)) result.decor=decor(data.decor);
+      if(k==='kitchen'&&result.upperPaint&&decor(data?.upperDecor)) result.upperDecor=decor(data.upperDecor);
+      if(k==='kitchen'&&decor(data?.worktopDecor)) result.worktopDecor=decor(data.worktopDecor);
+    }
     for(const [id,max] of [['project',60],['room',40],['note',240]])
       if(typeof data?.[id]==='string') result[id]=data[id].slice(0,max);
     return result;
@@ -93,8 +108,14 @@ function installStudio(catalogs) {
   function lines(plain) {
     const k=kind(), d=activeOptions(k), list=[];
     if(!catalogs[k]) return list;
-    for(const [id,a,b] of paintKeys(k)) if(valid(d[id]))
-      list.push(`${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
+    for(const [id,a,b] of paintKeys(k)) if(valid(d[id])) {
+      const chosen=id==='paint'?d.decor:id==='upperPaint'?d.upperDecor:null;
+      list.push(chosen&&window.Decor18
+        ? Decor18.line(t(a,b),{...chosen,finish_texture:chosen.texture,name:Decor18.find(chosen)?.name||''})
+        : `${t(a,b)} · ${t('دهان سادة','Solid paint')}: ${name(d[id])} ${d[id].toUpperCase()}`);
+    }
+    if(k==='kitchen'&&d.worktopDecor&&window.Decor18)
+      list.push(Decor18.line(t('سطح العمل','Worktop'),{...d.worktopDecor,finish_texture:d.worktopDecor.texture,name:Decor18.find(d.worktopDecor)?.name||''}));
     if(k==='closet') list.push(...window.Leaves18.summary(current()),...window.Fronts18.summary(current(),plain));
     if(d.project) list.push(t('المشروع: ','Project: ')+d.project);
     if(d.room) list.push(t('المكان: ','Room: ')+d.room);
@@ -127,6 +148,9 @@ function installStudio(catalogs) {
     const k=kind(), d=current();
     if(!d||k!==product) return;
     const data=safe(k,{...selected(),...(id==='scheme'?value:{[id]:value})});
+    // A solid colour replaces the decor on that part. A decor pick sends both together.
+    if(id==='paint'||(id==='scheme'&&value&&'paint' in value&&!('decor' in value))) delete data.decor;
+    if(id==='upperPaint'||(id==='scheme'&&value&&'upperPaint' in value&&!('upperDecor' in value))) delete data.upperDecor;
     if(id==='tile' && value && !data.splash) data.splash=2;
     if((id==='ledTone'||id==='strip')&&!data.light) data.light=1;
     if(id==='glassType'&&!data.side) data.side=1;
@@ -179,15 +203,42 @@ function installStudio(catalogs) {
         schemes.push([b,pair]);
       }
     }
+    let decorPart='paint', decorUi, decorButtons, decorKeys;
+    if((k==='closet'||k==='kitchen')&&window.Decor18) {
+      node('strong',box,t('اختر الخامة / اللون','Choose the decor'));
+      const decorTabs=node('div',box);decorTabs.className='parts16';
+      decorKeys=k==='kitchen'?[['paint','السفليات','Base'],['upperPaint','العلويات','Upper'],['worktop','سطح العمل','Worktop']]:[['paint','الخزانة','Wardrobe']];
+      decorButtons=decorKeys.map(([key,a,b])=>button(decorTabs,t(a,b),()=>{decorPart=key;syncPaint();}));
+      if(decorKeys.length===1)decorTabs.hidden=true;
+      const decorHost=node('div',box);
+      decorUi=Decor18.mount(decorHost,k,()=>{
+        const saved=decorPart==='worktop'?selected().worktopDecor:decorPart==='upperPaint'?selected().upperDecor:selected().decor;
+        return saved||null;
+      },item=>{
+        const saved={source:item.source,code:item.code,texture:item.finish_texture,color:item.color};
+        if(decorPart==='worktop') set('scheme',{...selected(),worktopDecor:saved},false);
+        else if(decorPart==='upperPaint') set('scheme',{upperPaint:item.color,upperDecor:saved});
+        else set('scheme',{paint:item.color,decor:saved});
+        if(k==='closet') document.querySelector('#mode1')?.click();
+      });
+      const clearDecor=button(box,t('أزل العينة','Remove the decor'),()=>{
+        if(decorPart==='worktop'){const next={...selected()};delete next.worktopDecor;set('scheme',next,false);}
+        else if(decorPart==='upperPaint') set('upperPaint',null);
+        else set('paint',null);
+      });
+      clearDecor.className='decorClear18';
+    }
     syncPaint=()=>{
       const c=selected()[part];
       schemes.forEach(([b,pair])=>b.setAttribute('aria-pressed',Object.keys(pair).every(key=>selected()[key]===pair[key])));
       buttons.forEach((b,i)=>b.setAttribute('aria-pressed',part===keys[i][0]));
-      swatches.forEach(b=>b.setAttribute('aria-pressed',c===b.dataset.color));
+      swatches.forEach(b=>b.setAttribute('aria-pressed',c===b.dataset.color&&!(part==='paint'?selected().decor:part==='upperPaint'?selected().upperDecor:null)));
       input.value=c||'#cfaf90';
       caption.textContent=c?name(c)+' · '+c.toUpperCase():t('لون مخصص','Custom colour');
       clear.textContent=['trim','wall'].includes(part)?t('افتراضي','Reset'):t('خشبي','Wood');
       clear.setAttribute('aria-pressed',!c);
+      decorButtons?.forEach((b,i)=>b.setAttribute('aria-pressed',decorPart===decorKeys[i][0]));
+      decorUi?.refresh();
     };
   }
   function render(k) {
@@ -229,6 +280,8 @@ function installStudio(catalogs) {
     if(panel.parentElement!==host)host.prepend(panel);
     if(k!==product || language!==en())render(k);
     const d=selected();
+    if(d.decor&&!d.paint) delete d.decor;
+    if(d.upperDecor&&!d.upperPaint) delete d.upperDecor;
     for(const field of panel.querySelectorAll('[data-opt]')) {
       if(field.dataset.opt==='tint' && field.nextElementSibling) {
         field.disabled=needsGlass(k);
@@ -244,6 +297,7 @@ function installStudio(catalogs) {
       panel.querySelector('[data-opt=fridge]').parentElement.hidden=!d.fridge||fridges().length>0;
     }
     syncPaint();summary();
+    if(k==='closet'||k==='kitchen') Decor18?.apply(current(),k);
   }
   window.studio16Summary=(plain=false)=>[t('خيارات التخصيص','Custom options'),...lines(plain)].join('\n');
   const quote=window.ksQuote;
@@ -256,6 +310,7 @@ function installStudio(catalogs) {
       if(product==='closet')svg.dataset.run=Math.floor(i/2);
       svg.querySelectorAll('[data-handle],[data-door]').forEach(el=>el.remove());
       Parts18.measured(svg,el=>Parts18.annotate(el,design,true));
+      Decor18?.apply(design,product,svg);
     }
     const encoder=new TextEncoder();
     let length=0,summary='';
@@ -270,6 +325,9 @@ function installStudio(catalogs) {
   if(spec)new MutationObserver(summary).observe(spec,{childList:true});
   const observer=new MutationObserver(sync);
   for(const id of ['#cabinet','#sk4','#products']) observer.observe(q(id),{childList:true});
+  const picture=window.ksImage;
+  if(picture) window.ksImage=async svg=>{await Decor18?.inline(svg);return picture(svg);};
+  Decor18?.load();
   window.styleCloset16?.();
   if(kind()!=='closet')window.styleOther16?.();
   sync();
