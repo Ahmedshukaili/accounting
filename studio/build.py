@@ -121,9 +121,9 @@ def suite(s):
     s = shared_suite(s)
     s = replace(s, "const snapshot=document.createElement('button');", "window.ksImage=renderImage;\nconst snapshot=document.createElement('button');")
     s = replace(s, "svg.innerHTML=draw(K&&plan,K?Editor8.arm:0,true);",
-                "svg.innerHTML=draw(K&&plan,K?Editor8.arm:0,true);if(K)window.Decor18?.apply(d,'kitchen',svg);")
+                "svg.innerHTML=draw(K&&plan,K?Editor8.arm:0,true);if(K)window.Decor18?.apply(d,'kitchen',svg);else window.DoorPick18?.apply(d,kind,svg);")
     s = replace(s, "views[0][1].innerHTML=draw(false);",
-                "views[0][1].innerHTML=draw(false);if(K)window.Decor18?.apply(d,'kitchen',views[0][1]);")
+                "views[0][1].innerHTML=draw(false);if(K)window.Decor18?.apply(d,'kitchen',views[0][1]);else window.DoorPick18?.apply(d,kind,views[0][1]);")
     s = replace(s, "side.innerHTML=draw(false,i);",
                 "side.innerHTML=draw(false,i);window.Decor18?.apply(d,'kitchen',side);")
     s = replace(s, "v.innerHTML=draw(true);",
@@ -210,7 +210,7 @@ def controls(s):
     finishes = (here / 'finishes.js').read_text()
     if hasattr(doors18, 'finishes'):
         finishes = doors18.finishes(finishes, replace, section)
-    parts = [(here / name).read_text() for name in ['mark18.js', 'wardrobe.js', 'decors.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'cold18.js', 'parts18.js', 'extras18.js']]
+    parts = [(here / name).read_text() for name in ['mark18.js', 'wardrobe.js', 'decors.js', 'doors.js', 'controls.js', *(f'{f}.js' for f in FEATURES), 'cold18.js', 'parts18.js', 'extras18.js']]
     return '\n'.join([finishes, *parts]) + f"""
 installStudio({catalog});
 """ + '\n'.join((here / name).read_text() for name in ['sheets.js','workspace.js','request18.js'])

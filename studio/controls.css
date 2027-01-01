@@ -50,6 +50,8 @@
 #atelier #opts16 .decorCard18 span,#atelier #opts16 .decorCard18 small {font:12px/1.35 Tajawal,sans-serif;overflow-wrap:anywhere}
 #atelier #opts16 .decorCard18 small {color:#6b5846}
 #atelier #opts16 .decorStatus18 {font:13px/1.45 Tajawal,sans-serif;color:#342218}
+#atelier #opts16 .doorPick18 {display:grid;gap:8px}
+#atelier #opts16 .doorPick18 .decorGrid18 {max-height:280px}
 @media(max-width:850px) {
   #atelier #opts16 .decorGrid18 {grid-template-columns:repeat(2,minmax(0,1fr));max-height:52vh}
 }
