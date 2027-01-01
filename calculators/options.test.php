@@ -78,6 +78,9 @@ $same(designExtraName(designDefaults(), 'closet', 'safe'), ['خزنة صغيرة
 $same(designClean($renamed), $renamed);
 $same(designClean(['extras' => ['kitchen' => ['oven' => -1, 'x' => 4, 'fridge' => 'abc', 'bin' => '7.5'], 'garage' => ['x' => 1]]])['extras'],
     ['kitchen' => ['bin' => 7.5], 'closet' => [], 'interior-door' => [], 'exterior-door' => []]);
+$same(designClean(['sample_prices' => ['closet' => ['egger' => '9.5', 'unknown' => 3], 'kitchen' => ['medad' => -1], 'interior_wood' => ['DOOR-SAPELE' => 12, 'DOOR-NOPE' => 4], 'interior_core' => ['CORE-MDF' => 0]]])['sample_prices'],
+    ['closet' => ['egger' => 9.5], 'kitchen' => [], 'worktop' => [], 'interior_wood' => ['DOOR-SAPELE' => 12.0], 'exterior_wood' => [], 'interior_core' => ['CORE-MDF' => 0.0]]);
+$same(designDefaults()['sample_prices']['closet'], []);
 foreach (array_keys(DESIGN_KINDS) as $kind) {
     foreach (designExtras($kind) as $key => $row) {
         // The estimate marks an unpriced line by its key's ending, and the page has a word for each unit.

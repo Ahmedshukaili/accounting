@@ -7,19 +7,48 @@ window.Decor18 = (() => {
     medad: ['مداد · إم دي إف إيراني', 'Medad · Iranian MDF'],
     hijazi: ['حجازي · إم دي إف تركي', 'Hijazi · Turkish MDF'],
   };
+  const CATEGORIES = {
+    'Coloured Core Laminate': ['صفائح بقلب ملوّن', 'Coloured Core Laminate'],
+    'Coloured Core Laminates / Accent & Endgrain Edging': ['صفائح بقلب ملوّن وحواف', 'Coloured Core Laminates / Accent & Endgrain Edging'],
+    'Fantasy Colors': ['ألوان خيالية', 'Fantasy Colors'],
+    'Feelwood Woodgrain Reproductions': ['تقليد خشب فيلوود', 'Feelwood Woodgrain Reproductions'],
+    'Laminates with Coloured Core': ['صفائح بقلب ملوّن', 'Laminates with Coloured Core'],
+    'Material Reproductions': ['تقليد الخامات', 'Material Reproductions'],
+    'Material Reproductions / Compact & Door-size Laminates': ['تقليد الخامات والألواح المدمجة', 'Material Reproductions / Compact & Door-size Laminates'],
+    'Medad catalogue': ['كتالوج مداد', 'Medad catalogue'],
+    'PerfectSense Lacquered Boards': ['ألواح بيرفكت سينس مطلية', 'PerfectSense Lacquered Boards'],
+    'PerfectSense Premium': ['بيرفكت سينس فاخر', 'PerfectSense Premium'],
+    'Uni Colors': ['ألوان موحّدة', 'Uni Colors'],
+    'White tones & Uni colours': ['درجات الأبيض والألوان الموحّدة', 'White tones & Uni colours'],
+    'Whites & Uni colours': ['الأبيض والألوان الموحّدة', 'Whites & Uni colours'],
+    'Wood Colors': ['ألوان الخشب', 'Wood Colors'],
+    'Wood Reproductions': ['تقليد الخشب', 'Wood Reproductions'],
+    'Worktops': ['أسطح العمل', 'Worktops'],
+  };
   const en = () => document.documentElement.lang === 'en';
   const t = (a, b) => en() ? b : a;
   let catalog = null;
   let loading = null;
 
   const worktop = item => /worktop/i.test(item.suggested_use || '');
+  const textureOf = item => item.finish_texture || item.texture || '';
+  const nameOf = item => (item.name || '').trim();
   const label = item => {
-    const texture = item.finish_texture ? ' ' + item.finish_texture : '';
-    const name = (item.name || '').trim();
+    const texture = textureOf(item) ? ' ' + textureOf(item) : '';
+    const name = nameOf(item);
     return name ? `${item.code}${texture} — ${name}` : `${item.code}${texture}`;
   };
   const sourceName = source => t(...(SOURCES[source] || [source, source]));
+  const categoryName = category => {
+    const pair = CATEGORIES[category];
+    return pair ? t(...pair) : category;
+  };
   const line = (part, item) => `${part} · ${sourceName(item.source)} · ${label(item)}`;
+  const shortChoice = saved => {
+    if (!saved) return '';
+    const item = find(saved) || { ...saved, finish_texture: saved.texture, name: saved.name };
+    return `${sourceName(item.source)} · ${label(item)}`;
+  };
 
   function load() {
     if (catalog) return Promise.resolve(catalog);
@@ -44,9 +73,42 @@ window.Decor18 = (() => {
     return [...best.values()];
   }
 
+  function fillChosen(box, saved) {
+    box.replaceChildren();
+    if (!saved) {
+      box.textContent = t('لم تُختر عينة بعد', 'No decor selected yet');
+      return;
+    }
+    const item = find(saved);
+    const view = item || { ...saved, finish_texture: saved.texture, name: saved.name, image: '' };
+    if (item) {
+      const img = document.createElement('img');
+      img.src = ROOT + item.image;
+      img.alt = '';
+      img.width = 56;
+      img.height = 72;
+      box.append(img);
+    }
+    const text = document.createElement('div');
+    const source = document.createElement('strong');
+    source.textContent = sourceName(view.source);
+    const code = document.createElement('span');
+    code.textContent = view.code + (textureOf(view) ? ' · ' + textureOf(view) : '');
+    text.append(source, code);
+    if (nameOf(view)) {
+      const name = document.createElement('small');
+      name.textContent = nameOf(view);
+      text.append(name);
+    }
+    box.append(text);
+  }
+
   function mount(box, kind, chosen, onPick) {
     const wrap = document.createElement('div');
     wrap.className = 'decor18';
+    const chosenBox = document.createElement('div');
+    chosenBox.className = 'decorChosen18';
+    chosenBox.setAttribute('aria-live', 'polite');
     const search = document.createElement('input');
     search.type = 'search';
     search.placeholder = t('بحث بالكود أو الاسم', 'Search by code or name');
@@ -55,6 +117,8 @@ window.Decor18 = (() => {
     filters.className = 'decorSources18';
     const category = document.createElement('select');
     category.setAttribute('aria-label', t('الفئة', 'Category'));
+    const count = document.createElement('p');
+    count.className = 'decorCount18';
     const grid = document.createElement('div');
     grid.className = 'decorGrid18';
     const note = document.createElement('small');
@@ -62,10 +126,11 @@ window.Decor18 = (() => {
     note.textContent = t('الألوان تقريبية وقد تختلف عن العينة الفعلية', 'Colours are approximate and may differ from the actual sample');
     const status = document.createElement('output');
     status.className = 'decorStatus18';
-    wrap.append(search, filters, category, grid, status, note);
+    wrap.append(chosenBox, search, filters, category, count, grid, status, note);
     box.append(wrap);
 
     let source = '';
+    let shown = '';
     const buttons = [['', t('الكل', 'All')], ...Object.keys(SOURCES).map(id => [id, sourceName(id)])];
     for (const [id, title] of buttons) {
       const b = document.createElement('button');
@@ -85,13 +150,15 @@ window.Decor18 = (() => {
       const cats = [...new Set(rows.map(item => item.category).filter(Boolean))].sort();
       const keep = category.value;
       category.replaceChildren(new Option(t('كل الفئات', 'All categories'), ''));
-      for (const name of cats) category.add(new Option(name, name));
+      for (const name of cats) category.add(new Option(categoryName(name), name));
       category.value = cats.includes(keep) ? keep : '';
       if (category.value) rows = rows.filter(item => item.category === category.value);
       if (q) rows = rows.filter(item => (item.code + ' ' + item.name + ' ' + item.finish_texture).toLowerCase().includes(q));
       filters.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.source === source));
       grid.replaceChildren();
       const current = chosen();
+      fillChosen(chosenBox, current);
+      let selected = null;
       for (const item of rows) {
         const b = document.createElement('button');
         b.type = 'button';
@@ -104,20 +171,35 @@ window.Decor18 = (() => {
         img.width = 74;
         img.height = 96;
         const cap = document.createElement('span');
-        cap.textContent = label(item);
+        cap.textContent = item.code + (item.finish_texture ? ' · ' + item.finish_texture : '');
         const src = document.createElement('small');
         src.textContent = sourceName(item.source) + (worktop(item) ? ' · ' + t('سطح عمل', 'Worktop') : '');
-        b.append(img, cap, src);
+        b.append(img, cap);
+        if (nameOf(item)) {
+          const named = document.createElement('small');
+          named.className = 'decorName18';
+          named.textContent = nameOf(item);
+          b.append(named);
+        }
+        b.append(src);
         b.title = label(item);
         const on = current && current.source === item.source && current.code === item.code && current.texture === item.finish_texture;
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) {
+          b.classList.add('isSelected18');
+          selected = b;
+        }
         b.onclick = () => onPick(item);
         grid.append(b);
       }
-      status.textContent = current
-        ? line(t('المختار', 'Selected'), { ...current, finish_texture: current.texture, name: current.name })
-        : t('لم تُختر عينة بعد', 'No decor selected yet');
-      if (!rows.length) status.textContent = t('لا توجد عينة مطابقة', 'No matching decor');
+      count.textContent = t(rows.length + ' عينة مطابقة', rows.length + ' matching samples');
+      status.textContent = rows.length ? '' : t('لا توجد عينة مطابقة', 'No matching decor');
+      const key = current ? current.source + '|' + current.code + '|' + current.texture : '';
+      if (selected && key && key !== shown) {
+        shown = key;
+        requestAnimationFrame(() => selected.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      }
+      if (!key) shown = '';
     }
 
     search.oninput = draw;
@@ -204,5 +286,5 @@ window.Decor18 = (() => {
     }));
   }
 
-  return { load, mount, label, line, sourceName, apply, inline, find, worktop, SOURCES };
+  return { load, mount, label, line, sourceName, categoryName, shortChoice, apply, inline, find, worktop, SOURCES };
 })();

@@ -287,6 +287,43 @@ $deep['exterior_door']['thicknesses']['three_inch'] = ['price' => 77];
 check(array_column(studioEstimate18('exterior-door', ['thick' => 1] + $outside, $deep)['lines'], 'amount', 'key')['thickness'] === 77.0, 'three inch door');
 check(studioEstimate18('exterior-door', ['thick' => 0] + $outside, $deep) == $thin, 'two inch door');
 
+// Sample prices: blank fields keep the old totals. A saved amount is used only for a known sample.
+$blank = $pricing;
+$blank['design'] = designDefaults();
+prices('blank sample prices closet', 'closet', ['custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]] + $closet, $blank, ['material' => 50.0, 'finish' => 18.4]);
+prices('blank sample prices kitchen', 'kitchen', ['custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]] + $kitchen, $blank, ['cabinets' => 220.0, 'countertop' => 31.2]);
+prices('blank sample prices interior', 'interior-door', ['custom16' => ['doorWood' => 'DOOR-SAPELE']] + $inside, $blank, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0]);
+prices('old closet without decor', 'closet', $closet, $blank, ['material' => 50.0, 'finish' => 18.4]);
+
+$egger = $pricing;
+$egger['design'] = designClean(['sample_prices' => ['closet' => ['egger' => 9]]]);
+prices('closet egger sample', 'closet', ['custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]] + $closet, $egger, ['material' => 60.0, 'finish' => 18.4]);
+prices('closet unknown egger code', 'closet', ['custom16' => ['decor' => ['source' => 'egger', 'code' => 'NO-SUCH', 'texture' => 'PT']]] + $closet, $egger, ['material' => 50.0, 'finish' => 18.4]);
+prices('closet other source keeps tone', 'closet', ['custom16' => ['decor' => ['source' => 'medad', 'code' => '1014', 'texture' => '']]] + $closet, $egger, ['material' => 50.0, 'finish' => 18.4]);
+
+$sapele = $pricing;
+$sapele['design'] = designClean(['sample_prices' => ['interior_wood' => ['DOOR-SAPELE' => 50]]]);
+prices('interior sapele sample', 'interior-door', ['custom16' => ['doorWood' => 'DOOR-SAPELE']] + $inside, $sapele, ['size' => 0.0, 'material' => 95.0, 'finish' => 19.0]);
+$blankSapele = $pricing;
+$blankSapele['design'] = designClean(['sample_prices' => ['interior_wood' => ['DOOR-BEECH' => 50]]]);
+prices('interior blank sapele', 'interior-door', ['custom16' => ['doorWood' => 'DOOR-SAPELE']] + $inside, $blankSapele, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0]);
+prices('interior unknown wood', 'interior-door', ['custom16' => ['doorWood' => 'DOOR-UNKNOWN']] + $inside, $sapele, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0]);
+
+$core = $pricing;
+$core['design'] = designClean(['sample_prices' => ['interior_core' => ['CORE-BLOCKBOARD' => 4]]]);
+prices('interior core adds area', 'interior-door', ['custom16' => ['doorCore' => 'CORE-BLOCKBOARD']] + $inside, $core, ['size' => 0.0, 'material' => 76.0, 'finish' => 19.0, 'core' => 7.6]);
+
+$kitchenSample = $pricing;
+$kitchenSample['design'] = designClean(['sample_prices' => ['kitchen' => ['egger' => 8], 'worktop' => ['edc26' => 20]]]);
+prices('kitchen base egger only', 'kitchen', ['custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]] + $kitchen, $kitchenSample, ['cabinets' => 190.0, 'countertop' => 31.2]);
+prices('kitchen worktop source', 'kitchen', ['custom16' => ['worktopDecor' => ['source' => 'edc26', 'code' => 'F021', 'texture' => 'ST75']]] + $kitchen, $kitchenSample, ['cabinets' => 220.0, 'countertop' => 48.0]);
+prices('kitchen island follows base', 'kitchen', ['island' => 1, 'custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]] + $kitchen, $kitchenSample, ['cabinets' => 190.0, 'countertop' => 31.2, 'island' => 32.0]);
+
+$outsideSample = $pricing;
+$outsideSample['design'] = designClean(['sample_prices' => ['exterior_wood' => ['DOOR-SAPELE' => 80]]]);
+prices('exterior sapele sample', 'exterior-door', ['custom16' => ['doorWood' => 'DOOR-SAPELE']] + $outside, $outsideSample, ['material' => 160.0, 'design' => 0.0, 'thickness' => 4.0]);
+prices('exterior blank sapele', 'exterior-door', ['custom16' => ['doorWood' => 'DOOR-SAPELE']] + $outside, $blank, ['material' => 140.0, 'design' => 0.0, 'thickness' => 4.0]);
+
 // Without the admin constant the file prints nothing and stops.
 $file = var_export(__DIR__ . '/estimate18.php', true);
 foreach (['', "define('SINDIAN_STUDIO_ADMIN', 1);"] as $define) {

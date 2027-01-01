@@ -252,6 +252,24 @@ function settingsSave(PDO $pdo, array $in, array $files): void
         }
         $wanted['extras'][$kind] = $amounts;
     }
+    $sampleLabels = [
+        'closet' => 'سعر عينة الخزانة',
+        'kitchen' => 'سعر عينة المطبخ',
+        'worktop' => 'سعر سطح العمل',
+        'interior_wood' => 'سعر خشب الباب الداخلي',
+        'exterior_wood' => 'سعر خشب الباب الرئيسي',
+        'interior_core' => 'سعر حشوة الباب الداخلي',
+    ];
+    foreach (designSamplePriceLists() as $group => $keys) {
+        $amounts = [];
+        foreach ($keys as $key) {
+            $amount = settingsAmount($wanted['sample_prices'][$group][$key] ?? '', $sampleLabels[$group] . ' · ' . $key, true);
+            if ($amount !== null) {
+                $amounts[$key] = $amount + 0;
+            }
+        }
+        $wanted['sample_prices'][$group] = $amounts;
+    }
     $doors = getDoorDimensionLimits($pdo);
     foreach (['interior-door', 'exterior-door'] as $kind) {
         // Door limits stay in the older rows until someone changes them here.
@@ -551,6 +569,9 @@ foreach (DESIGN_KINDS as $kind => $info) {
     $options['extra_names'][$kind] = (object) $options['extra_names'][$kind];
     $options['extras'][$kind] = (object) $options['extras'][$kind];
 }
+foreach (array_keys(designSamplePriceLists()) as $group) {
+    $options['sample_prices'][$group] = (object) ($options['sample_prices'][$group] ?? []);
+}
 $data = [
     'extras' => $extras,
     'token' => $token, 'stamp' => settingsStamp($rows), 'kinds' => DESIGN_KINDS, 'groups' => $groups, 'lists' => $lists, 'unsaved' => $unsaved,
@@ -675,6 +696,29 @@ function optionTable(kind, field) {
     h('button', { type: 'button', className: 'add', onclick: () => { rows.push({ key: 'new' + ++made, name: '', description: '', price: '', hidden: false, ...(sized ? { width: '', height: '' } : {}) }); touch(); fill(); body.lastChild.querySelector('.name input').focus(); } }, 'أضف خياراً'));
 }
 /** Every fitting the studio can draw. A blank field uses the linked price above, or counts as part of the main price. */
+const sampleNames = {
+  closet: [['egger','إيجر'],['edc26','دانوب'],['medad','مداد'],['hijazi','حجازي']],
+  kitchen: [['egger','إيجر'],['edc26','دانوب'],['medad','مداد'],['hijazi','حجازي']],
+  worktop: [['egger','إيجر'],['edc26','دانوب'],['medad','مداد'],['hijazi','حجازي']],
+  interior_wood: [['DOOR-AFRICAN-TEAK-IROKO','التيك الأفريقي'],['DOOR-BURMESE-TEAK','التيك البورمي'],['DOOR-WHITE-OAK','البلوط الأبيض'],['DOOR-RED-MERANTI','الميرانتي'],['DOOR-SAPELE','السابيلي'],['DOOR-AFRICAN-MAHOGANY','الماهوجني الأفريقي'],['DOOR-PINE','الصنوبر'],['DOOR-BEECH','الزان'],['DOOR-AMERICAN-WALNUT','الجوز الأمريكي'],['DOOR-ASH','الآش']],
+  exterior_wood: [['DOOR-AFRICAN-TEAK-IROKO','التيك الأفريقي'],['DOOR-BURMESE-TEAK','التيك البورمي'],['DOOR-WHITE-OAK','البلوط الأبيض'],['DOOR-RED-MERANTI','الميرانتي'],['DOOR-SAPELE','السابيلي'],['DOOR-AFRICAN-MAHOGANY','الماهوجني الأفريقي'],['DOOR-PINE','الصنوبر'],['DOOR-BEECH','الزان'],['DOOR-AMERICAN-WALNUT','الجوز الأمريكي'],['DOOR-ASH','الآش']],
+  interior_core: [['CORE-MARINE-PLYWOOD','أبلكاش بحري'],['CORE-MR-MDF','إم دي إف مقاوم للرطوبة'],['CORE-MDF','إم دي إف'],['CORE-NATURAL-VENEER','قشرة خشب طبيعية'],['CORE-TUBULAR-CHIPBOARD','خشب حبيبي مفرغ'],['CORE-BLOCKBOARD','بلوك بورد']],
+};
+function samplePriceFields(kind) {
+  options.sample_prices = options.sample_prices || {};
+  const groups = kind === 'kitchen' ? [['kitchen','أسعار مصادر العينات','سعر واحد لكل مصدر، بنفس وحدة سعر خشب خزائن المطبخ (ر.ع للمتر المربع). اترك الحقل فارغاً ليبقى سعر لون الخشب الحالي.'],
+    ['worktop','أسعار سطح العمل حسب المصدر','سعر واحد لكل مصدر يُختار لسطح العمل، بنفس وحدة سعر سطح العمل الحالي. اترك الحقل فارغاً ليبقى سعر الحجر الحالي.']]
+    : kind === 'closet' ? [['closet','أسعار مصادر العينات','سعر واحد لكل مصدر، بنفس وحدة سعر خشب الخزائن (ر.ع للمتر المربع). اترك الحقل فارغاً ليبقى سعر لون الخشب الحالي.']]
+    : kind === 'interior-door' ? [['interior_wood','أسعار خشب الباب الداخلي','سعر لكل نوع خشب، بنفس وحدة سعر خشب الباب الداخلي. اترك الحقل فارغاً ليبقى سعر اللون الحالي.'],
+      ['interior_core','أسعار الحشوة','سعر لكل حشوة يُضاف على مساحة الباب نفسها. الحقل الفارغ يعني أن الحشوة لا تضيف شيئاً.']]
+    : [['exterior_wood','أسعار خشب الباب الرئيسي','سعر لكل نوع خشب، بنفس وحدة سعر مادة الباب الرئيسي. اترك الحقل فارغاً ليبقى سعر اللون الحالي.']];
+  return groups.map(([group, title, hint]) => {
+    options.sample_prices[group] = options.sample_prices[group] || {};
+    const own = options.sample_prices[group];
+    return card(title, hint, h('div', { className: 'fields' }, sampleNames[group].map(([key, name]) =>
+      h('label', {}, name + '، ر.ع للمتر المربع', number(own[key] ?? '', v => v === '' ? delete own[key] : own[key] = v, 'سعر ' + name)))));
+  });
+}
 function extraFields(kind) {
   const own = options.extras[kind], main = kind.endsWith('door') ? 'ضمن سعر الباب' : 'ضمن سعر المتر', fields = [];
   const names = { each: 'للقطعة', drawer: 'للدرج', door: 'للباب', leaf: 'للضلفة', pane: 'للوح', bay: 'للوحدة', metre: 'للمتر الطولي', once: 'مرة واحدة' };
@@ -831,8 +875,9 @@ function draw() {
   const extra = tab === 'closet' ? card('أسعار إضافية', 'سعر الأساس يُضاف إلى سعر الخشب لكل متر مربع. باب المرآة يُحسب من رسم الاستوديو، واتركه فارغاً إن لم يكن له سعر.', h('div', { className: 'fields' }, h('label', {}, 'سعر الأساس، ر.ع للمتر المربع', number(data.cabinet.base_price, v => data.cabinet.base_price = v)), h('label', {}, 'باب المرآة، ر.ع للباب', number(data.cabinet.mirror_door_price, v => data.cabinet.mirror_door_price = v))))
     : tab === 'interior-door' ? card('إضافة الباب السحّاب', 'تُضاف مرة واحدة في الاستوديو والحاسبة.', h('div', { className: 'fields' }, h('label', {}, 'عرض أقل من 200 سم، ر.ع', number(options.sliding.under_2, v => options.sliding.under_2 = v)), h('label', {}, 'عرض 200 سم أو أكثر، ر.ع', number(options.sliding.from_2, v => options.sliding.from_2 = v)))) : null;
   const many = tab.endsWith('door') ? 'features' : 'accessories';
+  const sampleCards = samplePriceFields(tab);
   const sections = [...Object.keys(groups[tab]).map(field => [field === many ? 'المميزات والإكسسوارات' : groups[tab][field].ar, optionTable(tab, field)]),
-    ...(extra ? [['أسعار إضافية', extra]] : []), ['تجهيزات الاستوديو', extraFields(tab)], ['المقاسات', limitTable(tab)], ...(defaultFields(tab) ? [['البداية', defaultFields(tab)]] : []), ['ألوان الرسم', mapFields(tab)]];
+    ...(extra ? [['أسعار إضافية', extra]] : []), ...sampleCards.map(section => [section.querySelector('h2').textContent, section]), ['تجهيزات الاستوديو', extraFields(tab)], ['المقاسات', limitTable(tab)], ...(defaultFields(tab) ? [['البداية', defaultFields(tab)]] : []), ['ألوان الرسم', mapFields(tab)]];
   sections.forEach(([name, section], i) => section.id = 'part-' + i);
   const jumps = h('nav', { className: 'jumps', ariaLabel: 'أقسام الصفحة' }, sections.map(([name, section]) => h('button', { type: 'button', onclick: () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, name)));
   page.replaceChildren(jumps, ...sections.map(([, section]) => section));

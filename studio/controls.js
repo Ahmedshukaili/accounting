@@ -222,12 +222,22 @@ function installStudio(catalogs) {
         schemes.push([b,pair]);
       }
     }
-    let decorPart='paint', decorUi, decorButtons, decorKeys;
+    let decorPart='paint', decorUi, decorButtons, decorKeys, markDecorParts;
     if((k==='closet'||k==='kitchen')&&window.Decor18) {
       node('strong',box,t('اختر الخامة / اللون','Choose the decor'));
       const decorTabs=node('div',box);decorTabs.className='parts16';
       decorKeys=k==='kitchen'?[['paint','السفليات','Base'],['upperPaint','العلويات','Upper'],['worktop','سطح العمل','Worktop']]:[['paint','الخزانة','Wardrobe']];
       decorButtons=decorKeys.map(([key,a,b])=>button(decorTabs,t(a,b),()=>{decorPart=key;syncPaint();}));
+      const decorSaved=key=>key==='worktop'?selected().worktopDecor:key==='upperPaint'?selected().upperDecor:selected().decor;
+      markDecorParts=()=>decorButtons?.forEach((b,i)=>{
+        const [key,a,en]=decorKeys[i], saved=decorSaved(key), picked=Decor18.shortChoice(saved);
+        b.replaceChildren();
+        const name=document.createElement('strong');name.textContent=t(a,en);
+        const detail=document.createElement('small');detail.textContent=picked||t('لم تُختر عينة','No sample yet');
+        b.append(name,detail);
+        b.setAttribute('aria-pressed',decorPart===key);
+        b.setAttribute('aria-label',t(a,en)+(picked?' · '+picked:''));
+      });
       if(decorKeys.length===1)decorTabs.hidden=true;
       const decorHost=node('div',box);
       decorUi=Decor18.mount(decorHost,k,()=>{
@@ -270,7 +280,7 @@ function installStudio(catalogs) {
       caption.textContent=c?name(c)+' · '+c.toUpperCase():t('لون مخصص','Custom colour');
       clear.textContent=['trim','wall'].includes(part)?t('افتراضي','Reset'):t('خشبي','Wood');
       clear.setAttribute('aria-pressed',!c);
-      decorButtons?.forEach((b,i)=>b.setAttribute('aria-pressed',decorPart===decorKeys[i][0]));
+      markDecorParts?.();
       decorUi?.refresh();
       doorUi?.refresh();
     };

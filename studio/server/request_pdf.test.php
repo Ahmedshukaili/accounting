@@ -7,6 +7,8 @@ if (PHP_SAPI !== 'cli') {
 }
 define('SINDIAN_STUDIO_REQUESTS', true);
 define('SINDIAN_STUDIO_ADMIN', true);
+require __DIR__ . '/estimate18.php';
+require __DIR__ . '/../../calculators/options.php';
 require __DIR__ . '/request_pdf.php';
 
 $checks = 0;
@@ -39,4 +41,18 @@ $same($doors(['shape' => 'L', 'w2' => 130]), [[0, 0, 0, 0], [0, 0]]);
 $same(array_map('count', $doors(['shape' => 'U', 'door' => 'glass', 'glass' => 7])), [2, 2, 3]);
 $same(studioRequestDesign('exterior-door', ['w' => 100, 'custom16' => ['thick' => 1]])['thick'], 1);
 $same(studioRequestDesign('interior-door', ['w' => 100, 'custom16' => ['thick' => 1], 'extras18' => ['lock' => 1]])['extras'], ['lock' => 1]);
+$rates = [
+    'design' => designClean(['sample_prices' => ['closet' => ['egger' => 9], 'interior_wood' => ['DOOR-SAPELE' => 50], 'interior_core' => ['CORE-BLOCKBOARD' => 4]]]),
+    'cabinet' => ['materials' => ['white' => ['name' => 'أبيض']]],
+    'interior_door' => ['materials' => ['oak' => ['name' => 'بلوط']], 'finishes' => [], 'features' => []],
+];
+$rates['design']['map']['closet']['tone'] = array_fill(0, 20, 'white');
+$rates['design']['map']['interior-door']['tone'] = array_fill(0, 20, 'oak');
+$rates['design']['map']['interior-door']['finish'] = '';
+$rates['design']['map']['interior-door']['look'] = array_fill(0, 9, '');
+$same(studioRequestBasis('closet', ['tone' => 0, 'custom16' => ['decor' => ['source' => 'egger', 'code' => 'F120', 'texture' => 'PT']]], $rates)['material'], 'إيجر');
+$same(studioRequestBasis('closet', ['tone' => 0], $rates)['material'], 'أبيض');
+$doorBasis = studioRequestBasis('interior-door', ['tone' => 0, 'look' => 0, 'custom16' => ['doorWood' => 'DOOR-SAPELE', 'doorCore' => 'CORE-BLOCKBOARD']], $rates);
+$same($doorBasis['material'], 'السابيلي');
+$same($doorBasis['core'], 'بلوك بورد');
 echo "Passed: $checks request PDF checks\n";

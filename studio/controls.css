@@ -29,7 +29,8 @@
 }
 #atelier #opts16 .parts16:not([hidden]),#atelier #opts16 .picker16 {display:flex;align-items:center;gap:5px}
 #atelier #opts16 button {font-size:13px;min-height:30px;padding:4px 8px;cursor:pointer}
-#atelier #opts16 .parts16 button {flex:1;padding:4px}
+#atelier #opts16 .parts16 button {flex:1;padding:6px 8px;min-height:44px;display:grid;gap:2px;justify-items:stretch;text-align:start}
+#atelier #opts16 .parts16 button small {font:12px/1.35 Tajawal,sans-serif;opacity:.85;overflow-wrap:anywhere}
 #atelier #opts16 button[aria-pressed=true] {background:#342218;color:#fff;border-color:#342218}
 #atelier #opts16 .paints16 {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #atelier #opts16 .paints16 button {width:100%;height:34px;position:relative;border-radius:2px;padding:0}
@@ -40,20 +41,32 @@
 #atelier #opts16 .picker16 input {width:36px;height:32px;padding:1px;cursor:pointer;flex:none}
 #atelier #opts16 .picker16 output {flex:1;font:12px/1.5 Tajawal,sans-serif;color:#342218;overflow-wrap:anywhere}
 #atelier #opts16 .hint16 {display:block;font:12px/1.5 Tajawal,sans-serif;color:#6b5846;text-align:start}
-#atelier #opts16 .decor18 {display:grid;gap:8px}
-#atelier #opts16 .decor18 input,#atelier #opts16 .decor18 select {width:100%;min-height:40px;padding:6px 8px;border:1px solid #3422182e;background:#fffdf8;font:14px Tajawal,sans-serif}
+#atelier #opts16 .decor18 {display:grid;gap:10px}
+#atelier #opts16 .decor18 input,#atelier #opts16 .decor18 select {width:100%;min-height:44px;padding:8px 10px;border:1px solid #3422182e;background:#fffdf8;font:15px Tajawal,sans-serif}
 #atelier #opts16 .decorSources18 {display:flex;flex-wrap:wrap;gap:6px}
-#atelier #opts16 .decorSources18 button {min-height:36px;padding:4px 8px;font:13px Tajawal,sans-serif}
-#atelier #opts16 .decorGrid18 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
-#atelier #opts16 .decorCard18 {display:grid;gap:4px;padding:4px;text-align:start;background:#fffdf8;border:1px solid #3422182e}
-#atelier #opts16 .decorCard18 img {width:100%;height:74px;object-fit:cover;background:#efe8dc}
-#atelier #opts16 .decorCard18 span,#atelier #opts16 .decorCard18 small {font:12px/1.35 Tajawal,sans-serif;overflow-wrap:anywhere}
+#atelier #opts16 .decorSources18 button {min-height:44px;padding:8px 12px;font:14px Tajawal,sans-serif}
+#atelier #opts16 .decorCount18 {margin:0;font:14px/1.4 Tajawal,sans-serif;color:#342218}
+#atelier #opts16 .decorChosen18 {display:flex;gap:10px;align-items:center;padding:8px;border:1px solid #c4a35a;background:#fff8ea;min-height:72px}
+#atelier #opts16 .decorChosen18 img {width:56px;height:72px;object-fit:cover;background:#efe8dc;flex:none}
+#atelier #opts16 .decorChosen18 strong,#atelier #opts16 .decorChosen18 span,#atelier #opts16 .decorChosen18 small {display:block;overflow-wrap:anywhere}
+#atelier #opts16 .decorChosen18 strong {font:700 15px/1.35 Tajawal,sans-serif}
+#atelier #opts16 .decorChosen18 span {font:14px/1.4 Tajawal,sans-serif}
+#atelier #opts16 .decorChosen18 small {font:13px/1.4 Tajawal,sans-serif;color:#6b5846}
+#atelier #opts16 .decorGrid18 {display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
+#atelier #opts16 .decorCard18 {display:grid;gap:4px;padding:6px;text-align:start;background:#fffdf8;border:2px solid #3422182e;min-height:148px}
+#atelier #opts16 .decorCard18 img {width:100%;height:88px;object-fit:cover;background:#efe8dc}
+#atelier #opts16 .decorCard18 span,#atelier #opts16 .decorCard18 small {font:13px/1.35 Tajawal,sans-serif;overflow-wrap:anywhere}
 #atelier #opts16 .decorCard18 small {color:#6b5846}
-#atelier #opts16 .decorStatus18 {font:13px/1.45 Tajawal,sans-serif;color:#342218}
+#atelier #opts16 .decorCard18.isSelected18,#atelier #opts16 .decorCard18[aria-pressed=true] {border-color:#342218;background:#fff4dc;color:#342218;box-shadow:inset 0 0 0 2px #c4a35a}
+#atelier #opts16 .decorStatus18 {font:14px/1.45 Tajawal,sans-serif;color:#342218}
 #atelier #opts16 .doorPick18 {display:grid;gap:8px}
 #atelier #opts16 .doorPick18 .decorGrid18 {max-height:280px}
+#atelier #opts16 .doorPick18 .decorChosen18 img {width:84px;height:44px}
 @media(max-width:850px) {
   #atelier #opts16 .decorGrid18 {grid-template-columns:repeat(2,minmax(0,1fr));max-height:52vh}
+}
+@media(max-width:420px) {
+  #atelier #opts16 .decorGrid18 {grid-template-columns:minmax(0,1fr)}
 }
 #atelier #sum16 {white-space:pre-line;color:#6b5846;font-size:13px;line-height:1.65;overflow-wrap:anywhere}
 #sheet15 {margin:auto}

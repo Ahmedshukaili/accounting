@@ -165,6 +165,8 @@ def main(live_root, release):
         "acounting/woodwork/admin/handlers/process_settings.php": process_settings(live("acounting/woodwork/admin/handlers/process_settings.php")),
         "assets/calculator.css": (here / "calculator.css").read_text(),
         "assets/calculator.js": (here / "calculator.js").read_text(),
+        "assets/decors.js": (here.parent / "studio/decors.js").read_text(),
+        "assets/decor-calc.js": (here / "decor-calc.js").read_text(),
         **{f"woodwork/calculators/{kind}.php": f"<?php\n$calculator = '{kind}';\nrequire __DIR__ . '/../includes/calculator_page.php';\n" for kind in KINDS},
     }
     for path, text in files.items():
